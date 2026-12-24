@@ -112,7 +112,7 @@ function vsPage(keep) {
 // ---- 走らせる ----
 let arming = false;
 async function launch(mode, net) {
-  if (arming) return; arming = true; await settle(); toast('コースを組み立てています'); try { await Promise.all((net ? net.grid.map(g => g.m) : [car(), p2car(), ...rivals(course()).map(r => r.m)]).map(m => loadBody(TABLES.body[m.body].id))); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); await start(mode, net); } finally { arming = false; }
+  if (arming) return; arming = true; await settle(); if (net) show('net'); toast('コースを組み立てています'); try { await Promise.all((net ? net.grid.map(g => g.m) : [car(), p2car(), ...rivals(course()).map(r => r.m)]).map(m => loadBody(TABLES.body[m.body].id))); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); await start(mode, net); } finally { arming = false; }
 }
 async function start(mode, net) {
   const c = net ? net.course : course(), t = buildTrack(c.code, net ? 5 : 3), rv = net ? [] : rivals(c); let e;
@@ -131,8 +131,9 @@ async function start(mode, net) {
   await built; me.wait = false;
 }
 function signal(hold) { run.phase = 'signal'; run.clock = 0; run.go = hold || 2.4 + .5 + Math.random() * 1.3; $('#push').innerHTML = run.e.map((x, i) => x.by[0] === 'p' ? `<button class="${x.by}" data-p="${i}">青で押す<small>${run.mode === 'vs' ? esc(x.m.name) + (x.by === 'p1' ? '(F)' : '(J)') : '早押し。スペースキーでも'}</small></button>` : '').join(''); }
+let downAt = 0; for (const n of ['pointerdown', 'keydown']) addEventListener(n, e => { downAt = e.timeStamp; }, true); // 押した時刻は、処理が遅れてもずれないように出来事の側から取る
 // 通信対戦: 青になってから押すまでを自分の端末で測って送り、全員ぶんそろったところで一斉に走り出す
-function netGreen() { const R = run; R.phase = 'react'; R.clock = 0; R.gt = performance.now(); stage.gate.userData.set(4); snd.beep(880, .45); const x = R.e.find(q => q.by === 'p1'); if (x.foul) return netPress(.45); document.querySelectorAll('#push button').forEach(b => b.classList.add('lit')); }
+function netGreen() { const R = run; R.phase = 'react'; R.clock = 0; R.gt = 0; stage.gate.userData.set(4); snd.beep(880, .45); const x = R.e.find(q => q.by === 'p1'); if (x.foul) return netPress(.45); document.querySelectorAll('#push button').forEach(b => b.classList.add('lit')); }
 function netPress(t) { const R = run, x = R.e.find(q => q.by === 'p1'); if (x.react) return; x.react = t; party.react(t); netWait(); }
 function netWait() { if (run?.phase !== 'react' || !run.e.find(q => q.by === 'p1').react) return; const r = party.reacted(); $('#push').innerHTML = `<div class="rts"><b>反応</b>${run.e.map((x, i) => ({ x, t: r[i] })).sort((a, b) => (a.t ?? 9) - (b.t ?? 9)).map(({ x, t }) => `<span class="${x.by === 'p1' ? 'me' : ''}"><i style="background:${LANE_COLORS[x.lane]}"></i>${esc(x.m.name)}<em>${t === null ? '待っています' : x.foul ? 'フライング' : t >= LATE ? '出遅れ' : t.toFixed(3) + '秒'}</em></span>`).join('')}</div>`; }
 function netRun(delays) { const R = run; if (!R?.net || R.phase === 'race') return; R.phase = 'race'; R.clock = 0; stage.gate.userData.set(4); R.race.start(delays); R.e.forEach((x, i) => { x.react = delays[i]; }); }
@@ -140,7 +141,7 @@ function green() { if (run.net) return netGreen(); run.phase = 'race'; run.clock
 function press(i) {
   const x = run?.e[i], b = document.querySelector(`#push [data-p="${i}"]`); if (!x || !b || b.disabled) return;
   if (run.phase === 'signal') { x.foul = true; b.disabled = true; b.innerHTML = 'フライング<small>0.45秒遅れて発進</small>'; snd.beep(160, .3); }
-  else if (run.phase === 'react') netPress((performance.now() - run.gt) / 1000);
+  else if (run.phase === 'react') netPress(run.gt ? Math.max(.1, (Math.min(downAt, performance.now()) - run.gt) / 1000) : .15);
   else if (run.phase === 'race') { const r = run.race.t; if (r < run.race.cars[i].release) run.race.cars[i].release = r; x.react = r; b.disabled = true; b.innerHTML = sec(r) + '秒<small>反応</small>'; }
 }
 const byKey = p => run?.e.findIndex(x => x.by === p);
@@ -153,7 +154,8 @@ function frame(now) {
 function tick(dt, raw) {
   const R = run, race = R.race; R.clock += dt;
   if (R.phase === 'signal') { const n = Math.min(3, Math.floor(R.clock / .8)); if (n > R.lit) { R.lit = n; stage.gate.userData.set(n); snd.beep(440); } if (R.clock >= R.go) green(); }
-  if (R.phase === 'react') { if (!R.e.some(x => x.by === 'p1' && x.react) && performance.now() - R.gt > LATE * 1000) netPress(LATE); }
+  if (R.net && R.phase === 'grid') { R.shown = (R.shown || 0) + 1; if (R.shown === 5) party?.loaded(); } // 数コマ描けてから「並べ終わった」と知らせる(最初の1枚は時間がかかる)
+  if (R.phase === 'react') { if (!R.gt) R.gt = performance.now(); /* 青が画面に出たあとの最初のコマから数える */ else if (!R.late && performance.now() - R.gt > LATE * 1000) { R.late = true; setTimeout(() => { if (run === R && R.phase === 'react') netPress(LATE); }, 60); } }
   if (!R.net || R.phase === 'race') race.advance(dt * (R.phase === 'grid' || R.phase === 'signal' ? .2 : R.speed)); stage.syncCars(dt * R.speed);
   if (R.phase !== 'race' || (R.mode !== 'test' && race.t < .25)) stage.grid(R.clock); else {
     // 自分の車を追い、終わったら残っている先頭へ
@@ -208,7 +210,7 @@ function result() {
   else if (R.mode === 'vs') h = C[rk[0]].finished ? R.e[rk[0]].m.name + 'の勝ち' : '全車リタイア'; else h = c.finished ? sec(c.finished) + '秒' : c.why === 'out' ? 'コースアウト' : c.dead ? 'リタイア' : '時間切れ';
   let rec = false; if (c.finished && !R.net) { const t = c.finished - (R.mode === 'test' ? 0 : c.release || 0); if (!st.best[R.c.id] || t < st.best[R.c.id]) { rec = !!st.best[R.c.id]; st.best[R.c.id] = t; } } save();
   const nx = COURSES[COURSES.findIndex(q => q.id === R.c.id) + 1]; leave(); view = 'result'; main.className = 'wide';
-  main.innerHTML = `<div class="in"><h1 class="fin ${win ? 'win' : ''}">${esc(h)}</h1><p id="where" style="margin:8px 0 16px">${esc(R.c.name)} ${R.c.laps}周${rec ? '。自己最速を更新' : ''}</p>${R.net ? '<p id="agree" class="why" hidden></p>' : ''}<div class="scroll" id="rec"><table><tr><th>着</th><th>車</th><th>名前</th><th>記録</th><th>最速の1周</th><th>最高速</th>${R.net ? '<th>反応</th><th>点</th>' : ''}</tr>${rk.map((i, p) => { const q = C[i], lt = q.lapTimes.slice(0, R.c.laps); return `<tr class="${i === me ? 'me' : ''}"><td class="big">${q.finished ? p + 1 : '―'}</td><td>${snapCar(q.spec.cfg)}</td><td>${esc(R.e[i].m.name)}</td><td class="n">${q.finished ? sec(q.finished) : Math.min(R.c.laps, Math.max(0, (q.dist - q.sp) / R.t.n)).toFixed(1) + '周'}</td><td class="n">${lt.length ? sec(Math.min(...lt)) : '―'}</td><td class="n">${kmh(q.maxV)}</td>${R.net ? `<td class="n">${R.e[i].react.toFixed(3)}</td><td class="n">${R.e[i].by !== 'cpu' && q.finished ? '+' + POINTS[p] : '―'}</td>` : ''}</tr>`; }).join('')}</table></div>
+  main.innerHTML = `<div class="in"><h1 class="fin ${win ? 'win' : ''}">${esc(h)}</h1><p id="where" style="margin:8px 0 16px">${esc(R.c.name)} ${R.c.laps}周${rec ? '。自己最速を更新' : ''}</p>${R.net ? '<p id="agree" class="why" hidden></p>' : ''}<div class="scroll" id="rec"><table class="${R.net ? 'net5' : ''}"><tr><th>着</th><th>車</th><th>名前</th><th>記録</th><th>最速の1周</th><th>最高速</th>${R.net ? '<th>反応</th><th>点</th>' : ''}</tr>${rk.map((i, p) => { const q = C[i], lt = q.lapTimes.slice(0, R.c.laps); return `<tr class="${i === me ? 'me' : ''}"><td class="big">${q.finished ? p + 1 : '―'}</td><td>${snapCar(q.spec.cfg)}</td><td>${esc(R.e[i].m.name)}</td><td class="n">${q.finished ? sec(q.finished) : Math.min(R.c.laps, Math.max(0, (q.dist - q.sp) / R.t.n)).toFixed(1) + '周'}</td><td class="n">${lt.length ? sec(Math.min(...lt)) : '―'}</td><td class="n">${kmh(q.maxV)}</td>${R.net ? `<td class="n">${R.e[i].react.toFixed(3)}</td><td class="n">${R.e[i].by !== 'cpu' && q.finished ? '+' + POINTS[p] : '―'}</td>` : ''}</tr>`; }).join('')}</table></div>
 <h2 style="margin:26px 0 4px">${esc(R.e[me].m.name)}の見立て</h2><ul class="dx">${diagnose(c, R).map(d => `<li>${d}</li>`).join('')}</ul>${chart(c, R)}<div class="row" style="margin-top:22px">${R.net ? '<button class="btn go" data-a="go" data-v="net">部屋へ戻る</button>' : `<button class="btn go" data-a="again" data-v="${R.mode}">もう一回</button>`}<button class="btn sub" data-a="go" data-v="garage">車を直す</button>${R.mode === 'cup' && win && nx ? `<button class="btn" data-a="next" data-v="${nx.id}">次の会場へ</button>` : ''}${R.net ? '' : '<button class="btn" data-a="go" data-v="race">コースを選ぶ</button>'}</div></div>`;
   main.scrollTop = 0; run = null; if (R.net) agree();
 }
@@ -227,8 +229,8 @@ async function enter(code, host) {
   if (busy2 || party) return; st.nick = ($('#netname')?.value ?? st.nick).trim().slice(0, 12); typed = code; busy2 = true; why = ''; netPage(1); let link;
   try { link = await openLink(code, host); } catch (e) { why = WHY[e.message] ? e.message : 'late'; busy2 = false; if (view === 'net') netPage(1); return; }
   party = new Party(link, code, host, { n: st.nick, c: encode(car()) }, {
-    change: () => { netBadge(); if (view === 'net') netPage(1); if (view === 'result') agree(); netWait(); },
-    grid: g => { launch('net', g).then(() => { if (run?.net === g) party?.loaded(); }); },
+    change: () => { netBadge(); if (party?.host && !run && !arming && view !== 'result' && party.h?.ph === 'run') return party.back(); if (view === 'net') netPage(1); if (view === 'result') agree(); netWait(); },
+    grid: g => { launch('net', g); },
     go: h => { const f = () => { if (run?.net && !run.wait && run.phase === 'grid') signal(h); else if (arming || run?.wait) setTimeout(f, 60); }; f(); },
     run: d => { const f = () => { if (run?.net && !run.wait) netRun(d); else if (arming || run?.wait) setTimeout(f, 60); }; f(); },
     end: r => { party = null; netBadge(); why = r; setHash(''); if (run?.net) { toast(WHY[r]); if (run.phase !== 'race') act.quit(); } else if (view === 'net') netPage(); else toast(WHY[r]); },
@@ -254,9 +256,9 @@ const edKeep = f => { const s = $('.side')?.scrollTop || 0; f(); save(); edPage(
 // ---- 手引き ----
 const QS = { auto: '自動', hi: 'きれい', mid: 'ふつう', low: '軽い' };
 function guide(keep) {
-  const S = [['箱と袋の開けかた', '「店」に、1台分の箱と、部品が1つ入った袋が並んでいます。封のテープや台紙を指で引くと開きます。押すだけでも開きます。開けた部品は部品箱に入り、どの車にも付けられます。車庫の一覧で「袋のまま」と出ている部品は、押せばその場で開けられます。'], ['ボディの仕上げ', 'ボディは、フェンダーも羽根も一体の1枚ものです。「店」のボディセットの袋を開けると、塗装で「メタリック」「メッキ」「クリヤー」「パール」「木目」「炭素繊維」などの仕上げが選べます。クリヤーは中のシャーシが透けて見えます。わずかに重さが変わる仕上げもあります。'], ['素材の選び方', 'ホイールは、ゆがまない素材ほど力が逃げませんが、金属は重くなります。シャーシの樹脂は、固いほど駆動の無駄が減ります。補強板は前後のローラーの支えを固くし、壁に当たったときの逃げを減らします。車軸と軸受けは、回るときの抵抗を決めます。軽くて固い組み合わせほど速くなりますが、飛びやすくもなるので、ブレーキと一緒に見直してください。'],
+  const S = [['分解と組み立て', '車庫の「分解する」で、ボディからギヤまで全部の部品がマットの上に並びます。車の部品を直接押すと、そこだけ外れます。奥の部品を押すと、じゃまになる部品も一緒に外れます。外した部品か札を押すと、替えの部品の一覧が開きます。「組み立てる」で元の車に戻ります。'], ['通信対戦', '「通信」で部屋を作ると、5文字の番号とURLが出ます。それを知っている人が、5人まで同じ部屋に入れます。コースは5レーンの特設で、空いたレーンにはCPUが入ります。青信号になったら早押しです。全員の反応がそろってから、いっせいに発進します。通信の遅い人が不利になることはありません。押し忘れは、1.6秒の出遅れとして発進します。'], ['箱と袋の開けかた', '「店」に、1台分の箱と、部品が1つ入った袋が並んでいます。封のテープや台紙を指で引くと開きます。押すだけでも開きます。開けた部品は部品箱に入り、どの車にも付けられます。車庫の一覧で「袋のまま」と出ている部品は、押せばその場で開けられます。'], ['ボディの仕上げ', 'ボディは、フェンダーも羽根も一体の1枚ものです。「店」のボディセットの袋を開けると、塗装で「メタリック」「メッキ」「クリヤー」「パール」「木目」「炭素繊維」などの仕上げが選べます。クリヤーは中のシャーシが透けて見えます。わずかに重さが変わる仕上げもあります。'], ['素材の選び方', 'ホイールは、ゆがまない素材ほど力が逃げませんが、金属は重くなります。シャーシの樹脂は、固いほど駆動の無駄が減ります。補強板は前後のローラーの支えを固くし、壁に当たったときの逃げを減らします。車軸と軸受けは、回るときの抵抗を決めます。軽くて固い組み合わせほど速くなりますが、飛びやすくもなるので、ブレーキと一緒に見直してください。'],
   ['まず勝つには', '車庫でモーターを「トルク型」、電池を「ニッケル水素・容量」、前後のローラーを「11mm ベアリング」に替えてください。これだけで標準のままより2割ほど速くなり、最初の会場で勝負になります。'],
-  ['この競技の決まり', 'スタートしたら車には触れません。3レーンのコースを走り、レーンチェンジで内と外が入れ替わります。レーンから飛び出した車はそこで終わりです。速い車ではなく、飛び出す寸前で踏みとどまる車が勝ちます。'],
+  ['この競技の決まり', 'スタートしたら車には触れません。3レーン(通信対戦は5レーン)のコースを走り、レーンチェンジで内と外が入れ替わります。レーンから飛び出した車はそこで終わりです。速い車ではなく、飛び出す寸前で踏みとどまる車が勝ちます。'],
   ['シャーシの選び方', '形は三通りあります。両軸モーターを真ん中に置く形は、前後をじかに回すので無駄が少なく、使えるギヤは3.5から4.0まで。モーターが前の形は、上り下りで頭が浮きにくい。モーターが後ろの形はいちばん種類が多く、ギヤも広く選べます。軸間が長くトレッドが広いほど直線で安定し、コーナーでは抵抗が増えます。床から低いシャーシは踏んばりますが、坂の折れ目で腹をこすります。'],
   ['モーターの選び方', '坂やコーナーが多ければ力のあるもの、直線が長ければ回転の高いもの。強化型は速いぶん、レーンチェンジの橋で飛びやすくなります。「剛力」と「韋駄天」は片軸シャーシ専用、「早馬」は両軸シャーシ専用、「規格外」は大会では使えません。'],
   ['レーンチェンジの橋', '外のレーンが1.6mの間に橋を越えて内へ移ります。のぼって下りながら曲がるので、速い車がいちばん飛びやすい場所です。前ローラーのスラスト角を増やすか、ブレーキで少し抑えてください。'],
@@ -265,7 +267,7 @@ function guide(keep) {
   ['マスダンパー', '支柱の上を自由に動く重りです。着地で車体が跳ね返ろうとする瞬間に、遅れて落ちてきた重りが上から叩きます。重いほど効きますが、重い車は加速が鈍ります。'],
   ['ギヤとタイヤ', 'ギヤ比の数字が小さいほど最高速が伸び、出だしは鈍くなります。タイヤを大きくするのも同じ方向です。直線の短いコースで最高速だけ上げても、出しきる前にコーナーが来ます。'],
   ['コーナーの抵抗', '四輪は一本の軸でつながり、内と外で同じだけ回ります。曲がるときは必ずどこかが滑るので、食いつくゴムほど自分でブレーキをかけます。滑りやすいハードが速いのはこのためです。'],
-  ['計算していること', '車は重さと慣性を持つ剛体で、1秒を2000回に刻んで計算しています。4輪の接地と滑り、ローラーと壁の接触、モーターの回転数とトルク、電池の電圧降下、空気抵抗、重りの上下動を毎回足し合わせます。順位を決める乱数はありません。毎回変わるのは、置いたときのわずかなずれ、電池の個体差(1%以内)、相手がスイッチを離す早さだけです。']];
+  ['計算していること', '車は重さと慣性を持つ剛体で、1秒を2000回に刻んで計算しています。4輪の接地と滑り、ローラーと壁の接触、モーターの回転数とトルク、電池の電圧降下、空気抵抗、重りの上下動を毎回足し合わせます。順位を決める乱数はありません。毎回変わるのは、置いたときのわずかなずれ、電池の個体差(1%以内)、相手がスイッチを離す早さだけです。通信対戦では、全員の端末が同じ条件から同じ計算をして、最後に結果を照らし合わせます。']];
   put(`<div class="in"><h1>手引き</h1><div class="man">${S.map(([h, t]) => `<section><h2>${h}</h2><p>${t}</p></section>`).join('')}<section><h2>画質</h2><p>「自動」は、動きがなめらかになるまで解像度を自分で調整します。それでもカクつくときは「軽い」にしてください。</p><div class="chips" style="margin-top:10px">${Object.entries(QS).map(([k, n]) => `<button data-a="qual" data-v="${k}" class="${st.q === k ? 'on' : ''}">${n}</button>`).join('')}</div></section><section><h2>操作</h2><table><tr><td>スペース</td><td>発進(一人のとき)</td></tr><tr><td>F / J</td><td>発進(左の人 / 右の人)</td></tr><tr><td>C</td><td>カメラの切り替え</td></tr><tr><td>指やマウスで引く</td><td>車庫で車を回す。レース中は俯瞰の向きを変える</td></tr><tr><td>二本指、ホイール</td><td>近づく、離れる</td></tr></table></section></div></div>`, keep);
 }
 
@@ -320,7 +322,7 @@ const act = {
   copy: d => { const e = $('#' + d.v); e.select(); (navigator.clipboard?.writeText(e.value) ?? Promise.reject()).then(() => toast('写しました'), () => toast('選択しました。手動でコピーしてください')); },
   course: d => { const y = main.scrollTop; st.course = d.v; racePage(1); main.scrollTop = innerWidth <= 820 ? 0 : y; }, cup: () => TABLES.motor[car().motor].ban ? toast('規格外のモーターは大会では使えません。試走か二人対戦でどうぞ') : launch('cup'), test: () => launch('test'), test2: () => launch('test'), vsgo: () => launch('vs'), again: d => launch(d.v), next: d => { st.course = d.v; show('race'); },
   p1: d => { st.cur = +d.i; vsPage(1); }, p2: d => { st.p2 = +d.i; st.p2code = ''; vsPage(1); }, cpu: () => { st.cpu = !st.cpu; vsPage(1); }, p2load: () => { const v = $('#p2code').value; if (!decode(v)) return toast('コードが読めません。18文字か30文字です。もう一度確かめてください'); st.p2code = v; vsPage(1); },
-  ready: () => { if (!run.net) signal(); }, quit: () => { const m = run.mode; leave(); run = null; show(m === 'test' ? 'garage' : m === 'net' ? 'net' : 'race'); }, cam: () => { stage.camMode = (stage.camMode + 1) % CAMS.length; stage.oy = stage.op = 0; $('[data-a=cam]').textContent = 'カメラ:' + CAMS[stage.camMode]; }, fast: () => { run.speed = run.speed % 3 + 1; $('[data-a=fast]').textContent = run.speed + '倍速'; }, snd: () => { $('[data-a=snd]').textContent = '音:' + (snd.toggle() ? 'あり' : 'なし'); },
+  ready: () => { if (!run.net) signal(); }, quit: () => { const m = run.mode; if (run.net && party && !run.e.find(x => x.by === 'p1').react) party.react(LATE); leave(); run = null; show(m === 'test' ? 'garage' : m === 'net' ? 'net' : 'race'); }, cam: () => { stage.camMode = (stage.camMode + 1) % CAMS.length; stage.oy = stage.op = 0; $('[data-a=cam]').textContent = 'カメラ:' + CAMS[stage.camMode]; }, fast: () => { run.speed = run.speed % 3 + 1; $('[data-a=fast]').textContent = run.speed + '倍速'; }, snd: () => { $('[data-a=snd]').textContent = '音:' + (snd.toggle() ? 'あり' : 'なし'); },
   put: d => { if (inspect(st.edit).closed) return toast('もう一周つながっています。一つ戻すと続きを作れます'); if (st.edit.length > 70) return toast('部品は70個までです'); edKeep(() => { st.edit += d.v; }); }, undo: () => edKeep(() => { if (st.edit.length > 1) st.edit = st.edit.slice(0, -1); }), eclear: () => edKeep(() => { st.edit = 'Ss'; }),
   close: () => { const r = inspect(st.edit); if (r.clash || r.low >= 0) return toast('先に、ぶつかっている所を戻してください'); const t = autoClose(st.edit, 9000); if (t === null) return toast('ここからはつなげません。少し戻してみてください'); edKeep(() => { st.edit += t; }); },
   rand: () => { const all = ['J', 'K', 'H', 'W', 'G', 'U', 'll', 'rr', 'O', 'o'], pickd = ['C']; for (let i = 0; i < 3; i++) pickd.push(...all.splice((Math.random() * all.length) | 0, 1)[0]); if (pickd.includes('U')) pickd.push('D'); const c = randomCourse(Math.random, pickd, 4 + (Math.random() * 4 | 0)); if (!c) return toast('うまく組めませんでした。もう一度押してください'); edKeep(() => { st.edit = c; }); },

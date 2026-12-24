@@ -26,7 +26,7 @@ test('長い直線では計算上の最高速に近い(満充電直後の電圧�
 });
 test('ブレーキは坂のあるコースでだけ効く', () => {
   const run = (code, rb) => { const c = solo(buildTrack(code), assemble(sanitize({ ...DEFAULT, motor: 1, bat: 2, rb, gap: 1 })), 3).t; return c; };
-  assert.ok(Math.abs(run('SsLLssLL', 3) - run('SsLLssLL', 0)) < 0.12); assert.ok(run(COURSES[3].code, 3) > run(COURSES[3].code, 0) + 0.1);
+  assert.ok(Math.abs(run('SsLLssLL', 3) - run('SsLLssLL', 0)) < 0.12); assert.ok(run(COURSES.find(c => c.id === 'c4').code, 3) > run(COURSES.find(c => c.id === 'c4').code, 0) + 0.1);
 });
 test('ライバルは全員、自分のコースを完走できる', () => {
   COURSES.forEach((c, i) => { for (const [who, code] of RIVALS[i]) { const s = assemble(decode(code)), t = buildTrack(c.code); assert.ok([[0, 5], [1, 9], [2, 14]].filter(([l, sd]) => solo(t, s, c.laps, l, sd, 60).t < 1e6).length >= 2, c.name + who); } });

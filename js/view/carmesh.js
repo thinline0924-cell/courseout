@@ -2,6 +2,8 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { TABLES, PAINTS, PATTERNS } from '../data/parts.js';
 
+import { paintMat, plastic, metal, rubber, carbonMat, slab, screw, motor, battery, wheel, roller, sponge, weight, pole } from './partmesh.js';
+
 const mat = (color, rough = 0.35, metal = 0, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...o });
 const LINE = '"Reggae One","Hiragino Kaku Gothic StdN","Yu Gothic",sans-serif';
 
@@ -136,7 +138,7 @@ const SHAPES = {
 const texCache = new Map();
 function paintTexture(m, bodyName) {
   const key = [m.c1, m.c2, m.pat, m.num, m.body].join(); if (texCache.has(key)) return texCache.get(key);
-  const c = document.createElement('canvas'); c.width = 512; c.height = 272; const g = c.getContext('2d'), A = PAINTS[m.c1][0], B = PAINTS[m.c2][0], W = 512, H = 272;
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 544; const g = c.getContext('2d'); g.scale(2, 2); const A = PAINTS[m.c1][0], B = PAINTS[m.c2][0], W = 512, H = 272;
   g.fillStyle = A; g.fillRect(0, 0, W, H); g.fillStyle = B; const p = PATTERNS[m.pat];
   if (p === '一本線') g.fillRect(0, H / 2 - 17, W, 34);
   if (p === '二本線') { g.fillRect(0, H / 2 - 26, W, 16); g.fillRect(0, H / 2 + 10, W, 16); }
@@ -144,61 +146,53 @@ function paintTexture(m, bodyName) {
   if (p === '炎') for (let i = 0; i < 7; i++) { const y = i * 44 - 4; g.beginPath(); g.moveTo(512, y - 6); g.bezierCurveTo(400, y - 14, 330, y + 4, 210 - (i % 2) * 70, y + 16); g.bezierCurveTo(330, y + 24, 390, y + 20, 512, y + 46); g.fill(); }
   if (p === '市松') for (let x = 0; x < 8; x++) for (let y = 0; y < 9; y++) if ((x + y) % 2) g.fillRect(x * 30, y * 30, 30, 30);
   if (p === '斜め割り') { g.beginPath();[[0, 0], [270, 0], [170, H], [0, H]].forEach(q => g.lineTo(...q)); g.fill(); g.beginPath();[[290, 0], [312, 0], [212, H], [190, H]].forEach(q => g.lineTo(...q)); g.fill(); }
+  // 筋彫り(暗い線のとなりに明るい線)と、小さなシール
+  const cut = pts => { for (const [o, col, w] of [[1.1, 'rgba(255,255,255,.35)', 1], [0, 'rgba(10,10,14,.55)', 1.1]]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x + o, y + o) : g.moveTo(x + o, y + o)); g.stroke(); } };
+  for (const s of [1, -1]) { const y = q => H / 2 + s * q; cut([[330, y(0)], [330, y(34)], [440, y(27)], [452, y(0)]]); cut([[130, y(0)], [130, y(38)], [96, y(44)], [40, y(44)]]); cut([[150, y(60)], [300, y(60)], [312, y(140)]]); cut([[130, y(38)], [150, y(60)]]); cut([[330, y(34)], [300, y(60)]]); for (const [x, q] of [[338, 28], [444, 20], [122, 34], [104, 38], [160, 66], [290, 66]]) { g.fillStyle = 'rgba(10,10,14,.5)'; g.beginPath(); g.arc(x, y(q), 1.7, 0, 7); g.fill(); }
+    [['ツルヤ模型', '#d7261e', '#fff', 206], ['雷電池', '#17181c', '#f6c915', 262]].forEach(([t, bg, fg, x]) => { g.save(); g.translate(x, y(78)); if (s < 0) g.rotate(Math.PI); g.fillStyle = bg; g.fillRect(-24, -6.5, 48, 13); g.fillStyle = fg; g.font = '700 9px "BIZ UDPGothic",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, 0, .5); g.restore(); }); }
   // ゼッケンは前から、車名は後ろから読める向き
   g.save(); g.translate(395, H / 2); g.rotate(-Math.PI / 2); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(0, 0, 27, 27, 0, 0, 7); g.fill(); g.lineWidth = 3; g.strokeStyle = '#111'; g.stroke();
   g.fillStyle = '#111'; g.font = '700 34px "BIZ UDPGothic",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(m.num, 0, 2); g.restore();
   g.save(); g.translate(62, H / 2); g.rotate(Math.PI / 2); g.font = `30px ${LINE}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 7; g.lineJoin = 'round'; g.strokeStyle = '#111'; g.strokeText(bodyName, 0, 0); g.fillStyle = '#fff'; g.fillText(bodyName, 0, 0); g.restore();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; texCache.set(key, t); return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.userData.keep = 1; texCache.set(key, t); return t;
 }
 export function flushPaint() { for (const t of texCache.values()) t.dispose(); texCache.clear(); }
 
 export function buildCar(spec) {
   const m = spec.cfg, P = spec.parts, d = spec.dim, root = new THREE.Group(), g = new THREE.Group();
   g.scale.setScalar(0.001); g.position.set(-spec.cg[0] * .001, -spec.cg[1] * .001, 0); root.add(g);
-  const paint = mat('#ffffff', .22, 0, { map: paintTexture(m, P.body.name) }), glass = mat('#14171c', .08, .1), acc = mat(PAINTS[m.c3][0], .28), dark = mat('#1b1c1f', .5), white = mat('#fbfbf0', .15);
-  const steel = mat('#c9ccd1', .28, .85), carbon = mat('#25272b', .45), frame = mat(m.chassis === 2 ? '#3a3c41' : m.chassis === 5 ? '#d9d9d3' : '#2a2b2f', .5);
-  const put = (geo, mt, x = 0, y = 0, z = 0) => { const q = new THREE.Mesh(geo, mt); q.position.set(x, y, z); q.castShadow = true; g.add(q); return q; };
+  const paint = paintMat('#ffffff', { map: paintTexture(m, P.body.name) }), glass = paintMat('#0d1015', { roughness: .1, clearcoatRoughness: .02 }), acc = paintMat(PAINTS[m.c3][0]), dark = plastic('#1b1c1f', .55), white = paintMat('#fbfbf0', { roughness: .12 });
+  const steel = metal(), carbon = carbonMat(), frame = plastic(m.chassis === 2 ? '#3a3c41' : m.chassis === 5 ? '#d9d9d3' : '#2a2b2f', .5);
+  const put = (geo, mt, x = 0, y = 0, z = 0) => { const q = new THREE.Mesh(geo, mt); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; g.add(q); return q; };
   // ---- シャーシ ----
   const r = d.r, hw = d.hw;
   put(loft([[hw + 26, 13, r - 8, r - 1, 8, 0], [hw + 6, 17, r - 9, r + 3, 8, 0], [hw - 14, 23, r - 9, r + 4, 8, 0], [-hw + 14, 23, r - 9, r + 4, 8, 0], [-hw - 6, 17, r - 9, r + 5, 8, 0], [-hw - 24, 13, r - 8, r + 1, 8, 0]]), frame);
   put(box(44, 1, 40, 0, r + 4.5, 0), dark);
-  for (const s of [1, -1]) { const [a, b] = P.bat.col, z = P.chassis.pos === 'mid' ? 21 : 9; put(cylZ(7, 36, 0, 0, 0).rotateY(Math.PI / 2).translate(-3, r + 1, s * z), mat(a, .3)); put(cylZ(7.05, 11, 0, 0, 0).rotateY(Math.PI / 2).translate(19, r + 1, s * z), mat(b, .3)); }
-  const mx = { rear: -hw - 13, mid: 0, front: hw + 13 }[P.chassis.pos];
-  put(P.chassis.pos === 'mid' ? cylZ(8, 28, 0, 0, 0).rotateY(Math.PI / 2).translate(-24, r + 3, 0) : cylZ(8, 26, mx, r + 2, 0), mat(P.motor.col, .3, .5));
+  const place = (q, x, y, z, ry = 0) => { q.position.set(x, y, z); q.rotation.y = ry; g.add(q); return q; };
+  for (const s of [1, -1]) place(battery(P.bat, P.chassis.pos === 'mid' ? 46 : 50), -1, r + 1, s * (P.chassis.pos === 'mid' ? 21 : 8), s > 0 ? 0 : Math.PI);
+  const mx = { rear: -hw - 13, mid: 0, front: hw + 13 }[P.chassis.pos], mt = motor(P.motor); if (P.chassis.pos !== 'mid') mt.scale.set(.92, .92, 1); place(mt, P.chassis.pos === 'mid' ? 0 : mx, r + 2, 0, P.chassis.pos === 'mid' ? Math.PI / 2 : 0);
   put(cylZ(1, 2 * d.tz, hw, r, 0, 8), steel); put(cylZ(1, 2 * d.tz, -hw, r, 0, 8), steel);
   // ---- ステーとローラー ----
-  put(box(9, 2, 2 * d.frz + 6, d.fx - 1, 9.5, 0), carbon); put(box(22, 2, 26, d.fx - 13, 9.5, 0), carbon); put(box(9, 2, 2 * d.rrz + 6, d.rx + 1, 9.5, 0), carbon); put(box(24, 2, 26, d.rx + 13, 9.5, 0), carbon);
-  const rollers = [], rol = (x, y, z, q, th) => {
-    const h = new THREE.Group(); h.position.set(x, y, z); h.rotation.z = -th * Math.PI / 180; const w = new THREE.Group(); h.add(w); g.add(h); rollers.push(w);
-    const rub = q.id[0] === 'r' || q.id === 'a19', al = q.id[0] === 'a' || q.id === 'r13';
-    const a = new THREE.Mesh(new THREE.CylinderGeometry(q.d / 2, q.d / 2, rub ? 3.4 : 2.6, 24), rub ? dark : al ? mat(q.col, .25, .75) : mat(q.col, .35)); a.castShadow = true; w.add(a);
-    const b = new THREE.Mesh(new THREE.CylinderGeometry(q.d * .3, q.d * .3, 3.8, 6), al ? steel : mat('#e8e6df', .4)); w.add(b);
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 9, 8), steel); h.add(c);
-  };
-  for (const s of [1, -1]) { rol(d.fx, d.fy, s * d.frz, P.fr, m.fth); rol(d.rx, d.ry, s * d.rrz, P.rr, 0); if (m.rh) { rol(d.rx, 37, s * d.rrz, P.rr, 0); put(cylY(1.3, 30, d.rx, 25, s * d.rrz, 8), steel); } }
-  if (P.fb.mu) put(box(8, 5, 52, d.fx - 14, m.gap + 2.5, 0), mat(P.fb.col, .95)); if (P.rb.mu) put(box(8, 5, 52, d.rx + 10, m.gap + 2.5, 0), mat(P.rb.col, .95));
+  const stay = (x, half, dir) => { const L = 2 * half + 8, H = []; for (let z = 14; z < half - 7; z += 7) H.push([0, z, 1.5], [0, -z, 1.5]); put(slab(9, L, 2, 4, H), carbon, x, 9.5, 0); put(slab(24, 28, 2, 3, [[-5, 8, 1.6], [-5, -8, 1.6], [4, 0, 2.6]]), carbon, x - dir * 12, 9.45, 0); for (const s of [1, -1]) place(screw(7, steel), x - dir * 14, 10.5, s * 9); };
+  stay(d.fx - 1, d.frz, 1); stay(d.rx + 1, d.rrz, -1);
+  const rollers = [], rol = (x, y, z, q, th) => { const h = new THREE.Group(); h.position.set(x, y, z); h.rotation.z = -th * Math.PI / 180; const w = roller(q); h.add(w, screw(10, steel)); g.add(h); rollers.push(w); };
+  for (const s of [1, -1]) { rol(d.fx, d.fy, s * d.frz, P.fr, m.fth); rol(d.rx, d.ry, s * d.rrz, P.rr, 0); if (m.rh) { rol(d.rx, 37, s * d.rrz, P.rr, 0); place(pole(30), d.rx, 25, s * d.rrz); } }
+  if (P.fb.mu) place(sponge(P.fb), d.fx - 14, m.gap + 1.7, 0); if (P.rb.mu) place(sponge(P.rb), d.rx + 10, m.gap + 1.7, 0);
   // ---- マスダンパー ----
   const weights = [];
   if (P.damp.g) { const y = r + 12, R = 4 + P.damp.g * .16, at = m.dpos === 0 ? [[d.rx + 4, y + 6, 0]] : m.dpos === 1 ? [[0, y - 4, 46], [0, y - 4, -46]] : [[d.fx - 10, y, 0]];
-    if (m.dpos === 1) put(box(8, 1.6, 100, 0, y - 13, 0), carbon);
-    for (const [x, yy, z] of at) { put(cylY(1.1, 34, x, yy + 2, z, 8), steel); weights.push(put(cylY(R, m.dpos === 1 ? 7 : 11, 0, 0, 0), steel, x, yy, z)); weights.at(-1).userData.y = yy; } }
+    if (m.dpos === 1) put(slab(8, 102, 1.8, 3.5), carbon, 0, y - 13, 0);
+    for (const [x, yy, z] of at) { place(pole(), x, yy + 2, z); weights.push(place(weight(R, m.dpos === 1 ? 7 : 11), x, yy, z)); weights.at(-1).userData.y = yy; } }
   // ---- 車輪 ----
-  const wheels = [], T = P.tire, tireM = mat(P.comp.col, .85), rim = mat(PAINTS[m.c3][0], .3), wd = T.w;
-  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-    const w = new THREE.Group(); w.position.set(sx * hw, r, sz * d.tz); g.add(w); wheels.push(w);
-    const rr = r, ri = Math.max(7.5, r - 4), pts = [[ri, -wd / 2], [rr - .8, -wd / 2], [rr, -wd / 2 + 1], [rr, wd / 2 - 1], [rr - .8, wd / 2], [ri, wd / 2]].map(p => new THREE.Vector2(...p));
-    const tg = new THREE.LatheGeometry(pts, 32); tg.rotateX(Math.PI / 2); const tm = new THREE.Mesh(tg, tireM); tm.castShadow = true; w.add(tm);
-    const rg = new THREE.CylinderGeometry(ri, ri, wd * .9, 28, 1, true); rg.rotateX(Math.PI / 2); w.add(new THREE.Mesh(rg, mat(PAINTS[m.c3][0], .3, 0, { side: THREE.DoubleSide })));
-    for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(new THREE.BoxGeometry(ri, 3, 1.6), rim); const a = i / 5 * Math.PI * 2; s.position.set(Math.cos(a) * ri / 2, Math.sin(a) * ri / 2, sz * wd * .28); s.rotation.z = a; w.add(s); }
-    const hub = new THREE.Mesh(cylZ(2.6, 3, 0, 0, sz * wd * .3, 6), steel); w.add(hub);
-  }
+  const wheels = [];
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const w = wheel(P.tire, P.comp, PAINTS[m.c3][0], sz); w.position.set(sx * hw, r, sz * d.tz); g.add(w); wheels.push(w); }
   // ---- ボディ ----
   const lift = r - 13, body = new THREE.Group(); body.position.y = Math.max(0, lift); g.add(body);
-  const add = mt => (geo, x = 0, y = 0) => { const q = new THREE.Mesh(geo, mt); q.position.set(x, y ? y - body.position.y : 0, 0); q.castShadow = true; body.add(q); };
+  const add = mt => (geo, x = 0, y = 0) => { const q = new THREE.Mesh(geo, mt); q.position.set(x, y ? y - body.position.y : 0, 0); q.castShadow = q.receiveShadow = true; body.add(q); };
   SHAPES[P.body.id]({ h: add(paint), k: add(glass), a: add(acc), d: add(dark), w: add(white) }, r);
   body.traverse(q => { if (q.isMesh) q.material.side = THREE.DoubleSide; });
   root.userData = { wheels, rollers, weights, spec, g };
   root.traverse(q => { if (q.isMesh) { q.geometry.userData.own = 1; } });
   return root;
 }
-export function disposeCar(c) { c.traverse(q => { if (q.isMesh) { q.geometry.dispose(); q.material.dispose(); } }); c.removeFromParent(); }
+export function disposeCar(c) { c.traverse(q => { if (q.isMesh) { q.geometry.dispose(); if (q.material.map && !q.material.map.userData.keep) q.material.map.dispose(); q.material.dispose(); } }); c.removeFromParent(); }

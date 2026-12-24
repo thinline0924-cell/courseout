@@ -1,5 +1,6 @@
 export const COURSES = [
-  { id: 'c1', name: '模型店の店先', code: 'SssLLCsLLss', laps: 9, venue: 'shop', note: 'まずはここ。レーンチェンジだけの長円。' },
+  { id: 'c0', name: '三色サーキット', code: 'SsWLLCLL', laps: 9, venue: 'stone', note: 'いちばん見なれた赤白青の一周。片側がウェーブ、反対側がレーンチェンジ。' },
+  { id: 'c1', name: '模型店の店先', code: 'SssLLCsLLss', laps: 9, venue: 'shop', note: 'レーンチェンジだけの長円。直線が少し長い。' },
   { id: 'c2', name: '児童館の遊戯室', code: 'SHsLLCRGLLsLRL', laps: 6, venue: 'gym', note: 'こぶの直後に左が二つ。芝で足をとられる。' },
   { id: 'c3', name: '駅前銀座通り', code: 'SsLCLJsWLLRLRL', laps: 6, venue: 'street', note: 'テーブルトップの着地に、すぐウェーブ。' },
   { id: 'c4', name: '北小の体育館', code: 'SsCLUsDLssLRLsRLL', laps: 6, venue: 'gym', note: '立体交差。くだり坂の先がコーナー。' },

@@ -1,5 +1,6 @@
 // 部品とコースの線画(SVG)。部品どうしの大きさの比は実寸どおり
-import { buildTrack, PIECES, DIRS, CELL } from '../sim/track.js';
+import { buildTrack, DIRS, CELL } from '../sim/track.js';
+import { pieceColors } from '../view/world.js';
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const svg = (w, h, b) => `<svg class="part" viewBox="${-w / 2} ${-h / 2} ${w} ${h}" aria-hidden="true">${b}</svg>`;
 const teeth = (x, n, col) => { const r = n * .36, p = []; for (let i = 0; i < n * 2; i++) { const a = i / n * Math.PI, q = i % 2 ? r : r + 1.5; p.push((x + Math.cos(a) * q).toFixed(1) + ',' + (Math.sin(a) * q).toFixed(1)); } return `<polygon points="${p.join(' ')}" fill="${col}"/><circle cx="${x}" r="1.6" fill="#fff"/>`; };
@@ -15,15 +16,15 @@ export function partSvg(slot, p) {
   if (slot === 'chassis') { const w = p.wb * .22, z = { rear: -w - 3, mid: 0, front: w + 3 }[p.pos]; return svg(56, 40, `<rect x="-25" y="-8" width="50" height="16" fill="#e4e5e3"/><rect x="-26" y="-17" width="3" height="34" fill="#26262a"/><rect x="23" y="-17" width="3" height="34" fill="#26262a"/>` + [1, -1].map(a => [1, -1].map(b => `<rect x="${a * w - 5}" y="${b * p.tr * .21 - 2.5}" width="10" height="5" fill="#26262a"/>`).join('')).join('') + `<rect x="${z - 4}" y="-5" width="8" height="10" fill="#d7261e"/>`); }
   return '';
 }
-const COL = { G: '#4a9b45', C: '#fff', U: '#c3c7ca', D: '#c3c7ca', l: '#f6c915', r: '#f6c915', J: '#d7261e', K: '#d7261e', H: '#d7261e', W: '#49b3d6', o: '#e8762c', O: '#e8762c' };
+const COL = { G: '#4a9b45', J: '#f6c915', K: '#f6c915', H: '#f6c915' };
 export function planSvg(code, o = {}) {
-  const t = buildTrack(code), k = 100, seg = [];
+  const t = buildTrack(code), k = 100, seg = [], pc = pieceColors(t.seq), fill = g => o.hot === g.i ? '#e66f9c' : COL[g.k] || (pc[g.i] === '#eef0ef' ? '#fff' : pc[g.i]);
   t.pieces.forEach((p, i) => { const pts = []; let y = 0; for (let j = 0; j <= p.n; j += 4) { const c = t.cen[Math.min(p.i0 + j, t.n - 1)]; pts.push([c.x * k, c.z * k]); y = Math.max(y, 'oO'.includes(p.k) ? .05 : c.y); } const nx = t.cen[p.i0 + p.n] || (t.closed ? t.cen[0] : null); if (nx) pts.push([nx.x * k, nx.z * k]); seg.push({ d: 'M' + pts.map(q => q.map(v => v.toFixed(1)).join(' ')).join('L'), y, k: p.k, i }); });
   seg.sort((a, b) => a.y - b.y); const b = t.box, pad = 32; let x0 = b.x0 * k - pad, z0 = b.z0 * k - pad, w = (b.x1 - b.x0) * k + pad * 2, h = (b.z1 - b.z0) * k + pad * 2;
   if (o.min) { const W = Math.max(w, 420), H = Math.max(h, 280); x0 -= (W - w) / 2; z0 -= (H - h) / 2; w = W; h = H; }
   let s = seg.map(g => `<path d="${g.d}" stroke="#17181c" stroke-width="42"/>`).join('') + '';
   // 高さ順に、縁→路面の順で重ねる
-  s = ''; const lv = [...new Set(seg.map(g => g.y > .12 ? 1 : 0))]; for (const l of lv) { const gs = seg.filter(g => (g.y > .12 ? 1 : 0) === l); s += gs.map(g => `<path d="${g.d}" stroke="#17181c" stroke-width="44"/>`).join('') + gs.map(g => `<path d="${g.d}" stroke="${o.hot === g.i ? '#1749a0' : COL[g.k] || '#fff'}" stroke-width="36"/>`).join('') + gs.map(g => `<path d="${g.d}" stroke="#17181c" stroke-width="14"/><path d="${g.d}" stroke="${o.hot === g.i ? '#1749a0' : COL[g.k] || '#fff'}" stroke-width="10"/>`).join(''); }
+  s = ''; const lv = [...new Set(seg.map(g => g.y > .12 ? 1 : 0))]; for (const l of lv) { const gs = seg.filter(g => (g.y > .12 ? 1 : 0) === l); s += gs.map(g => `<path d="${g.d}" stroke="#17181c" stroke-width="44"/>`).join('') + gs.map(g => `<path d="${g.d}" stroke="${fill(g)}" stroke-width="36"/>`).join('') + gs.map(g => `<path d="${g.d}" stroke="#17181c" stroke-width="14"/><path d="${g.d}" stroke="${fill(g)}" stroke-width="10"/>`).join(''); }
   s += `<path d="M44 -20V20" stroke="#d7261e" stroke-width="9"/><path d="M58 0l-16-0" stroke="none"/>`;
   if (o.end && !t.closed) { const e = t.end, d = DIRS[e.d]; s += `<g transform="translate(${e.x * CELL * k} ${e.z * CELL * k}) rotate(${Math.atan2(d[1], d[0]) * 180 / Math.PI})"><path d="M6-24L40 0L6 24z" fill="#1749a0" stroke="none"/></g>`; }
   return { html: `<svg class="plan" viewBox="${x0.toFixed(0)} ${z0.toFixed(0)} ${w.toFixed(0)} ${h.toFixed(0)}" fill="none" stroke-linejoin="round" role="img" aria-label="コース図">${s}${o.extra || ''}</svg>`, t, k };

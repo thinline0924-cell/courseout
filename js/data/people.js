@@ -9,4 +9,4 @@ export const PEOPLE = {
   tencho: { name: '店長', who: '模型店の主。手加減なし', body: 5, c1: 6, c2: 4, c3: 3, pat: 5, num: 63, say: 'うちで買ったパーツで負けないでくれよ。' },
   champ: { name: '九条', who: '全国三連覇。口数は少ない', body: 9, c1: 4, c2: 11, c3: 11, pat: 1, num: 99, say: '……どうぞ、先に並べてください。' },
 };
-export const LINEUP = [['kazu', 'gen'], ['kazu', 'yoko'], ['iin', 'kazu'], ['gen', 'tetsu'], ['yoko', 'futago'], ['futago', 'iin'], ['tetsu', 'yoko'], ['gen', 'tencho'], ['iin', 'futago'], ['tetsu', 'champ'], ['futago', 'tencho'], ['tencho', 'champ']];
+export const LINEUP = [['kazu', 'gen'], ['kazu', 'gen'], ['kazu', 'yoko'], ['iin', 'kazu'], ['gen', 'tetsu'], ['yoko', 'futago'], ['futago', 'iin'], ['tetsu', 'yoko'], ['gen', 'tencho'], ['iin', 'futago'], ['tetsu', 'champ'], ['futago', 'tencho'], ['tencho', 'champ']];

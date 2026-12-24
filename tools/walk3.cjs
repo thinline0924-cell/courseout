@@ -1,0 +1,16 @@
+// 店・開封・部品箱を操作して撮影する: node tools/walk3.cjs <出力先> <pc|sp|yoko> <kit|pack|case>
+const { chromium } = require('playwright'), assert = require('assert');
+(async () => {
+  const [, , dir, kind, part] = process.argv, size = { pc: [1280, 760], sp: [390, 800], yoko: [780, 360] }[kind], b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const p = await b.newPage({ viewport: { width: size[0], height: size[1] }, hasTouch: kind !== 'pc' }); let n = 0; const T0 = Date.now(), log = (...a) => console.log(kind, part, ((Date.now() - T0) / 1000).toFixed(1), ...a);
+  p.on('console', m => m.type() === 'error' && log('ERR', m.text())); p.on('pageerror', e => log('PE', e.message, (e.stack || '').split('\n')[1]));
+  const shot = async s => { await p.screenshot({ path: `${dir}/${kind}-${part}${n++}-${s}.png` }); const o = await p.evaluate(() => { const m = document.querySelector('#main'); return m.scrollWidth - m.clientWidth; }); if (o > 1) log(s, '横はみ出し', o); };
+  const tap = async s => { await p.locator(s).first().click({ timeout: 20000 }); await p.waitForTimeout(250); }, text = s => p.innerText(s);
+  await p.route('**/js/main.js', async r => { const x = await r.fetch(); r.fulfill({ response: x, body: (await x.text()).replace('Math.min(.05,', 'Math.min(.2,') }); });
+  const opened = async () => { for (let i = 0; i < 40 && !(await text('#got')); i++) { await p.mouse.click(size[0] / 2, size[1] * .45); await p.waitForTimeout(350); if (i === 1) await shot('mid'); } assert.ok(await text('#got'), '開け終わらない'); await p.waitForTimeout(900); };
+  await p.goto('http://localhost:8123/'); await p.waitForSelector('.slots', { timeout: 30000 }); await p.waitForTimeout(400); if (part === 'kit') await shot('garage');
+  if (part === 'kit') { await tap('#nav [data-v=shop]'); await p.waitForTimeout(6000); await shot('shop'); await tap('[data-a=unbox][data-v=k7]'); await p.waitForTimeout(900); await shot('box'); await opened(); await shot('laid'); await tap('#got [data-a=build]'); await p.waitForTimeout(1500); await shot('built'); assert.match(await text('.slots .on'), /./); log('組んだ', await p.evaluate(() => JSON.parse(localStorage['courseout.v1']).cars.length)); }
+  if (part === 'pack') { await tap('[data-a=open][data-v=motor]'); await p.waitForTimeout(1500); await shot('list'); await tap('.pick.shut'); await p.waitForTimeout(900); await shot('bag'); await opened(); await shot('out'); await tap('#got [data-a=fitnow]'); await p.waitForTimeout(500); await shot('fit'); await tap('[data-a=back]'); await tap('[data-a=open][data-v=paint]'); await shot('paint'); const fin = p.locator('[data-v=fin][data-i="2"]'); await fin.click(); await p.waitForTimeout(500); await opened(); await tap('#got [data-a=fitnow]'); await p.waitForTimeout(1200); await shot('chrome'); }
+  if (part === 'case') { await tap('#nav [data-v=shop]'); await tap('[data-a=case]'); await p.waitForTimeout(5000); await shot('case'); await tap('[data-a=openall]'); await p.waitForTimeout(1500); await shot('all'); await tap('[data-a=bin][data-v=motor]'); await p.waitForTimeout(1800); await shot('zoom'); assert.equal(await p.locator('.pick.shut').count(), 0); }
+  log('ok'); await b.close();
+})().catch(e => { console.log('FAIL', process.argv.slice(3).join(' '), e.message.slice(0, 500)); process.exit(1); });

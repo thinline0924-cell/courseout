@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TABLES, DEFAULT, FINISH, encode, decode, sanitize, misfit } from '../js/data/parts.js';
+import { KITS, PACKS, gives, has, grant, grantCar, sourceOf, slotKey } from '../js/data/shop.js';
+import { bodySkin } from '../js/view/bodies.js';
+const SLOTS = ['body', 'chassis', 'motor', 'gear', 'bat', 'tire', 'comp', 'fr', 'rr', 'fb', 'rb', 'damp'];
+
+test('どの部品にも、入っている箱か袋がある', () => {
+  for (const s of SLOTS) TABLES[s].forEach((p, i) => assert.ok(has({}, s, i) || sourceOf(s, i), `${s} ${p.name}`));
+  FINISH.forEach((n, i) => assert.ok(has({}, 'fin', i) || sourceOf('fin', i), n));
+  assert.equal(new Set([...KITS, ...PACKS].map(q => q.id)).size, KITS.length + PACKS.length);
+});
+test('全部開けると、全部の部品が使える', () => {
+  const got = {}; for (const q of [...KITS, ...PACKS]) { grant(got, q); assert.equal(grant(got, q).length, 0); for (const k of gives(q)) assert.ok(got[k]); }
+  for (const s of SLOTS) TABLES[s].forEach((p, i) => assert.ok(has(got, s, i), `${s} ${p.name}`)); FINISH.forEach((n, i) => assert.ok(has(got, 'fin', i), n));
+});
+test('箱の1台は、電池さえあれば、その箱の部品だけで組める', () => {
+  assert.equal(new Set(KITS.map(k => k.cfg.body)).size, TABLES.body.length);
+  for (const k of KITS) { const m = sanitize({ ...DEFAULT, ...k.cfg }), got = {}; grant(got, k); for (const s of SLOTS) { assert.equal(m[s], k.cfg[s] ?? DEFAULT[s], `${k.id} ${s}`); assert.ok(s === 'bat' ? !has(got, s, m[s]) && sourceOf(s, m[s]) : has(got, s, m[s]), `${k.id} ${s} の入手先`); assert.ok(!misfit(m, s, m[s]), `${k.id} ${s}`); } }
+});
+test('組んである車の部品は開封ずみになる', () => { const got = {}, m = sanitize({ ...DEFAULT, motor: 5, fr: 4, fin: 2 }); grantCar(got, m); for (const s of [...SLOTS, 'fin']) assert.ok(has(got, s, m[s]), s); assert.ok(slotKey('rr', 3) === slotKey('fr', 3)); });
+test('仕上げがコードで往復し、前のコードはつや塗装のまま読める', () => {
+  for (let f = 0; f < FINISH.length; f++) assert.equal(decode(encode(sanitize({ ...DEFAULT, fin: f }))).fin, f);
+  for (const c of ['0A2GA9-KJQTNS-J3NZSG', '2K1NV3-2WAAND-5V73KR']) { const m = decode(c); assert.equal(m.fin, 0); assert.equal(encode(m), c); }
+  assert.equal(sanitize({ ...DEFAULT, fin: 9 }).fin, 0);
+});
+// ボディは、フェンダーも羽根もひとつながりの1枚の面であること
+for (const k of KITS) test(`一体成形: ${k.romaji}`, () => {
+  const g = bodySkin(TABLES.body[k.cfg.body].id, 13, 40, false), I = g.index.array, P = g.attributes.position, n = P.count, root = Int32Array.from({ length: n }, (_, i) => i), find = a => { while (root[a] !== a) a = root[a] = root[root[a]]; return a; };
+  const use = new Uint8Array(n); for (let i = 0; i < I.length; i += 3) { root[find(I[i + 1])] = find(I[i]); root[find(I[i + 2])] = find(I[i]); } for (const q of I) use[q] = 1;
+  const r = new Set(); let used = 0, x0 = 1e9, x1 = -1e9, z = 0; for (let i = 0; i < n; i++) if (use[i]) { r.add(find(i)); used++; x0 = Math.min(x0, P.getX(i)); x1 = Math.max(x1, P.getX(i)); z = Math.max(z, P.getZ(i)); }
+  assert.equal(r.size, 1); assert.ok(used / n > .97, `捨てた切れ端が多い ${1 - used / n}`); assert.ok(x1 - x0 > 130 && z > 30, `${x1 - x0} ${z}`);
+});

@@ -127,6 +127,9 @@ export const PAINTS = [
 ];
 export const PATTERNS = ['無地', '一本線', '二本線', '稲妻', '炎', '市松', '斜め割り'];
 
+// 塗装の仕上げ。1 以降は、ボディセットの袋を開けると使える
+export const FINISH = ['つや塗装', 'メタリック', 'メッキ', 'クリヤー'];
+
 export const TABLES = {
   body: BODIES, chassis: CHASSIS, motor: MOTORS, gear: GEARS, bat: BATTERIES, tire: TIRES, comp: COMPOUNDS,
   fr: ROLLERS, rr: ROLLERS, fb: BRAKES, rb: BRAKES, damp: DAMPERS, dpos: DAMPER_POS,
@@ -142,7 +145,7 @@ export const DIALS = {
 
 export const DEFAULT = {
   name: '一号車', body: 0, chassis: 0, motor: 0, gear: 2, bat: 1, tire: 1, comp: 1, fr: 0, rr: 0, fb: 0, rb: 0,
-  damp: 0, dpos: 0, fth: 2, fw: 105, rw: 105, rh: 0, gap: 3, c1: 0, c2: 3, c3: 4, pat: 1, num: 7,
+  damp: 0, dpos: 0, fth: 2, fw: 105, rw: 105, rh: 0, gap: 3, c1: 0, c2: 3, c3: 4, pat: 1, num: 7, fin: 0,
 };
 
 // ---- 組み立て: 部品表 → 剛体の諸元(SI) ----
@@ -220,7 +223,7 @@ export function assemble(m) {
 }
 
 // ---- セッティングコード(友だちに渡す文字列) ----
-const FIELDS = [['ch2', 4], ['body', 16], ['chassis', 8], ['motor', 16], ['gear', 8], ['bat', 4], ['tire', 8], ['comp', 8], ['fr', 16], ['rr', 16], ['fb', 4], ['rb', 4], ['damp', 4], ['dpos', 4], ['fth', 8], ['fw', 16, 95], ['rw', 16, 95], ['rh', 2], ['gap', 8], ['c1', 16], ['c2', 16], ['c3', 16], ['pat', 8], ['num', 128]];
+const FIELDS = [['fin', 4], ['ch2', 4], ['body', 16], ['chassis', 8], ['motor', 16], ['gear', 8], ['bat', 4], ['tire', 8], ['comp', 8], ['fr', 16], ['rr', 16], ['fb', 4], ['rb', 4], ['damp', 4], ['dpos', 4], ['fth', 8], ['fw', 16, 95], ['rw', 16, 95], ['rh', 2], ['gap', 8], ['c1', 16], ['c2', 16], ['c3', 16], ['pat', 8], ['num', 128]];
 const A32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 export function encode(m0) {
   const m = { ...m0, ch2: m0.chassis >> 3, chassis: m0.chassis & 7 };
@@ -249,7 +252,7 @@ export function sanitize(m) {
   if (misfit(r, 'motor', r.motor)) r.motor = c.pos === 'mid' ? 8 : 7;
   for (const k in DIALS) { const [a, b] = DIALS[k]; r[k] = Math.max(a, Math.min(b, Math.round(+r[k]) || 0)); }
   for (const k of ['c1', 'c2', 'c3']) if (!PAINTS[r[k]]) r[k] = DEFAULT[k];
-  if (!PATTERNS[r.pat]) r.pat = 0;
+  if (!PATTERNS[r.pat]) r.pat = 0; if (!FINISH[r.fin]) r.fin = 0;
   r.num = Math.max(0, Math.min(99, r.num | 0));
   r.name = String(r.name || '無名').slice(0, 12);
   return r;

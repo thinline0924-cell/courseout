@@ -2,9 +2,9 @@
 import * as THREE from '../../vendor/three.module.min.js';
 
 const keep = t => { t.userData.keep = 1; return t; };
-const tex = (w, h, draw, srgb = true, rx = 1, ry = 1) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return keep(t); };
+export const tex = (w, h, draw, srgb = true, rx = 1, ry = 1) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return keep(t); };
 const memo = f => { let v; return () => v ??= f(); };
-let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+let sd = 7; export const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
 export const weave = memo(() => tex(64, 64, g => { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const a = (x + y) % 4 < 2, k = g.createLinearGradient(x * 8, y * 8, a ? x * 8 + 8 : x * 8, a ? y * 8 : y * 8 + 8); k.addColorStop(0, '#17181b'); k.addColorStop(.5, a ? '#4a4d53' : '#2f3136'); k.addColorStop(1, '#17181b'); g.fillStyle = k; g.fillRect(x * 8, y * 8, 8, 8); } }, true, .055, .055));
 const foam = memo(() => tex(128, 128, g => { g.fillStyle = '#999'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 1500; i++) { const v = rnd() * 150 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.arc(rnd() * 128, rnd() * 128, .7 + rnd() * 1.8, 0, 7); g.fill(); } }, false, .06, .06));
 const brushed = memo(() => tex(256, 64, g => { g.fillStyle = '#888'; g.fillRect(0, 0, 256, 64); for (let i = 0; i < 260; i++) { const v = 90 + rnd() * 90 | 0; g.fillStyle = `rgba(${v},${v},${v},.5)`; g.fillRect(0, rnd() * 64, 256, 1); } }, false));
@@ -15,9 +15,9 @@ export const metal = (color = '#d2d5da', r = .26) => new THREE.MeshStandardMater
 export const rubber = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .82, ...o });
 export const carbonMat = () => new THREE.MeshPhysicalMaterial({ map: weave(), roughness: .4, clearcoat: .9, clearcoatRoughness: .12 });
 
-const lathe = (pts, seg = 40) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), seg);
-const mesh = (g, m, x = 0, y = 0, z = 0) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; return q; };
-const group = (...k) => { const g = new THREE.Group(); g.add(...k.filter(Boolean)); return g; };
+export const lathe = (pts, seg = 40) => new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), seg);
+export const mesh = (g, m, x = 0, y = 0, z = 0) => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; return q; };
+export const group = (...k) => { const g = new THREE.Group(); g.add(...k.filter(Boolean)); return g; };
 // 角を落とした板。穴も開けられる: 板は XZ 面、厚み Y
 export function slab(w, d, h, r = 1.5, holes = [], bev = .35) {
   const s = new THREE.Shape(), a = w / 2 - bev, b = d / 2 - bev; r = Math.min(r, a, b); s.moveTo(-a + r, -b); s.lineTo(a - r, -b); s.absarc(a - r, -b + r, r, -Math.PI / 2, 0); s.lineTo(a, b - r); s.absarc(a - r, b - r, r, 0, Math.PI / 2); s.lineTo(-a + r, b); s.absarc(-a + r, b - r, r, Math.PI / 2, Math.PI); s.lineTo(-a, -b + r); s.absarc(-a + r, -b + r, r, Math.PI, Math.PI * 1.5);
@@ -92,8 +92,8 @@ export function display(slot, p, rim = '#d7261e') {
 
 // ---- シャーシ。床板・ギヤ箱・腕(バンパー)・横の張り出し・プロペラシャフト・歯車まで。X が前、Y=0 が床 ----
 // d は assemble() の dim。棚の写真では標準の寸法を渡す
-const poly = (pts, th, holes = [], bev = .5) => { const s = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, z))); for (const [x, z, a, b] of holes) { const p = new THREE.Path(); if (b) { p.moveTo(x - a, z - b); p.lineTo(x - a, z + b); p.lineTo(x + a, z + b); p.lineTo(x + a, z - b); } else p.absarc(x, z, a, 0, 7, true); s.holes.push(p); } const g = new THREE.ExtrudeGeometry(s, { depth: th - bev * 2, bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: 2, curveSegments: 10 }); g.translate(0, 0, -(th - bev * 2) / 2); g.rotateX(-Math.PI / 2); return g; };
-const rod = (a, b, r = 1.3) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), g = new THREE.CylinderGeometry(r, r, A.distanceTo(B), 10); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize())); g.translate(...A.add(B).multiplyScalar(.5).toArray()); return g; };
+export const poly = (pts, th, holes = [], bev = .5) => { const s = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, z))); for (const [x, z, a, b] of holes) { const p = new THREE.Path(); if (b) { p.moveTo(x - a, z - b); p.lineTo(x - a, z + b); p.lineTo(x + a, z + b); p.lineTo(x + a, z - b); } else p.absarc(x, z, a, 0, 7, true); s.holes.push(p); } const g = new THREE.ExtrudeGeometry(s, { depth: th - bev * 2, bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: 2, curveSegments: 10 }); g.translate(0, 0, -(th - bev * 2) / 2); g.rotateX(-Math.PI / 2); return g; };
+export const rod = (a, b, r = 1.3) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), g = new THREE.CylinderGeometry(r, r, A.distanceTo(B), 10); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize())); g.translate(...A.add(B).multiplyScalar(.5).toArray()); return g; };
 // 腕: 中央の板から左右のローラー座まで。dir=1 前, -1 後ろ
 function bumper(x, half, dir, back, old) {
   const e = half + 3.5, X = q => x + dir * q, P = [[X(-back), 11], [X(-back + 3), 15], [X(-10), 17], [X(-9), half - 12], [X(-5), half - 5], [X(-4), e], [X(3), e], [X(4), half - 6], [X(old ? 1 : -1), half - 14], [X(old ? 2 : -3), 0]];
@@ -113,8 +113,8 @@ export function chassisMesh(c, d, gearP, motorP, batP) {
     if (!mid) { put(slab(15, bw, 1.6, 2, [[0, 0, 2]]), drive ? sub : main, e * hw, r + 6.4, drive ? -s0(c) * 6 : 0); for (const s of [1, -1]) put(new THREE.SphereGeometry(1.2, 10, 8), dk, e * (hw + 5), r + 7.2, s * 5); }
     else put(slab(12, 14, 1.6, 2), sub, e * (hw + 1), r + 6.6); }
   // モーター・電池・押さえ
-  const ml = mid ? 1 : .86, mt = motor(motorP, mid && motorP.two); mt.scale.set(ml, ml, .95); mt.position.set(d.mx, d.my, mid ? 0 : -s0(c) * -2); mt.rotation.y = mid ? Math.PI / 2 : 0; G.add(mt);
-  for (const s of [1, -1]) { const q = battery(batP, 49); q.position.set(d.bx, d.by, s * (mid ? 19 : 8)); q.rotation.y = s > 0 ? 0 : Math.PI; G.add(q); }
+  if (motorP) { const ml = mid ? 1 : .86, mt = motor(motorP, mid && motorP.two); mt.scale.set(ml, ml, .95); mt.position.set(d.mx, d.my, mid ? 0 : -s0(c) * -2); mt.rotation.y = mid ? Math.PI / 2 : 0; G.add(mt); }
+  if (batP) for (const s of [1, -1]) { const q = battery(batP, 49); q.position.set(d.bx, d.by, s * (mid ? 19 : 8)); q.rotation.y = s > 0 ? 0 : Math.PI; G.add(q); }
   if (!mid) { put(slab(9, 36, 1.6, 1.5, [[0, 0, 2]]), sub, d.bx + 2, d.by + 8, 0); for (const s of [1, -1]) put(slab(9, 1.6, 12, .6), sub, d.bx + 2, d.by + 2, s * 17.6); }
   else { put(slab(20, 24, 1.6, 3, [[-5, 0, 2.6], [5, 0, 2.6]]), sub, 0, d.my + 9.4, 0); for (const s of [1, -1]) put(slab(12, 17, 1.4, 2), sub, 0, d.by + 7.8, s * 19); }
   // 歯車とプロペラシャフト
@@ -141,18 +141,18 @@ export function chassisMesh(c, d, gearP, motorP, batP) {
 const s0 = c => c.pos === 'front' ? -1 : 1;
 
 // 動かない部品を材質ごとに1つの形へまとめる(描画回数を減らす)。skip の中は別にまとめる
-export function bake(root, skip = []) {
+export function bake(root, skip = [], ao = null) {
   root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(), bins = new Map(), M = new THREE.Matrix4(), V = new THREE.Vector3(), N3 = new THREE.Matrix3(), dead = [];
-  const walk = o => { if (o !== root && skip.includes(o)) return; if (o.isMesh) { const m = o.material, key = [m.type, m.color.getHex(), m.roughness, m.metalness, m.map?.uuid, m.bumpMap?.uuid, m.bumpScale, m.clearcoat, m.side].join(); if (!bins.has(key)) bins.set(key, { m, l: [] }); bins.get(key).l.push(o); dead.push(o); } o.children.forEach(walk); }; walk(root);
+  const walk = o => { if (o !== root && skip.includes(o)) return; if (o.isMesh) { const m = o.material, key = [m.type, m.color.toArray().join(), m.roughness, m.metalness, m.map?.uuid, m.bumpMap?.uuid, m.bumpScale, m.clearcoat, m.side, m.emissive?.getHex(), m.emissiveIntensity, m.opacity, m.wireframe, m.alphaTest].join(); if (!bins.has(key)) bins.set(key, { m, l: [] }); bins.get(key).l.push(o); dead.push(o); } o.children.forEach(walk); }; walk(root);
   for (const { m, l } of bins.values()) {
     let nv = 0, ni = 0; for (const o of l) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
-    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, k = 0;
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), C = ao && new Float32Array(nv * 3), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, k = 0;
     for (const o of l) {
       const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, c = p.count; M.multiplyMatrices(inv, o.matrixWorld); N3.getNormalMatrix(M); const flip = M.determinant() < 0;
-      for (let i = 0; i < c; i++) { V.fromBufferAttribute(p, i).applyMatrix4(M).toArray(P, (v + i) * 3); V.fromBufferAttribute(n, i).applyMatrix3(N3).normalize().toArray(N, (v + i) * 3); if (u) { U[(v + i) * 2] = u.getX(i); U[(v + i) * 2 + 1] = u.getY(i); } }
+      for (let i = 0; i < c; i++) { V.fromBufferAttribute(p, i).applyMatrix4(M).toArray(P, (v + i) * 3); V.fromBufferAttribute(n, i).applyMatrix3(N3).normalize().toArray(N, (v + i) * 3); if (u) { U[(v + i) * 2] = u.getX(i); U[(v + i) * 2 + 1] = u.getY(i); } if (ao) { const o = (v + i) * 3; C.fill(ao(P[o], P[o + 1], P[o + 2], N[o], N[o + 1], N[o + 2]), o, o + 3); } }
       const q = g.index ? g.index.count : c; for (let i = 0; i < q; i++) { const j = flip && i % 3 ? i + (i % 3 === 1 ? 1 : -1) : i; I[k + i] = v + (g.index ? g.index.getX(j) : j); } v += c; k += q; g.dispose();
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(new THREE.BufferAttribute(I, 1)); root.add(mesh(g, m));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(new THREE.BufferAttribute(I, 1)); if (ao) { g.setAttribute('color', new THREE.BufferAttribute(C, 3)); m.vertexColors = true; } root.add(mesh(g, m));
   }
   dead.forEach(o => o.removeFromParent()); return root;
 }

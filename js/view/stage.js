@@ -93,7 +93,8 @@ export class Stage {
   closeRace() { if (!this.scene) return; this.scene.traverse(o => { if (o.isMesh) { if (!o.geometry.userData.keep) o.geometry.dispose(); for (const m of [].concat(o.material)) { if (m.map && !m.map.userData.keep) m.map.dispose(); } if (o.dispose) o.dispose(); } if (o.isLight && o.shadow?.map) o.shadow.map.dispose(); }); this.scene = null; this.cars = null; this.race = null; this.wasOver = undefined; this.inset = {}; }
   syncCars(dt) {
     this.race.cars.forEach((c, i) => {
-      const m = this.cars[i], u = m.userData, a = this.race.acc; m.position.set(c.x[0] + c.v[0] * a, c.x[1] + c.v[1] * a, c.x[2] + c.v[2] * a); // 計算の刻みの端数ぶん先へ送る m.quaternion.set(c.q[0], c.q[1], c.q[2], c.q[3]);
+      const m = this.cars[i], u = m.userData, a = this.race.acc; m.position.set(c.x[0] + c.v[0] * a, c.x[1] + c.v[1] * a, c.x[2] + c.v[2] * a); // 計算の刻みの端数ぶん先へ送る
+      m.quaternion.set(c.q[0], c.q[1], c.q[2], c.q[3]);
       u.roll -= c.om * dt; for (const w of u.wheels) w.rotation.z = u.roll; for (const r of u.rollers) r.rotation.y += c.speed * dt * 60;
       c.damp.forEach((d, j) => { if (u.weights[j]) u.weights[j].position.y = u.weights[j].userData.y + d.z * 1000; });
       { const t = this.track, k = c.ci * 3, U = tmp.set(t.U[k], t.U[k + 1], t.U[k + 2]), h = tmp2.copy(m.position).sub(tmp3.set(t.P[k], t.P[k + 1], t.P[k + 2])).dot(U), b = u.blob, o = c.out || h < -.02; const y = o ? m.position.y : h; if (o) U.set(0, 1, 0); b.position.copy(m.position).addScaledVector(U, .0016 - y); b.material.opacity = .8 * Math.max(0, 1 - Math.max(0, y - .02) / .16); b.visible = b.material.opacity > .02; tmp2.set(c.R[0], c.R[3], c.R[6]).addScaledVector(U, -(c.R[0] * U.x + c.R[3] * U.y + c.R[6] * U.z)); if (tmp2.lengthSq() > .05) { tmp2.normalize(); tmp3.crossVectors(tmp2, U).normalize(); b.quaternion.setFromRotationMatrix(MM.makeBasis(tmp2, U, tmp3)); } }

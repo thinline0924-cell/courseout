@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
   const tap = async s => { await p.locator(s).first().click({ timeout: 20000 }); await p.waitForTimeout(250); };
   // 描画の遅い環境でも走り切れるよう、1コマで進める時間の上限をゆるめる
   await p.route('**/js/main.js', async r => { const x = await r.fetch(); r.fulfill({ response: x, body: (await x.text()).replace('Math.min(.05, avg', 'Math.min(.2, avg').replace('Math.min(dt, .05)', 'Math.min(dt, .2)').replace('dt > .25', 'dt > 2') }); });
-  await p.goto('http://localhost:8123/'); await p.waitForSelector('.slots', { timeout: 30000 }); await p.waitForTimeout(500); await shot('garage');
+  await p.goto('http://localhost:8123/'); await p.waitForSelector('.tile', { timeout: 30000 }); await p.waitForTimeout(500); await shot('garage');
   if (part !== 'race') {
   await tap('[data-a=open][data-v=motor]'); await tap('[data-a=equip][data-i="1"]'); await shot('motor'); await tap('[data-a=back]');
   await tap('[data-a=open][data-v=chassis]'); await p.waitForFunction(() => !document.querySelector('img[data-car]'), null, { timeout: 30000 }).catch(() => console.log(kind, '写真が残っている')); await shot('chassis'); await tap('[data-a=back]'); await tap('[data-a=open][data-v=body]'); await shot('body'); await tap('[data-a=back]'); await tap('[data-a=open][data-v=paint]'); await shot('paint'); await tap('[data-a=back]');

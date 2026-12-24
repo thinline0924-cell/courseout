@@ -1,5 +1,6 @@
 // コース形状。区間(ピース)の並びから、レーンごとの細かい標本点列を作る。
 // 座標は メートル・Y が上。車の進行方向 T、左 L、上 U で L = U×T。
+import { sin, cos, hyp } from './num.js';
 export const CELL = 0.54;         // 1マス = 実物のストレート1枚(540mm)。コーナーの中心半径も同じ540mm
 export const LANE_W = 0.115;      // レーン内幅(実物と同じ115mm)
 export const WALL_H = 0.05;       // 壁の高さ 50mm
@@ -7,11 +8,12 @@ export const WALL_T = 0.003;      // 外径 717mm = 540 + 118×1.5 になる厚�
 export const PITCH = LANE_W + WALL_T;
 export const LEVEL = 0.2;         // 立体交差1段ぶんの高さ
 const DS = 0.01;
-const R0 = CELL;                  // コーナー中心半径
-const HALF = PITCH * 1.5;
 const BANK = 13 * Math.PI / 180;
-const LOOP_R = 0.42, LOOP_IN = CELL * 1.5;
-const LOOP_SLOPE = CELL / (2 * Math.PI * LOOP_R + 0.5);
+const LOOP_R = 0.42;
+// レーン数で変わる寸法。3レーンは実寸。5レーンは幅が広いぶん、マス目(とコーナーの半径)も大きくする
+const mk = (lanes, cell) => ({ lanes, cell, half: PITCH * lanes / 2, loopIn: cell * 1.5, slope: cell / (2 * Math.PI * LOOP_R + 0.5), slot: Array.from({ length: lanes }, (_, i) => ((lanes - 1) / 2 - i) * PITCH), w2: (PITCH * lanes + 0.01) * (PITCH * lanes + 0.01) });
+const G3 = mk(3, CELL), G5 = mk(5, 0.75);
+export const geo = lanes => lanes === 5 ? G5 : G3;
 
 export const PIECES = {
   S: { name: 'スタート', cells: 1 },
@@ -43,11 +45,11 @@ function ramp(x, len, h, e) {
   return g * (x - e / 2);
 }
 
-export const pieceLength = k => {
+export const pieceLength = (k, G = G3) => {
   const p = PIECES[k];
-  if (p.turn) return Math.PI / 2 * R0;
-  if (p.shift) return 2 * LOOP_IN + 2 * Math.PI * LOOP_R;
-  return p.cells * CELL;
+  if (p.turn) return Math.PI / 2 * G.cell;
+  if (p.shift) return 2 * G.loopIn + 2 * Math.PI * LOOP_R;
+  return p.cells * G.cell;
 };
 
 // マス目上での終点(方眼・向き・段)
@@ -63,94 +65,98 @@ export function advance(st, k) {
 export const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
 // ピース内の位置 t(m) における局所形状: x前 / y上 / l左 / a向き(左+) / bank
-function local(k, t, len, prevBank, nextBank, o) {
-  const p = PIECES[k];
+function local(k, t, len, prevBank, nextBank, o, G) {
+  const p = PIECES[k], R0 = G.cell, HALF = G.half, LOOP_IN = G.loopIn;
   o.x = t; o.y = 0; o.l = 0; o.a = 0; o.bank = 0; o.loop = -1; o.wob = 0;
   if (p.turn) {
     const a = t / R0;
-    o.x = R0 * Math.sin(a); o.l = p.turn * R0 * (1 - Math.cos(a)); o.a = p.turn * a;
+    o.x = R0 * sin(a); o.l = p.turn * R0 * (1 - cos(a)); o.a = p.turn * a;
     if (p.bank) {
       const w = Math.min(prevBank ? 1 : smooth(t / 0.47), nextBank ? 1 : smooth((len - t) / 0.47));
       o.bank = -p.turn * w * BANK; // 内側が低い
-      o.y = HALF * Math.sin(w * BANK);
+      o.y = HALF * sin(w * BANK);
     }
   } else if (p.shift) {
-    const lp = 2 * Math.PI * LOOP_R, s = LOOP_SLOPE;
+    const lp = 2 * Math.PI * LOOP_R, s = G.slope;
     let l;
     const q = LOOP_IN - 0.5;
     if (t < q) l = 0;
-    else if (t < LOOP_IN) l = s * (t - q) ** 2 / (2 * 0.5);
+    else if (t < LOOP_IN) l = s * (t - q) * (t - q) / (2 * 0.5);
     else if (t < LOOP_IN + lp) l = s * (0.25 + (t - LOOP_IN));
-    else { const r = Math.max(0, len - q - t); l = CELL - s * r * r / (2 * 0.5); }
+    else { const r = Math.max(0, len - q - t); l = G.cell - s * r * r / (2 * 0.5); }
     o.l = p.shift * l;
     if (t > LOOP_IN && t < LOOP_IN + lp) {
       const th = (t - LOOP_IN) / LOOP_R;
-      o.loop = th; o.x = LOOP_IN + LOOP_R * Math.sin(th); o.y = LOOP_R * (1 - Math.cos(th));
+      o.loop = th; o.x = LOOP_IN + LOOP_R * sin(th); o.y = LOOP_R * (1 - cos(th));
     } else if (t >= LOOP_IN + lp) o.x = t - lp;
   } else if (k === 'U') o.y = ramp(t, len, LEVEL, 0.18);
   else if (k === 'D') o.y = -ramp(t, len, LEVEL, 0.18);
   else if (k === 'J') o.y = ramp(t, 0.63, 0.08, 0.15) - ramp(t - 0.99, 0.63, 0.08, 0.15);
   else if (k === 'K') o.y = ramp(t, 0.81, 0.08, 0.05) - ramp(t - 0.81, 0.12, 0.08, 0.03);
-  else if (k === 'H') o.y = 0.02 * Math.sin(Math.PI * t / (len / 2)) ** 2;
-  else if (k === 'W') o.l = 0.013 * Math.sin(2 * Math.PI * t / len) * smooth(t / 0.1) * smooth((len - t) / 0.1);
+  else if (k === 'H') { const h = sin(Math.PI * t / (len / 2)); o.y = 0.02 * h * h; }
+  else if (k === 'W') o.l = 0.013 * sin(2 * Math.PI * t / len) * smooth(t / 0.1) * smooth((len - t) / 0.1);
   return o;
 }
 
-const SLOT = [PITCH, 0, -PITCH];
-// レーンチェンジ中の、スロット s の車線の横位置と高さ
-function lcLane(s, u) {
-  if (s === 2) return [SLOT[2] + 2 * PITCH * smooth((u - 0.24) / 0.52), 0.078 * (smooth(u / 0.33) - smooth((u - 0.67) / 0.33))];
-  return [SLOT[s] - PITCH * smooth((u - 0.3) / 0.4), 0];
+// レーンチェンジ中の、スロット s の車線の横位置と高さ。
+// 3レーン: 端の1本が橋で反対側へ渡り、ほかは一つずつずれる。
+// 5レーン: 2本が並んで橋を渡り、3本が下をくぐる(0→2→4→3→1→0)。どの車線も横へ動くのは2本ぶんまでで、5周で全員が全レーンを走る
+const NEXT = { 3: [1, 2, 0], 5: [2, 0, 4, 1, 3] };
+function lcLane(s, u, G) {
+  const to = NEXT[G.lanes][s], a = G.slot[s], b = G.slot[to], up = G.lanes === 3 ? s === 2 : to === s + 2;
+  if (up) return [a + (b - a) * smooth((u - 0.24) / 0.52), 0.078 * (smooth(u / 0.33) - smooth((u - 0.67) / 0.33))];
+  return [a + (b - a) * smooth((u - 0.3) / 0.4), 0];
 }
 
-export function buildTrack(code) {
+export function buildTrack(code, lanes = 3) {
+  const G = geo(lanes), CELL = G.cell;
   const seq = [...code].filter(c => PIECES[c]);
   let st = { x: 0, z: 0, d: 0, y: 0 };
   const cen = []; // 中心線の標本
   const pieces = [];
-  let slots = [0, 1, 2], lcs = 0;
+  let slots = G.slot.map((_, i) => i), lcs = 0;
   const o = {};
-  const laneRaw = [[], [], []];
+  const laneRaw = slots.map(() => []);
   seq.forEach((k, idx) => {
-    const len = pieceLength(k), n = Math.max(2, Math.round(len / DS));
+    const len = pieceLength(k, G), n = Math.max(2, Math.round(len / DS));
     const pb = PIECES[seq[(idx + seq.length - 1) % seq.length]], nb = PIECES[seq[(idx + 1) % seq.length]], me = PIECES[k];
     const prevB = me.bank && pb.bank && pb.turn === me.turn, nextB = me.bank && nb.bank && nb.turn === me.turn;
     const d = DIRS[st.d], left = DIRS[(st.d + 3) % 4];
     pieces.push({ k, i0: cen.length, n, len, st });
     for (let j = 0; j < n; j++) {
-      const t = len * j / n; local(k, t, len, prevB, nextB, o);
+      const t = len * j / n; local(k, t, len, prevB, nextB, o, G);
       const px = st.x * CELL + d[0] * o.x + left[0] * o.l, pz = st.z * CELL + d[1] * o.x + left[1] * o.l;
       const py = st.y * LEVEL + o.y;
       // 水平な向き
-      const ca = Math.cos(o.a), sa = Math.sin(o.a);
+      const ca = cos(o.a), sa = sin(o.a);
       const tx = d[0] * ca + left[0] * sa, tz = d[1] * ca + left[1] * sa;
       const lx = tz, lz = -tx; // L = U×T (U=上)
       let ux = 0, uy = 1, uz = 0;
-      if (o.loop >= 0) { const s = Math.sin(o.loop), c = Math.cos(o.loop); ux = -s * tx; uy = c; uz = -s * tz; }
-      else if (o.bank) { const s = Math.sin(o.bank), c = Math.cos(o.bank); ux = -s * lx; uz = -s * lz; uy = c; }
+      if (o.loop >= 0) { const s = sin(o.loop), c = cos(o.loop); ux = -s * tx; uy = c; uz = -s * tz; }
+      else if (o.bank) { const s = sin(o.bank), c = cos(o.bank); ux = -s * lx; uz = -s * lz; uy = c; }
       // bank>0: 左が高い → L は上向き成分を持つ
-      const Lx = o.bank ? lx * Math.cos(o.bank) : lx, Lz = o.bank ? lz * Math.cos(o.bank) : lz, Ly = o.bank ? Math.sin(o.bank) : 0;
+      const Lx = o.bank ? lx * cos(o.bank) : lx, Lz = o.bank ? lz * cos(o.bank) : lz, Ly = o.bank ? sin(o.bank) : 0;
       cen.push({ x: px, y: py, z: pz, ux, uy, uz, loop: o.loop >= 0, p: idx });
-      for (let q = 0; q < 3; q++) {
-        let off = SLOT[slots[q]], up = 0;
-        if (k === 'C') [off, up] = lcLane(slots[q], j / n);
+      for (let q = 0; q < lanes; q++) {
+        let off = G.slot[slots[q]], up = 0;
+        if (k === 'C') [off, up] = lcLane(slots[q], j / n, G);
         laneRaw[q].push(px + Lx * off, py + Ly * off + up, pz + Lz * off);
       }
     }
-    if (k === 'C') { slots = slots.map(s => (s + 1) % 3); lcs++; }
+    if (k === 'C') { slots = slots.map(s => NEXT[lanes][s]); lcs++; }
     st = advance(st, k);
   });
   const n = cen.length, end = st;
   const closed = n > 0 && end.x === 0 && end.z === 0 && end.d === 0 && end.y === 0 && seq.length > 3;
-  const N = n * 3;
+  const N = n * lanes;
   const f = () => new Float64Array(N);
   const t = {
-    code: seq.join(''), n, N, seq, pieces, end, closed, lcs, slots,
+    code: seq.join(''), n, N, lanes, cell: CELL, half: G.half, seq, pieces, end, closed, lcs, slots,
     P: new Float64Array(N * 3), T: new Float64Array(N * 3), L: new Float64Array(N * 3), U: new Float64Array(N * 3),
     g: f(), s: f(), next: new Int32Array(N), prev: new Int32Array(N),
-    pid: new Int16Array(N), surf: new Uint8Array(N), laneLen: [0, 0, 0], cen,
+    pid: new Int16Array(N), surf: new Uint8Array(N), laneLen: G.slot.map(() => 0), cen,
   };
-  for (let q = 0; q < 3; q++) for (let i = 0; i < n; i++) {
+  for (let q = 0; q < lanes; q++) for (let i = 0; i < n; i++) {
     const a = q * n + i;
     t.P.set(laneRaw[q].slice(i * 3, i * 3 + 3), a * 3);
     const u = cen[i]; t.U[a * 3] = u.ux; t.U[a * 3 + 1] = u.uy; t.U[a * 3 + 2] = u.uz;
@@ -159,27 +165,27 @@ export function buildTrack(code) {
     t.next[a] = nx;
     if (nx !== a) t.prev[nx] = a;
   }
-  if (!closed) for (let q = 0; q < 3; q++) t.prev[q * n] = q * n;
+  if (!closed) for (let q = 0; q < lanes; q++) t.prev[q * n] = q * n;
   for (let a = 0; a < N; a++) {
     const b = t.next[a], c = t.prev[a];
     let dx = t.P[b * 3] - t.P[c * 3], dy = t.P[b * 3 + 1] - t.P[c * 3 + 1], dz = t.P[b * 3 + 2] - t.P[c * 3 + 2];
     const ux = t.U[a * 3], uy = t.U[a * 3 + 1], uz = t.U[a * 3 + 2];
     const up = dx * ux + dy * uy + dz * uz;
     let tx = dx - up * ux, ty = dy - up * uy, tz = dz - up * uz;
-    const l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
+    const l = hyp(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
     t.T[a * 3] = tx; t.T[a * 3 + 1] = ty; t.T[a * 3 + 2] = tz;
     t.g[a] = cen[a % n].loop ? 0 : up / l;
     t.L[a * 3] = uy * tz - uz * ty; t.L[a * 3 + 1] = uz * tx - ux * tz; t.L[a * 3 + 2] = ux * ty - uy * tx;
   }
-  for (let q = 0; q < 3; q++) {
+  for (let q = 0; q < lanes; q++) {
     let acc = 0;
     for (let i = 0; i < n; i++) {
       const a = q * n + i, b = t.next[a]; t.s[a] = acc;
-      acc += Math.hypot(t.P[b * 3] - t.P[a * 3], t.P[b * 3 + 1] - t.P[a * 3 + 1], t.P[b * 3 + 2] - t.P[a * 3 + 2]);
+      acc += hyp(t.P[b * 3] - t.P[a * 3], t.P[b * 3 + 1] - t.P[a * 3 + 1], t.P[b * 3 + 2] - t.P[a * 3 + 2]);
     }
     t.laneLen[q] = acc;
   }
-  t.length = (t.laneLen[0] + t.laneLen[1] + t.laneLen[2]) / 3;
+  t.length = t.laneLen.reduce((a, b) => a + b, 0) / lanes;
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (const c of cen) { x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); z0 = Math.min(z0, c.z); z1 = Math.max(z1, c.z); }
   t.box = n ? { x0, x1, z0, z1 } : { x0: 0, x1: 0, z0: 0, z1: 0 };
@@ -187,17 +193,16 @@ export function buildTrack(code) {
 }
 
 // ピースを 0.12m 間隔の点に。重なり判定用
-export function footprint(st, k) {
-  const len = pieceLength(k), out = [], o = {}, d = DIRS[st.d], left = DIRS[(st.d + 3) % 4], n = Math.ceil(len / 0.12);
+export function footprint(st, k, G = G3) {
+  const CELL = G.cell, len = pieceLength(k, G), out = [], o = {}, d = DIRS[st.d], left = DIRS[(st.d + 3) % 4], n = Math.ceil(len / 0.12);
   for (let j = 0; j <= n; j++) {
-    local(k, len * j / n, len, false, false, o);
+    local(k, len * j / n, len, false, false, o, G);
     const y = st.y * LEVEL + o.y;
     out.push([st.x * CELL + d[0] * o.x + left[0] * o.l, y, st.z * CELL + d[1] * o.x + left[1] * o.l]);
   }
   return out;
 }
-const W2 = (PITCH * 3 + 0.01) ** 2;
-export function hits(fpA, fpB) {
+export function hits(fpA, fpB, W2 = G3.w2) {
   for (const a of fpA) for (const b of fpB) {
     const dx = a[0] - b[0], dz = a[2] - b[2];
     if (dx * dx + dz * dz < W2 && Math.abs(a[1] - b[1]) < 0.16) return true;
@@ -205,14 +210,15 @@ export function hits(fpA, fpB) {
   return false;
 }
 // 並び全体の検査。{ok, clash:[i,j], low, end}
-export function inspect(code) {
+export function inspect(code, lanes = 3) {
+  const G = geo(lanes);
   const seq = [...code]; let st = { x: 0, z: 0, d: 0, y: 0 };
   const fps = [], r = { clash: null, low: -1, closed: false };
-  seq.forEach((k, i) => { fps.push(footprint(st, k)); st = advance(st, k); if (st.y < 0 && r.low < 0) r.low = i; });
+  seq.forEach((k, i) => { fps.push(footprint(st, k, G)); st = advance(st, k); if (st.y < 0 && r.low < 0) r.low = i; });
   r.end = st; r.closed = seq.length > 3 && !st.x && !st.z && !st.d && !st.y;
   for (let i = 0; i < fps.length && !r.clash; i++) for (let j = i + 2; j < fps.length; j++) {
     if (r.closed && i === 0 && j === fps.length - 1) continue;
-    if (hits(fps[i], fps[j])) { r.clash = [i, j]; break; }
+    if (hits(fps[i], fps[j], G.w2)) { r.clash = [i, j]; break; }
   }
   r.ok = r.closed && !r.clash && r.low < 0;
   return r;

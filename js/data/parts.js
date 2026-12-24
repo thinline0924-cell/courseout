@@ -294,7 +294,7 @@ export function assemble(m) {
   }
   const mm = 1e-3, L = (x, y, z) => [(x - cx) * mm, (y - cy) * mm, z * mm];
   const w0 = rpm * 2 * Math.PI / 60, Ke = 2.4 / w0, Kt = Ke * 0.93, Is = tq * mm / Kt, Rm = 2.4 / Is;
-  const wheelJ = 4 * (0.55 * (P.tire.g + P.rim.g) * mm * (r * mm) ** 2);
+  const wheelJ = 4 * (0.55 * (P.tire.g + P.rim.g) * mm * (r * mm) * (r * mm));
   const spec = {
     parts: P, cfg: m, mass: M * mm, I: [Ix * 1e-9, Iy * 1e-9, Iz * 1e-9], cg: [cx, cy], wb: ch.wb, r: r * mm, tw: P.tire.w * mm,
     wheels: [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => L(a * hw, r, b * (a > 0 ? tzf : tzr))),
@@ -302,7 +302,7 @@ export function assemble(m) {
     pads: [], hull: [], dampers: dampers.map(d => ({ m: d[0] * mm, p: L(d[1], d[2], d[3]) })),
     mu: P.comp.mu * (P.tire.w > 11 ? 1.05 : 1) * (P.tire.mx || 1), crr: P.comp.crr * (P.tire.w > 11 ? 1.12 : 1) * (P.tire.cx || 1), kt: P.comp.k * (P.tire.w > 11 ? 1.2 : 1) * P.rim.k, zt: P.comp.rebound,
     gear: P.gear.r, eta: ch.eta + P.resin.e, tl: ch.loss * P.shaft.l * P.axle.l * 1e-3, Ke, Kt, Rm, Ri: P.bat.ri, V0: P.bat.v, Vp: P.bat.peak, Vd: P.bat.drop,
-    Jw: wheelJ, J: wheelJ + 1.7e-7 * P.gear.r ** 2, cda: P.body.cd * 0.0042, cla: P.body.cl * 0.0042,
+    Jw: wheelJ, J: wheelJ + 1.7e-7 * P.gear.r * P.gear.r, cda: P.body.cd * 0.0042, cla: P.body.cl * 0.0042,
     dim: { fx, rx, fy, ry, r, tz, tzf, tzr, frz, rrz, hw, bot, mx, my, bx, by, pf, pr },
   };
   if (P.fb.mu) for (const s of [1, -1]) spec.pads.push({ p: L(pf, m.gap, s * 24), mu: P.fb.mu });

@@ -1,6 +1,7 @@
 // 1台ぶんの力学。6自由度の剛体 + 直結四駆の駆動系(4輪が同じ回転数) + モーター・電池 + ローラー・タイヤ・
 // ブレーキ・マスダンパーの接触。0.5ms 刻みの半陰的オイラー法。
 import { LANE_W, WALL_H, WALL_T } from './track.js';
+import { sin, cos, atan2, exp, hyp } from './num.js';
 
 export const DT = 0.0005;
 const G = 9.81, HW = LANE_W / 2, VS = 0.12;
@@ -36,8 +37,8 @@ export class Car {
     this.sp = i0; this.startA = a;
     const yaw = (rnd() - 0.5) * 0.02, lat = (rnd() - 0.5) * 0.006;
     const T = track.T, P = track.P, L = track.L;
-    const th = Math.atan2(-T[a * 3 + 2], T[a * 3]) + yaw;
-    this.q = [0, Math.sin(th / 2), 0, Math.cos(th / 2)];
+    const th = atan2(-T[a * 3 + 2], T[a * 3]) + yaw;
+    this.q = [0, sin(th / 2), 0, cos(th / 2)];
     const h = s.cg[1] * 1e-3 - 0.0001;
     for (let k = 0; k < 3; k++) this.x[k] = P[a * 3 + k] + L[a * 3 + k] * lat + (k === 1 ? h : 0);
     this.cur.fill(a); this.ci = a; this.s0 = track.s[a]; this.ls = this.s0;
@@ -106,9 +107,9 @@ export class Car {
         a = this.cur[n] = this.walk(a, px, py, pz); this.frame(a, px, py, pz);
         floor = inLane = true; sf = tr.surf[a];
       } else {
-        // コース外: 3レーンのうち、点の真下にある床で一番高いもの。なければ地面
+        // コース外: 全レーンのうち、点の真下にある床で一番高いもの。なければ地面
         const i = this.cur[n] % tr.n; let bh = 1e9, ba = -1;
-        for (let q = 0; q < 3; q++) {
+        for (let q = 0; q < tr.lanes; q++) {
           const c = this.walk(q * tr.n + i, px, py, pz); this.frame(c, px, py, pz);
           if (Math.abs(this.lat) < HW + 0.003 && this.h > -0.025 && this.h < 0.4 && this.h < bh) { bh = this.h; ba = c; }
           if (q === this.laneNow) a = c;
@@ -134,14 +135,14 @@ export class Car {
           if (N > 0) {
             ground++; load += N; if (vn < -0.35) hit = Math.max(hit, -vn);
             // 進む向き = 車軸 × 法線
-            let dx = ny * rtz - nz * rty, dy = nz * rtx - nx * rtz, dz = nx * rty - ny * rtx; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
+            let dx = ny * rtz - nz * rty, dy = nz * rtx - nx * rtz, dz = nx * rty - ny * rtx; const l = hyp(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
             const ax = dy * nz - dz * ny, ay = dz * nx - dx * nz, az = dx * ny - dy * nx;
             const vf = vx * dx + vy * dy + vz * dz, vs = vx * ax + vy * ay + vz * az, sl = om * r - vf;
             const mu = sf ? 0.62 : top ? 0.3 : S.mu, m = Math.sqrt(sl * sl + vs * vs + VS * VS), g = mu * N / m;
-            slip = Math.max(slip, Math.hypot(sl, vs));
+            slip = Math.max(slip, hyp(sl, vs));
             const ff = g * sl, fs = -g * vs;
             this.push(N * nx + ff * dx + fs * ax, N * ny + ff * dy + fs * ay, N * nz + ff * dz + fs * az, cx, cy, cz);
-            const roll = S.crr + (sf ? 0.055 * Math.pow(0.013 / r, 1.5) : 0);
+            const roll = S.crr + (sf ? 0.055 * (0.013 / r) * Math.sqrt(0.013 / r) : 0);
             sumC += g * r * r; sumT += g * r * vf - roll * N * r * om / (Math.abs(om) + 4);
           }
         }
@@ -161,7 +162,7 @@ export class Car {
           const N = Math.min(70, k * pen + 5.5 * vn);
           if (N > 0) {
             if (vn > 0.25) hit = Math.max(hit, vn * 0.8);
-            const c = Math.cos(pt.th), s = Math.sin(pt.th);
+            const c = cos(pt.th), s = sin(pt.th);
             // 回転軸(前へ傾けると s>0)と、壁面内で転がる向き
             const ax = upx * c + fwx * s, ay = upy * c + fwy * s, az = upz * c + fwz * s;
             const dx = fwx * c - upx * s, dy = fwy * c - upy * s, dz = fwz * c - upz * s;
@@ -198,7 +199,7 @@ export class Car {
     const gr = S.gear;
     let cm = 0, t0 = 0;
     if (this.power) {
-      const V = (S.V0 + S.Vp * Math.exp(-this.used / 25) - S.Vd * this.used / 1400) * this.vNoise, Rt = S.Rm + S.Ri;
+      const V = (S.V0 + S.Vp * exp(-this.used / 25) - S.Vd * this.used / 1400) * this.vNoise, Rt = S.Rm + S.Ri;
       const I = Math.max(0, (V - S.Ke * om * gr) / Rt); this.amp = I; this.volt = V - I * S.Ri; this.used += I * DT;
       if (I > 0) { cm = S.Kt * S.Ke * gr * gr * S.eta / Rt; t0 = S.Kt * V / Rt * gr * S.eta; }
       else cm = S.Kt * S.Ke * gr * gr * 0.5 / Rt, t0 = S.Kt * V / Rt * gr * 0.5;
@@ -219,7 +220,7 @@ export class Car {
     x[0] += v[0] * DT; x[1] += v[1] * DT; x[2] += v[2] * DT;
     const q = this.q, hx = w[0] * DT / 2, hy = w[1] * DT / 2, hz = w[2] * DT / 2, [qx, qy, qz, qw] = q;
     q[0] += hx * qw + hy * qz - hz * qy; q[1] += hy * qw + hz * qx - hx * qz; q[2] += hz * qw + hx * qy - hy * qx; q[3] -= hx * qx + hy * qy + hz * qz;
-    const l = Math.hypot(q[0], q[1], q[2], q[3]); q[0] /= l; q[1] /= l; q[2] /= l; q[3] /= l; this.rot();
+    const l = hyp(q[0], q[1], q[2], q[3]); q[0] /= l; q[1] /= l; q[2] /= l; q[3] /= l; this.rot();
     // ---- 記録 ----
     this.time += DT; this.speed = sp; this.load = load; this.slip = slip;
     this.hit = Math.max(this.hit * 0.995, hit); this.scrape += (scr - this.scrape) * 0.01; this.rub += (rub - this.rub) * 0.01;

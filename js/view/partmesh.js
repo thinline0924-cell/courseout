@@ -65,10 +65,12 @@ const rimHoles = (t, ri) => {
   const [n, w, q, iw] = { six: [6, .17, 3.6, .22], fin: [10, .1, 3.7, .12], tri: [3, .3, 3.9, .5], alu: [5, .24, 4, .24], star: [5, .3, 4.3, .06], neon: [8, .13, 3.7, .14] }[t] || [6, .17, 3.6, .22];
   for (let i = 0; i < n; i++) { const a0 = i / n * 6.2832 + w, a1 = (i + 1) / n * 6.2832 - w, p = new THREE.Path(), R = ri - 2; for (let k = 0; k <= 5; k++) { const a = a0 + (a1 - a0) * k / 5, x = Math.cos(a) * R, y = Math.sin(a) * R; k ? p.lineTo(x, y) : p.moveTo(x, y); } const m = (a0 + a1) / 2; p.lineTo(Math.cos(m + iw) * q, Math.sin(m + iw) * q); p.lineTo(Math.cos(m - iw) * q, Math.sin(m - iw) * q); L.push(p); } return L;
 };
-export function wheel(T, C, rimCol, side = 1, RM = { id: 'six', mat: 'abs' }) {
+// only: 'tire' ならゴムだけ、'rim' ならホイールだけ
+export function wheel(T, C, rimCol, side = 1, RM = { id: 'six', mat: 'abs' }, only = '') {
   const r = T.d / 2, w = T.w, ri = Math.max(7.2, r - 4.2), h = w / 2, sponge = C.id === 'spg', g = new THREE.Group();
   const sp0 = T.tr === 'round', pr = [[ri, -h], [ri + .5, -h - .15], [r - 1.2, -h + .1], [r - .35, -h + .5], [r, -h + 1.3]]; if (sp0) pr.splice(2, 9, [r - 2.4, -h + .3], [r - 1.1, -h * .72], [r - .3, -h * .4], [r, -h * .12], [r, h * .12], [r - .3, h * .4], [r - 1.1, h * .72], [r - 2.4, h - .3]); else if (!sponge) for (const z of w > 11 ? [-.5, 0, .5] : [-.3, .3]) pr.push([r, z * w * .62 - .5], [r - .6, z * w * .62 - .35], [r - .6, z * w * .62 + .35], [r, z * w * .62 + .5]); if (!sp0) pr.push([r, h - 1.3], [r - .35, h - .5], [r - 1.2, h - .1]); pr.push([ri + .5, h + .15], [ri, h]);
-  const blk = T.tr === 'block', tg = blk ? knob(r, ri, w) : lathe(pr, 48); if (!blk) tg.rotateX(Math.PI / 2); g.add(mesh(tg, C.id === 'sil' ? plastic(C.col, .3, { transparent: true, opacity: .78 }) : rubber(C.col, sponge ? { bumpMap: foam(), bumpScale: 1.4, roughness: 1 } : { roughness: C.id === 'shard' || C.id === 'hard' ? .55 : .78 })));
+  const blk = T.tr === 'block', tg = blk ? knob(r, ri, w) : lathe(pr, 48); if (!blk) tg.rotateX(Math.PI / 2); if (only !== 'rim') g.add(mesh(tg, C.id === 'sil' ? plastic(C.col, .3, { transparent: true, opacity: .78 }) : rubber(C.col, sponge ? { bumpMap: foam(), bumpScale: 1.4, roughness: 1 } : { roughness: C.id === 'shard' || C.id === 'hard' ? .55 : .78 })));
+  if (only === 'tire') return g;
   const rm = rimMat(rimCol, RM), lip = lathe([[ri - 1.1, -h * .5], [ri - .9, h * .85], [ri - .5, h + .35], [ri + .1, h + .35], [ri + .1, -h], [ri - 1.1, -h]], 40); lip.rotateX(Math.PI / 2); if (side < 0) lip.rotateY(Math.PI); g.add(mesh(lip, rm));
   // 抜き穴のあるスポーク面
   const s = new THREE.Shape(); s.absarc(0, 0, ri - .9, 0, Math.PI * 2, false); s.holes.push(...rimHoles(RM.id, ri));
@@ -138,20 +140,15 @@ export function chassisMesh(c, d, gearP, motorP, batP, resin, axle) {
   const bz = mid ? 27.5 : 16.2; for (const s of [1, -1]) { put(slab(L - 14, 1.6, 8, .6), main, 0, b + 4.8, s * bz); if (mid) put(slab(L - 14, 1.6, 8, .6), main, 0, b + 4.8, s * 11.4); for (let i = -2; i <= 2; i++) put(slab(1.4, 2.2, 7, .3), main, i * 10, b + 4.4, s * (bz + 1.2)); }
   // 前後の軸受け箱
   for (const e of [1, -1]) { const drive = !mid && (c.pos === 'front' ? 1 : -1) === e, bw = drive ? 20 : 16, h = Math.min(r + 5 - b, 19); put(slab(17, 2 * w, 3, 2), main, e * hw, b + 1.6);
-    for (const s of [1, -1]) { put(slab(12, 3.4, h, 1.6), main, e * hw, b + h / 2, s * (w - 1.6)); const j = new THREE.CylinderGeometry(3.4, 3.4, 3, 20); j.rotateX(Math.PI / 2); put(j, axle ? (axle.id === 'pl' ? plastic(axle.col, .4) : metal(axle.col, .28)) : metal('#c79a4b', .3), e * hw, r, s * (w + .6)); }
+    for (const s of [1, -1]) { put(slab(12, 3.4, h, 1.6), main, e * hw, b + h / 2, s * (w - 1.6)); if (axle === false) continue; const j = new THREE.CylinderGeometry(3.4, 3.4, 3, 20); j.rotateX(Math.PI / 2); put(j, axle ? (axle.id === 'pl' ? plastic(axle.col, .4) : metal(axle.col, .28)) : metal('#c79a4b', .3), e * hw, r, s * (w + .6)); }
     if (!mid) { put(slab(15, bw, 1.6, 2, [[0, 0, 2]]), drive ? sub : main, e * hw, r + 6.4, drive ? -s0(c) * 6 : 0); for (const s of [1, -1]) put(new THREE.SphereGeometry(1.2, 10, 8), dk, e * (hw + 5), r + 7.2, s * 5); }
     else put(slab(12, 14, 1.6, 2), sub, e * (hw + 1), r + 6.6); }
   // モーター・電池・押さえ
-  if (motorP) { const ml = mid ? 1 : .86, mt = motor(motorP, mid && motorP.two); mt.scale.set(ml, ml, .95); mt.position.set(d.mx, d.my, mid ? 0 : -s0(c) * -2); mt.rotation.y = mid ? Math.PI / 2 : 0; G.add(mt); }
-  if (batP) for (const s of [1, -1]) { const q = battery(batP, 49); q.position.set(d.bx, d.by, s * (mid ? 19 : 8)); q.rotation.y = s > 0 ? 0 : Math.PI; G.add(q); }
+  if (motorP) G.add(fitMotor(c, d, motorP)); if (batP) G.add(...fitBats(c, d, batP));
   if (!mid) { put(slab(9, 36, 1.6, 1.5, [[0, 0, 2]]), sub, d.bx + 2, d.by + 8, 0); for (const s of [1, -1]) put(slab(9, 1.6, 12, .6), sub, d.bx + 2, d.by + 2, s * 17.6); }
   else { put(slab(20, 24, 1.6, 3, [[-5, 0, 2.6], [5, 0, 2.6]]), sub, 0, d.my + 9.4, 0); for (const s of [1, -1]) put(slab(12, 17, 1.4, 2), sub, 0, d.by + 7.8, s * 19); }
   // 歯車とプロペラシャフト
-  const gz = s0(c) * (w - 4), gg = (n, col, th, x, y, z, k = 1, ax = 0) => { const q = gear(n, col, th); q.scale.setScalar(k); q.position.set(x, y, z); if (ax) q.rotation.y = Math.PI / 2; G.add(q); };
-  if (mid) for (const e of [1, -1]) { gg(18, gearP.col[0], 3, e * (hw - 11), r + .5, 6, 1); gg(24, gearP.col[1], 3, e * hw, r, 6, 1); gg(8, '#e9e6da', 5, e * 19, d.my, 0, 1, 1); }
-  else { const e = c.pos === 'front' ? 1 : -1; gg(24, gearP.col[1], 3, e * hw, r, gz, 1); gg(18, gearP.col[0], 5, e * (hw - 11), r + 1.5, gz, 1); gg(8, '#e9e6da', 5, d.mx, d.my, gz + 0, 1);
-    for (const q of [1, -1]) { gg(18, c.id === 'T1' || c.kit > 112 ? '#ee7d2d' : '#ef97b8', 3, q * hw, r - .2, -s0(c) * (w - 7), 1); gg(10, '#e9e6da', 4, q * (hw - 9), r - .2, -s0(c) * (w - 3), .8, 1); }
-    put(rod([-hw + 8, r - .2, -s0(c) * (w - 3)], [hw - 8, r - .2, -s0(c) * (w - 3)], .95), st); }
+  if (gearP) G.add(...fitGears(c, d, gearP));
   // 金具とスイッチ
   for (const e of [1, -1]) put(slab(1, 24, 7, .3), metal('#d9a63f', .28), d.bx + e * 26, d.by); put(slab(7, 5, 3, .8), plastic('#d7261e', .4), -hw - 12, b + 4, 0);
   // 前後の腕
@@ -168,6 +165,18 @@ export function chassisMesh(c, d, gearP, motorP, batP, resin, axle) {
   return G;
 }
 const s0 = c => c.pos === 'front' ? -1 : 1;
+// 車に組んだときの位置に置いた部品。分解の画面では、これだけを取り出して動かす
+export const fitMotor = (c, d, p) => { const mid = c.pos === 'mid', ml = mid ? 1 : .86, m = motor(p, mid && p.two); m.scale.set(ml, ml, .95); m.position.set(d.mx, d.my, mid ? 0 : -s0(c) * -2); m.rotation.y = mid ? Math.PI / 2 : 0; return m; };
+export const fitBats = (c, d, p) => [1, -1].map(s => { const q = battery(p, 49); q.position.set(d.bx, d.by, s * (c.pos === 'mid' ? 19 : 8)); q.rotation.y = s > 0 ? 0 : Math.PI; return q; });
+export function fitGears(c, d, gearP) {
+  const w = Math.min(21, Math.min(c.trf, c.trr) / 2 - 8.5), hw = d.hw, r = d.r, mid = c.pos === 'mid', L = [], gz = s0(c) * (w - 4), gg = (n, col, th, x, y, z, k = 1, ax = 0) => { const q = gear(n, col, th); q.scale.setScalar(k); q.position.set(x, y, z); if (ax) q.rotation.y = Math.PI / 2; L.push(q); };
+  if (mid) for (const e of [1, -1]) { gg(18, gearP.col[0], 3, e * (hw - 11), r + .5, 6, 1); gg(24, gearP.col[1], 3, e * hw, r, 6, 1); gg(8, '#e9e6da', 5, e * 19, d.my, 0, 1, 1); }
+  else { const e = c.pos === 'front' ? 1 : -1; gg(24, gearP.col[1], 3, e * hw, r, gz, 1); gg(18, gearP.col[0], 5, e * (hw - 11), r + 1.5, gz, 1); gg(8, '#e9e6da', 5, d.mx, d.my, gz + 0, 1);
+    for (const q of [1, -1]) { gg(18, c.id === 'T1' || c.kit > 112 ? '#ee7d2d' : '#ef97b8', 3, q * hw, r - .2, -s0(c) * (w - 7), 1); gg(10, '#e9e6da', 4, q * (hw - 9), r - .2, -s0(c) * (w - 3), .8, 1); }
+    L.push(mesh(rod([-hw + 8, r - .2, -s0(c) * (w - 3)], [hw - 8, r - .2, -s0(c) * (w - 3)], .95), metal())); }
+  return L;
+}
+export const axleAt = (c, d) => { const w = Math.min(21, Math.min(c.trf, c.trr) / 2 - 8.5); return [1, -1].flatMap(e => [1, -1].map(s => [e * d.hw, d.r, s * (w + .6)])); };
 
 // 柄のない不透明な材質は、色・粗さ・金属感を頂点に書きこんで、1つの材質にまとめて描く
 const uber = memo(() => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.onBeforeCompile = s => { s.vertexShader = 'attribute vec2 aRM; varying vec2 vRM;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = aRM;'); s.fragmentShader = 'varying vec2 vRM;\n' + s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= vColor * vColor;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;'); }; m.customProgramCacheKey = () => 'uber'; return m; });

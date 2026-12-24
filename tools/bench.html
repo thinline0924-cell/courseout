@@ -1,0 +1,6 @@
+<!DOCTYPE html><html><meta charset="utf-8"><title>分解の確認</title><style>@font-face{font-family:"Reggae One";src:url(../fonts/reggae.woff2)}body{margin:0}canvas{width:100vw;height:100vh;display:block}</style><canvas id="c"></canvas>
+<script type="module">// ?p=0〜1 進み具合 &m=車の番号
+import { Stage } from '../js/view/stage.js'; import { loadBody } from '../js/view/bodies.js'; import { KITS } from '../js/data/shop.js'; import { assemble, sanitize, TABLES } from '../js/data/parts.js';
+const q = new URLSearchParams(location.search), s = new Stage(document.getElementById('c')), k = KITS[+(q.get('m') || 0)], m = sanitize({ ...k.cfg, ...(q.get('x') ? JSON.parse(q.get('x')) : {}) }); s.size(innerWidth, innerHeight); window.S = s;
+await loadBody(TABLES.body[m.body].id); s.showCar(assemble(m)); s.spin = 0; s.render(.016); s.work(b => b.takeAll()); const T = +(q.get('t') || 9); for (let t = 0; t < T; t += .03) s.render(.03); s.dirty = true; s.render(.001); document.title = 'done';
+</script></html>

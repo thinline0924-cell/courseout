@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { buildTrack, inspect, autoClose } from '../js/sim/track.js';
 import { Car, DT } from '../js/sim/car.js';
 import { solo } from '../js/sim/race.js';
-import { assemble, encode, decode, sanitize, DEFAULT, TABLES } from '../js/data/parts.js';
+import { assemble, encode, decode, sanitize, misfit, DEFAULT, TABLES } from '../js/data/parts.js';
 import { COURSES } from '../js/data/courses.js';
 import { RIVALS } from '../js/data/rivals.js';
 
@@ -31,3 +31,12 @@ test('ブレーキは坂のあるコースでだけ効く', () => {
 test('ライバルは全員、自分のコースを完走できる', () => {
   COURSES.forEach((c, i) => { for (const [who, code] of RIVALS[i]) { const s = assemble(decode(code)), t = buildTrack(c.code); assert.ok([[0, 5], [1, 9], [2, 14]].filter(([l, sd]) => solo(t, s, c.laps, l, sd, 60).t < 1e6).length >= 2, c.name + who); } });
 });
+test('基本の一周は実物の外寸(約3060×1440mm)になる', () => { const b = buildTrack('SsWLLCLL').box, w = .354; assert.ok(Math.abs(b.x1 - b.x0 + w - 3.06) < .02); assert.ok(Math.abs(b.z1 - b.z0 + w - 1.44) < .02); });
+test('シャーシ: 組み上げた重さが公表値に近く、合わない部品は残らない', () => {
+  TABLES.chassis.forEach((c, i) => {
+    const s = assemble(sanitize({ ...DEFAULT, chassis: i, tire: c.gh + c.drop > 14 ? 4 : 1 })); assert.ok(Math.abs(s.mass * 1000 - c.kit) < 7, c.name + s.mass);
+    for (let g = 0; g < TABLES.gear.length; g++) for (let q = 0; q < TABLES.motor.length; q++) { const m = sanitize({ ...DEFAULT, chassis: i, gear: g, motor: q }); assert.equal(misfit(m, 'gear', m.gear) + misfit(m, 'motor', m.motor), ''); assert.equal(decode(encode(m)).chassis, i); }
+  });
+});
+test('モーター: 推奨負荷をかけた回転数が公表値どおり', () => { for (const m of TABLES.motor) assert.ok(Math.abs(m.rpm * (1 - m.lt / m.tq) - m.n) < 100, m.name); });
+test('ライバルは規則外のモーターを使わない', () => { for (const r of RIVALS) for (const [, c] of r) assert.ok(!TABLES.motor[decode(c).motor].ban); });

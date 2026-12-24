@@ -28,17 +28,17 @@ export const hexNut = (r = 2.4, h = 2) => new THREE.CylinderGeometry(r, r, h, 6)
 export function screw(len = 9, st = metal()) { return group(mesh(new THREE.CylinderGeometry(1, 1, len, 10), st), mesh(lathe([[0, 0], [2.1, 0], [2.2, .5], [1.6, 1.3], [0, 1.5]], 18), st, 0, len / 2), mesh(hexNut(2, 1.6), st, 0, -len / 2 + .8)); }
 
 // ---- モーター。軸は Z ----
-export function motor(p) {
-  const g = new THREE.Group(), can = new THREE.MeshStandardMaterial({ color: '#cfd2d6', roughness: .24, metalness: 1, bumpMap: brushed(), bumpScale: .1 }), end = plastic(p.col, .4), L = 25;
+export function motor(p, two = false) {
+  const g = new THREE.Group(), can = new THREE.MeshStandardMaterial({ color: p.can || '#cfd2d6', roughness: .24, metalness: 1, bumpMap: brushed(), bumpScale: .1 }), end = plastic(p.col, .4), L = 25;
   const R = 10, f = 7.6, o = new THREE.Shape(); for (let i = 0; i <= 48; i++) { const t = i / 48 * Math.PI * 2, x = Math.cos(t) * R, y = Math.max(-f, Math.min(f, Math.sin(t) * R)); i ? o.lineTo(x, y) : o.moveTo(x, y); }
   const ex = (d, bev, z, sc = 1) => { const q = new THREE.ExtrudeGeometry(o, { depth: d - bev * 2, bevelEnabled: true, bevelSize: 0, bevelOffset: 0, bevelThickness: bev, bevelSegments: 2 }); q.scale(sc, sc, 1); q.translate(0, 0, z + bev); return q; };
   g.add(mesh(ex(L - 7, .6, -L / 2 + 7), can), mesh(ex(7, .5, -L / 2, 1.005), end));
   // 缶の帯(銘板)と通風孔
-  const lab = tex(256, 144, (c, w, h) => { c.fillStyle = p.col; c.fillRect(0, 0, w, h); c.fillStyle = p.id === 'std' || p.id === 'ld' ? '#17181c' : '#fff'; c.fillRect(0, 6, w, 4); c.fillRect(0, h - 10, w, 4); c.font = '700 58px "BIZ UDPGothic",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(p.name, w / 2, h / 2 + 1, w * .9); });
-  lab.userData.keep = 0; const band = mesh(ex(9, .1, -1, 1.012), new THREE.MeshStandardMaterial({ color: p.col, roughness: .3, metalness: .35 })); g.add(band);
-  for (const y of [f + .12, -f - .12]) { const q = mesh(new THREE.PlaneGeometry(12.4, 7), new THREE.MeshStandardMaterial({ map: lab, roughness: .3 }), 0, y, 3.5); q.rotation.set(y > 0 ? -Math.PI / 2 : Math.PI / 2, 0, 0); q.castShadow = false; g.add(q); }
+  const ink = p.lab ? '#17181c' : p.col === '#17181c' || p.col === '#26272b' ? '#e9e5da' : p.col, lab = tex(256, 144, (c, w, h) => { c.fillStyle = p.lab || '#17181c'; c.fillRect(0, 0, w, h); c.fillStyle = ink; c.fillRect(0, 10, w, 7); c.fillRect(0, h - 17, w, 7); for (let i = 0; i < 6; i++) c.fillRect(i * 13, h - 40, 7, 14); c.font = '58px "Reggae One",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(p.name.split('・').pop(), w / 2, h / 2 - 8, w * .92); });
+  lab.userData.keep = 0;
+  for (const y of [f + .12, -f - .12]) { const q = mesh(new THREE.PlaneGeometry(12.4, 11), new THREE.MeshStandardMaterial({ map: lab, roughness: .3 }), 0, y, 3.5); q.rotation.set(y > 0 ? -Math.PI / 2 : Math.PI / 2, 0, 0); q.castShadow = false; g.add(q); }
   const dk = rubber('#101113', { roughness: .95 }); for (const s1 of [1, -1]) g.add(mesh(new THREE.BoxGeometry(.4, 3.4, 4), dk, s1 * R * .985, 0, 9), mesh(new THREE.BoxGeometry(1.2, 2.6, .5), metal('#d8a24a', .3), s1 * 6, 0, -L / 2 - .1));
-  const st = metal(); const ax = new THREE.CylinderGeometry(1, 1, L + 12, 12); ax.rotateX(Math.PI / 2); const bs = new THREE.CylinderGeometry(3, 3, 2, 24); bs.rotateX(Math.PI / 2); g.add(mesh(ax, st, 0, 0, 2), mesh(bs, st, 0, 0, L / 2 + .6), mesh(bs.clone(), st, 0, 0, -L / 2 - .4)); return g;
+  const st = metal(); const ax = new THREE.CylinderGeometry(1, 1, L + (two ? 20 : 12), 12); ax.rotateX(Math.PI / 2); const bs = new THREE.CylinderGeometry(3, 3, 2, 24); bs.rotateX(Math.PI / 2); g.add(mesh(ax, st, 0, 0, two ? 0 : 4), mesh(bs, st, 0, 0, L / 2 + .6), mesh(bs.clone(), st, 0, 0, -L / 2 - .4)); return g;
 }
 // 歯車。軸 Z
 export function gear(n, col, th = 3, mod = .5) {
@@ -79,7 +79,7 @@ export function pole(len = 34) { const t = []; for (let y = -len / 2; y < len / 
 
 // 部品棚の写真に写すもの
 export function display(slot, p, rim = '#d7261e') {
-  if (slot === 'motor') { const m = motor(p); m.rotation.y = .5; return m; }
+  if (slot === 'motor') { const m = motor(p); m.rotation.y = .75; return m; }
   if (slot === 'gear') { const a = gear(p.a[1], p.col[1]), b = gear(p.a[0], p.col[0], 4); b.position.set((p.a[0] + p.a[1]) * .25 + .2, 0, 0); return group(a, b); }
   if (slot === 'bat') { const a = battery(p), b = battery(p); a.position.z = -7.6; b.position.z = 7.6; b.rotation.y = Math.PI; b.rotation.x = .5; a.rotation.x = -.6; return group(a, b); }
   if (slot === 'tire') { const a = wheel(p, { id: 'norm', col: '#232428' }, rim), b = wheel(p, { id: 'norm', col: '#232428' }, rim); b.position.set(p.d * .85, 0, -p.d * .3); b.rotation.y = 1.1; return group(a, b); }
@@ -88,4 +88,71 @@ export function display(slot, p, rim = '#d7261e') {
   if (slot === 'fb' || slot === 'rb') return p.mu ? sponge(p) : null;
   if (slot === 'damp') { if (!p.g) return null; const R = 4 + p.g * .16; return group(pole(), weight(R, 11)); }
   return null;
+}
+
+// ---- シャーシ。床板・ギヤ箱・腕(バンパー)・横の張り出し・プロペラシャフト・歯車まで。X が前、Y=0 が床 ----
+// d は assemble() の dim。棚の写真では標準の寸法を渡す
+const poly = (pts, th, holes = [], bev = .5) => { const s = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, z))); for (const [x, z, a, b] of holes) { const p = new THREE.Path(); if (b) { p.moveTo(x - a, z - b); p.lineTo(x - a, z + b); p.lineTo(x + a, z + b); p.lineTo(x + a, z - b); } else p.absarc(x, z, a, 0, 7, true); s.holes.push(p); } const g = new THREE.ExtrudeGeometry(s, { depth: th - bev * 2, bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: 2, curveSegments: 10 }); g.translate(0, 0, -(th - bev * 2) / 2); g.rotateX(-Math.PI / 2); return g; };
+const rod = (a, b, r = 1.3) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), g = new THREE.CylinderGeometry(r, r, A.distanceTo(B), 10); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize())); g.translate(...A.add(B).multiplyScalar(.5).toArray()); return g; };
+// 腕: 中央の板から左右のローラー座まで。dir=1 前, -1 後ろ
+function bumper(x, half, dir, back, old) {
+  const e = half + 3.5, X = q => x + dir * q, P = [[X(-back), 11], [X(-back + 3), 15], [X(-10), 17], [X(-9), half - 12], [X(-5), half - 5], [X(-4), e], [X(3), e], [X(4), half - 6], [X(old ? 1 : -1), half - 14], [X(old ? 2 : -3), 0]];
+  const all = [...P, ...P.slice(0, -1).reverse().map(([a, b]) => [a, -b])]; const H = []; for (let z = 0; z < half - 16; z += 8) for (const s of z ? [1, -1] : [1]) H.push([X(-5.2), s * z, 1.3]); if (back > 20) for (const s of [1, -1]) H.push([X(-15), s * 7, 2.4, 4.5]);
+  return poly(all, 2.4, H);
+}
+export function chassisMesh(c, d, gearP, motorP, batP) {
+  const G = new THREE.Group(), put = (g, m, x = 0, y = 0, z = 0) => { const q = mesh(g, m, x, y, z); G.add(q); return q; }, [A, B = A, C = B] = c.look, main = plastic(A, .5), sub = plastic(B, .45), arm = plastic(C === B ? A : C, .5), st = metal(), dk = plastic('#15161a', .6);
+  const mid = c.pos === 'mid', b = d.bot, hw = d.hw, r = d.r, w = Math.min(21, Math.min(c.trf, c.trr) / 2 - 8.5), old = !c.stay, L = 2 * hw - 16;
+  // 床板(軽め穴・ダクト)と側板
+  const H = []; if (old) for (const s of [1, -1]) for (const x of [-15, 0, 15]) H.push([x, s * 8, 4.2, 0]); else for (const s of [1, -1]) for (const x of [-16, -5.5, 5.5, 16]) H.push([x, s * 8, 3.4, 4.6]);
+  put(poly([[-L / 2, -w], [L / 2, -w], [L / 2, w], [-L / 2, w]], 1.6, H), main, 0, b + .8);
+  const bz = mid ? 27.5 : 16.2; for (const s of [1, -1]) { put(slab(L - 14, 1.6, 8, .6), main, 0, b + 4.8, s * bz); if (mid) put(slab(L - 14, 1.6, 8, .6), main, 0, b + 4.8, s * 11.4); for (let i = -2; i <= 2; i++) put(slab(1.4, 2.2, 7, .3), main, i * 10, b + 4.4, s * (bz + 1.2)); }
+  // 前後の軸受け箱
+  for (const e of [1, -1]) { const drive = !mid && (c.pos === 'front' ? 1 : -1) === e, bw = drive ? 20 : 16, h = Math.min(r + 5 - b, 19); put(slab(17, 2 * w, 3, 2), main, e * hw, b + 1.6);
+    for (const s of [1, -1]) { put(slab(12, 3.4, h, 1.6), main, e * hw, b + h / 2, s * (w - 1.6)); const j = new THREE.CylinderGeometry(3.4, 3.4, 3, 20); j.rotateX(Math.PI / 2); put(j, metal('#c79a4b', .3), e * hw, r, s * (w + .6)); }
+    if (!mid) { put(slab(15, bw, 1.6, 2, [[0, 0, 2]]), drive ? sub : main, e * hw, r + 6.4, drive ? -s0(c) * 6 : 0); for (const s of [1, -1]) put(new THREE.SphereGeometry(1.2, 10, 8), dk, e * (hw + 5), r + 7.2, s * 5); }
+    else put(slab(12, 14, 1.6, 2), sub, e * (hw + 1), r + 6.6); }
+  // モーター・電池・押さえ
+  const ml = mid ? 1 : .86, mt = motor(motorP, mid && motorP.two); mt.scale.set(ml, ml, .95); mt.position.set(d.mx, d.my, mid ? 0 : -s0(c) * -2); mt.rotation.y = mid ? Math.PI / 2 : 0; G.add(mt);
+  for (const s of [1, -1]) { const q = battery(batP, 49); q.position.set(d.bx, d.by, s * (mid ? 19 : 8)); q.rotation.y = s > 0 ? 0 : Math.PI; G.add(q); }
+  if (!mid) { put(slab(9, 36, 1.6, 1.5, [[0, 0, 2]]), sub, d.bx + 2, d.by + 8, 0); for (const s of [1, -1]) put(slab(9, 1.6, 12, .6), sub, d.bx + 2, d.by + 2, s * 17.6); }
+  else { put(slab(20, 24, 1.6, 3, [[-5, 0, 2.6], [5, 0, 2.6]]), sub, 0, d.my + 9.4, 0); for (const s of [1, -1]) put(slab(12, 17, 1.4, 2), sub, 0, d.by + 7.8, s * 19); }
+  // 歯車とプロペラシャフト
+  const gz = s0(c) * (w - 4), gg = (n, col, th, x, y, z, k = 1, ax = 0) => { const q = gear(n, col, th); q.scale.setScalar(k); q.position.set(x, y, z); if (ax) q.rotation.y = Math.PI / 2; G.add(q); };
+  if (mid) for (const e of [1, -1]) { gg(18, gearP.col[0], 3, e * (hw - 11), r + .5, 6, 1); gg(24, gearP.col[1], 3, e * hw, r, 6, 1); gg(8, '#e9e6da', 5, e * 19, d.my, 0, 1, 1); }
+  else { const e = c.pos === 'front' ? 1 : -1; gg(24, gearP.col[1], 3, e * hw, r, gz, 1); gg(18, gearP.col[0], 5, e * (hw - 11), r + 1.5, gz, 1); gg(8, '#e9e6da', 5, d.mx, d.my, gz + 0, 1);
+    for (const q of [1, -1]) { gg(18, c.id === 'T1' || c.kit > 112 ? '#ee7d2d' : '#ef97b8', 3, q * hw, r - .2, -s0(c) * (w - 7), 1); gg(10, '#e9e6da', 4, q * (hw - 9), r - .2, -s0(c) * (w - 3), .8, 1); }
+    put(rod([-hw + 8, r - .2, -s0(c) * (w - 3)], [hw - 8, r - .2, -s0(c) * (w - 3)], .95), st); }
+  // 金具とスイッチ
+  for (const e of [1, -1]) put(slab(1, 24, 7, .3), metal('#d9a63f', .28), d.bx + e * 26, d.by); put(slab(7, 5, 3, .8), plastic('#d7261e', .4), -hw - 12, b + 4, 0);
+  // 前後の腕
+  put(bumper(d.fx, d.frz, 1, d.fx - hw - 2, old), arm, 0, 8.6); put(slab(9, 30, 5, 2), main, hw + 9, Math.max(b + 2.5, 7), 0);
+  if (c.stay) { put(bumper(d.rx, d.rrz, -1, -d.rx - hw - 2, false), C === B && B !== A ? sub : arm, 0, 8.6); put(slab(9, 26, 5, 2), main, -hw - 9, Math.max(b + 2.5, 7), 0); }
+  else { put(slab(11, 26, 5, 2), main, -hw - 8, Math.max(b + 3, 8), 0); const HH = []; for (let z = 10; z < d.rrz - 6; z += 7) HH.push([0, z, 1.5], [0, -z, 1.5]); put(slab(9, 2 * d.rrz + 8, 2, 4, HH), carbonMat(), d.rx + 1, 9.6, 0); for (const s of [1, -1]) { const q = screw(8, st); q.position.set(d.rx + 2, 10.5, s * 4.5); G.add(q); } }
+  // 横の張り出し
+  const sy = b + 6; for (const s of [1, -1]) {
+    if (c.side === 'rod') { put(rod([-22, sy, s * bz], [-8, sy, s * 43]), arm); put(rod([12, sy, s * bz], [-8, sy, s * 43]), arm); put(new THREE.CylinderGeometry(3, 3, 4, 16), arm, -8, sy, s * 43); }
+    if (c.side === 'tri') put(poly([[-20, s * bz], [14, s * bz], [-2, s * 42], [-9, s * 45], [-14, s * 41]].slice()[s > 0 ? 'slice' : 'reverse'](), 2.4, [[-8, s * 27, 4], [-8, s * 36.5, 2]]), C !== B ? plastic(C, .5) : arm, 0, sy);
+    if (c.side === 'plate') { const y0 = bz, p = [[-24, y0], [24, y0], [20, y0 + 8], [12, y0 + 9], [8, y0 + 5], [-8, y0 + 5], [-12, y0 + 9], [-20, y0 + 8]].map(([x, z]) => [x, s * z]); if (s < 0) p.reverse(); put(poly(p, 2.4, [[-16, s * (y0 + 5), 1.5], [16, s * (y0 + 5), 1.5], [-9, s * (y0 + 2.6), 1.1], [0, s * (y0 + 2.6), 1.1], [9, s * (y0 + 2.6), 1.1]]), arm, 0, sy); }
+    if (c.side === 'box') put(slab(34, 7, 8, 2), main, 0, sy - 1, s * (bz + 3));
+  }
+  return G;
+}
+const s0 = c => c.pos === 'front' ? -1 : 1;
+
+// 動かない部品を材質ごとに1つの形へまとめる(描画回数を減らす)。skip の中は別にまとめる
+export function bake(root, skip = []) {
+  root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(), bins = new Map(), M = new THREE.Matrix4(), V = new THREE.Vector3(), N3 = new THREE.Matrix3(), dead = [];
+  const walk = o => { if (o !== root && skip.includes(o)) return; if (o.isMesh) { const m = o.material, key = [m.type, m.color.getHex(), m.roughness, m.metalness, m.map?.uuid, m.bumpMap?.uuid, m.bumpScale, m.clearcoat, m.side].join(); if (!bins.has(key)) bins.set(key, { m, l: [] }); bins.get(key).l.push(o); dead.push(o); } o.children.forEach(walk); }; walk(root);
+  for (const { m, l } of bins.values()) {
+    let nv = 0, ni = 0; for (const o of l) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, k = 0;
+    for (const o of l) {
+      const g = o.geometry, p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, c = p.count; M.multiplyMatrices(inv, o.matrixWorld); N3.getNormalMatrix(M); const flip = M.determinant() < 0;
+      for (let i = 0; i < c; i++) { V.fromBufferAttribute(p, i).applyMatrix4(M).toArray(P, (v + i) * 3); V.fromBufferAttribute(n, i).applyMatrix3(N3).normalize().toArray(N, (v + i) * 3); if (u) { U[(v + i) * 2] = u.getX(i); U[(v + i) * 2 + 1] = u.getY(i); } }
+      const q = g.index ? g.index.count : c; for (let i = 0; i < q; i++) { const j = flip && i % 3 ? i + (i % 3 === 1 ? 1 : -1) : i; I[k + i] = v + (g.index ? g.index.getX(j) : j); } v += c; k += q; g.dispose();
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setIndex(new THREE.BufferAttribute(I, 1)); root.add(mesh(g, m));
+  }
+  dead.forEach(o => o.removeFromParent()); return root;
 }

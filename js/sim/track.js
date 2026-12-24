@@ -1,16 +1,16 @@
 // コース形状。区間(ピース)の並びから、レーンごとの細かい標本点列を作る。
 // 座標は メートル・Y が上。車の進行方向 T、左 L、上 U で L = U×T。
-export const CELL = 0.6;          // 1マス
+export const CELL = 0.54;         // 1マス = 実物のストレート1枚(540mm)。コーナーの中心半径も同じ540mm
 export const LANE_W = 0.115;      // レーン内幅(実物と同じ115mm)
 export const WALL_H = 0.05;       // 壁の高さ 50mm
-export const WALL_T = 0.005;
+export const WALL_T = 0.003;      // 外径 717mm = 540 + 118×1.5 になる厚み
 export const PITCH = LANE_W + WALL_T;
 export const LEVEL = 0.2;         // 立体交差1段ぶんの高さ
 const DS = 0.01;
 const R0 = CELL;                  // コーナー中心半径
 const HALF = PITCH * 1.5;
 const BANK = 13 * Math.PI / 180;
-const LOOP_R = 0.42, LOOP_IN = 0.9;
+const LOOP_R = 0.42, LOOP_IN = CELL * 1.5;
 const LOOP_SLOPE = CELL / (2 * Math.PI * LOOP_R + 0.5);
 
 export const PIECES = {
@@ -20,13 +20,13 @@ export const PIECES = {
   R: { name: '右コーナー', cells: 1, turn: -1 },
   l: { name: '左バンク', cells: 1, turn: 1, bank: 1 },
   r: { name: '右バンク', cells: 1, turn: -1, bank: 1 },
-  C: { name: 'レーンチェンジ', cells: 4 },
+  C: { name: 'レーンチェンジ', cells: 3 },
   U: { name: 'のぼり坂', cells: 2, rise: 1 },
   D: { name: 'くだり坂', cells: 2, rise: -1 },
   J: { name: 'テーブルトップ', cells: 3 },
   K: { name: 'ジャンプ台', cells: 3 },
   H: { name: 'ふたこぶ', cells: 2 },
-  W: { name: 'ウェーブ', cells: 2 },
+  W: { name: 'ウェーブ', cells: 1 },
   G: { name: '芝', cells: 1 },
   o: { name: 'ループ(左へ)', cells: 3, shift: 1 },
   O: { name: 'ループ(右へ)', cells: 3, shift: -1 },
@@ -89,10 +89,10 @@ function local(k, t, len, prevBank, nextBank, o) {
     } else if (t >= LOOP_IN + lp) o.x = t - lp;
   } else if (k === 'U') o.y = ramp(t, len, LEVEL, 0.18);
   else if (k === 'D') o.y = -ramp(t, len, LEVEL, 0.18);
-  else if (k === 'J') o.y = ramp(t, 0.7, 0.09, 0.16) - ramp(t - 1.1, 0.7, 0.09, 0.16);
-  else if (k === 'K') o.y = ramp(t, 0.9, 0.09, 0.05) - ramp(t - 0.9, 0.12, 0.09, 0.03);
+  else if (k === 'J') o.y = ramp(t, 0.63, 0.08, 0.15) - ramp(t - 0.99, 0.63, 0.08, 0.15);
+  else if (k === 'K') o.y = ramp(t, 0.81, 0.08, 0.05) - ramp(t - 0.81, 0.12, 0.08, 0.03);
   else if (k === 'H') o.y = 0.02 * Math.sin(Math.PI * t / (len / 2)) ** 2;
-  else if (k === 'W') o.l = 0.035 * Math.sin(2 * Math.PI * t / len) * smooth(t / 0.25) * smooth((len - t) / 0.25);
+  else if (k === 'W') o.l = 0.013 * Math.sin(2 * Math.PI * t / len) * smooth(t / 0.1) * smooth((len - t) / 0.1);
   return o;
 }
 

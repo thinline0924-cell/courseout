@@ -2,7 +2,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { TABLES, PAINTS, PATTERNS } from '../data/parts.js';
 
-import { paintMat, plastic, metal, rubber, carbonMat, slab, screw, motor, battery, wheel, roller, sponge, weight, pole } from './partmesh.js';
+import { paintMat, plastic, metal, rubber, carbonMat, slab, screw, chassisMesh, wheel, roller, sponge, weight, pole, bake } from './partmesh.js';
 
 const mat = (color, rough = 0.35, metal = 0, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...o });
 const LINE = '"Reggae One","Hiragino Kaku Gothic StdN","Yu Gothic",sans-serif';
@@ -158,26 +158,21 @@ function paintTexture(m, bodyName) {
 }
 export function flushPaint() { for (const t of texCache.values()) t.dispose(); texCache.clear(); }
 
-export function buildCar(spec) {
+export function buildCar(spec, bare = false) {
   const m = spec.cfg, P = spec.parts, d = spec.dim, root = new THREE.Group(), g = new THREE.Group();
-  g.scale.setScalar(0.001); g.position.set(-spec.cg[0] * .001, -spec.cg[1] * .001, 0); root.add(g);
+  if (!bare) { g.scale.setScalar(0.001); g.position.set(-spec.cg[0] * .001, -spec.cg[1] * .001, 0); } root.add(g);
   const paint = paintMat('#ffffff', { map: paintTexture(m, P.body.name) }), glass = paintMat('#0d1015', { roughness: .1, clearcoatRoughness: .02 }), acc = paintMat(PAINTS[m.c3][0]), dark = plastic('#1b1c1f', .55), white = paintMat('#fbfbf0', { roughness: .12 });
-  const steel = metal(), carbon = carbonMat(), frame = plastic(m.chassis === 2 ? '#3a3c41' : m.chassis === 5 ? '#d9d9d3' : '#2a2b2f', .5);
+  const steel = metal(), carbon = carbonMat();
   const put = (geo, mt, x = 0, y = 0, z = 0) => { const q = new THREE.Mesh(geo, mt); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; g.add(q); return q; };
   // ---- シャーシ ----
   const r = d.r, hw = d.hw;
-  put(loft([[hw + 26, 13, r - 8, r - 1, 8, 0], [hw + 6, 17, r - 9, r + 3, 8, 0], [hw - 14, 23, r - 9, r + 4, 8, 0], [-hw + 14, 23, r - 9, r + 4, 8, 0], [-hw - 6, 17, r - 9, r + 5, 8, 0], [-hw - 24, 13, r - 8, r + 1, 8, 0]]), frame);
-  put(box(44, 1, 40, 0, r + 4.5, 0), dark);
   const place = (q, x, y, z, ry = 0) => { q.position.set(x, y, z); q.rotation.y = ry; g.add(q); return q; };
-  for (const s of [1, -1]) place(battery(P.bat, P.chassis.pos === 'mid' ? 46 : 50), -1, r + 1, s * (P.chassis.pos === 'mid' ? 21 : 8), s > 0 ? 0 : Math.PI);
-  const mx = { rear: -hw - 13, mid: 0, front: hw + 13 }[P.chassis.pos], mt = motor(P.motor); if (P.chassis.pos !== 'mid') mt.scale.set(.92, .92, 1); place(mt, P.chassis.pos === 'mid' ? 0 : mx, r + 2, 0, P.chassis.pos === 'mid' ? Math.PI / 2 : 0);
-  put(cylZ(1, 2 * d.tz, hw, r, 0, 8), steel); put(cylZ(1, 2 * d.tz, -hw, r, 0, 8), steel);
+  g.add(chassisMesh(P.chassis, d, P.gear, P.motor, P.bat));
+  put(cylZ(1, 2 * d.tzf, hw, r, 0, 8), steel); put(cylZ(1, 2 * d.tzr, -hw, r, 0, 8), steel);
   // ---- ステーとローラー ----
-  const stay = (x, half, dir) => { const L = 2 * half + 8, H = []; for (let z = 14; z < half - 7; z += 7) H.push([0, z, 1.5], [0, -z, 1.5]); put(slab(9, L, 2, 4, H), carbon, x, 9.5, 0); put(slab(24, 28, 2, 3, [[-5, 8, 1.6], [-5, -8, 1.6], [4, 0, 2.6]]), carbon, x - dir * 12, 9.45, 0); for (const s of [1, -1]) place(screw(7, steel), x - dir * 14, 10.5, s * 9); };
-  stay(d.fx - 1, d.frz, 1); stay(d.rx + 1, d.rrz, -1);
   const rollers = [], rol = (x, y, z, q, th) => { const h = new THREE.Group(); h.position.set(x, y, z); h.rotation.z = -th * Math.PI / 180; const w = roller(q); h.add(w, screw(10, steel)); g.add(h); rollers.push(w); };
   for (const s of [1, -1]) { rol(d.fx, d.fy, s * d.frz, P.fr, m.fth); rol(d.rx, d.ry, s * d.rrz, P.rr, 0); if (m.rh) { rol(d.rx, 37, s * d.rrz, P.rr, 0); place(pole(30), d.rx, 25, s * d.rrz); } }
-  if (P.fb.mu) place(sponge(P.fb), d.fx - 14, m.gap + 1.7, 0); if (P.rb.mu) place(sponge(P.rb), d.rx + 10, m.gap + 1.7, 0);
+  if (P.fb.mu) place(sponge(P.fb, 46), d.pf, m.gap + 1.7, 0); if (P.rb.mu) place(sponge(P.rb, 46), d.pr, m.gap + 1.7, 0);
   // ---- マスダンパー ----
   const weights = [];
   if (P.damp.g) { const y = r + 12, R = 4 + P.damp.g * .16, at = m.dpos === 0 ? [[d.rx + 4, y + 6, 0]] : m.dpos === 1 ? [[0, y - 4, 46], [0, y - 4, -46]] : [[d.fx - 10, y, 0]];
@@ -185,14 +180,16 @@ export function buildCar(spec) {
     for (const [x, yy, z] of at) { place(pole(), x, yy + 2, z); weights.push(place(weight(R, m.dpos === 1 ? 7 : 11), x, yy, z)); weights.at(-1).userData.y = yy; } }
   // ---- 車輪 ----
   const wheels = [];
-  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const w = wheel(P.tire, P.comp, PAINTS[m.c3][0], sz); w.position.set(sx * hw, r, sz * d.tz); g.add(w); wheels.push(w); }
+  for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const w = wheel(P.tire, P.comp, PAINTS[m.c3][0], sz); w.position.set(sx * hw, r, sz * (sx > 0 ? d.tzf : d.tzr)); g.add(w); wheels.push(w); }
   // ---- ボディ ----
   const lift = r - 13, body = new THREE.Group(); body.position.y = Math.max(0, lift); g.add(body);
   const add = mt => (geo, x = 0, y = 0) => { const q = new THREE.Mesh(geo, mt); q.position.set(x, y ? y - body.position.y : 0, 0); q.castShadow = q.receiveShadow = true; body.add(q); };
-  SHAPES[P.body.id]({ h: add(paint), k: add(glass), a: add(acc), d: add(dark), w: add(white) }, r);
+  if (!bare) SHAPES[P.body.id]({ h: add(paint), k: add(glass), a: add(acc), d: add(dark), w: add(white) }, r);
   body.traverse(q => { if (q.isMesh) q.material.side = THREE.DoubleSide; });
+  for (const q of [...wheels, ...rollers, ...weights]) bake(q); bake(g, [...wheels, ...rollers, ...weights]);
   root.userData = { wheels, rollers, weights, spec, g };
   root.traverse(q => { if (q.isMesh) { q.geometry.userData.own = 1; } });
   return root;
 }
-export function disposeCar(c) { c.traverse(q => { if (q.isMesh) { q.geometry.dispose(); if (q.material.map && !q.material.map.userData.keep) q.material.map.dispose(); q.material.dispose(); } }); c.removeFromParent(); }
+// 材質は破棄しない。破棄するとシェーダーが消え、次の車で作り直しになって画面が止まる
+export function disposeCar(c) { c.traverse(q => { if (q.isMesh) { q.geometry.dispose(); if (q.material.map && !q.material.map.userData.keep) q.material.map.dispose(); } }); c.removeFromParent(); }

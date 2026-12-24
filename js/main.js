@@ -1,6 +1,6 @@
 import { buildTrack, inspect, autoClose, randomCourse, PIECES } from './sim/track.js';
 import { Race } from './sim/race.js';
-import { TABLES, DIALS, DEFAULT, PAINTS, PATTERNS, assemble, sanitize, encode, decode } from './data/parts.js';
+import { TABLES, DIALS, DEFAULT, PAINTS, PATTERNS, assemble, sanitize, encode, decode, misfit } from './data/parts.js';
 import { COURSES } from './data/courses.js';
 import { RIVALS } from './data/rivals.js';
 import { PEOPLE } from './data/people.js';
@@ -16,11 +16,13 @@ const START = [
   { name: '一号車', c1: 3, c2: 0, c3: 0 },
   { name: '黒縞', body: 2, chassis: 5, motor: 1, bat: 2, tire: 0, fr: 3, rr: 3, fth: 3, c1: 2, c2: 4, c3: 4, pat: 2, num: 8 },
   { name: '配達便', body: 5, chassis: 1, motor: 3, bat: 2, tire: 2, fr: 5, rr: 3, fth: 5, rh: 1, rb: 2, gap: 2, damp: 2, dpos: 1, c1: 3, c2: 0, c3: 1, pat: 5, num: 24 },
-  { name: '夜行便', body: 9, chassis: 0, motor: 2, bat: 0, tire: 3, comp: 1, fr: 1, rr: 1, fth: 1, gear: 0, c1: 4, c2: 11, c3: 0, pat: 2, num: 3 },
+  { name: '夜行便', body: 9, chassis: 0, motor: 2, bat: 0, tire: 3, comp: 1, fr: 3, rr: 1, fth: 4, rh: 1, gear: 2, c1: 4, c2: 11, c3: 0, pat: 2, num: 3 },
 ];
 const st = { cars: START.map(sanitize), cur: 0, own: [], won: {}, best: {}, course: 'c0', edit: 'Ss', cpu: true, p2: 1, p2code: '' };
-try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { Object.assign(st, d); st.cars = d.cars.map(c => c && sanitize(c)); } } catch { }
+// v2: コースを実寸(1マス540mm)に直した。前の自作コースは部品を足して同じ形に保つ
+try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) { Object.assign(st, d); if (!d.v) { const f = k => k.replace(/C/g, 'Cs').replace(/W/g, 'WW'); st.own = (d.own || []).map(c => ({ ...c, code: f(c.code) })); st.edit = f(d.edit || 'Ss'); st.best = {}; } st.cars = d.cars.map(c => c && sanitize(c)); } } catch { }
 if (!st.cars[st.cur]) st.cur = st.cars.findIndex(Boolean);
+st.v = 2;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { } };
 const car = () => st.cars[st.cur];
 let view = 'garage', pick = null, stage, run = null, tt;
@@ -30,8 +32,10 @@ const kmh = v => (v * 3.6).toFixed(1), sec = t => t.toFixed(2);
 // ---- 車庫 ----
 const ROWS = [['body', 'ボディ'], ['chassis', 'シャーシ'], ['motor', 'モーター'], ['gear', 'ギヤ'], ['bat', '電池'], ['tire', 'タイヤ'], ['comp', 'ゴムの硬さ'], ['fr', '前ローラー', 'fth', 'fw'], ['rr', '後ろローラー', 'rh', 'rw'], ['fb', '前ブレーキ'], ['rb', '後ろブレーキ', 'gap'], ['damp', 'マスダンパー', 'dpos']];
 const LABEL = Object.fromEntries(ROWS);
-const figure = (k, p) => ({ body: () => `${p.g}g`, chassis: () => `${p.g}g / 軸間${p.wb}mm`, motor: () => `${(p.rpm / 1000).toFixed(1)}千回転<br>${p.tq.toFixed(1)}mN·m`, gear: () => `${p.r.toFixed(1)} : 1`, bat: () => `${p.v.toFixed(2)}V<br>内部抵抗 ${p.ri}Ω`, tire: () => `${p.g}g ×4`, comp: () => `摩擦 ${p.mu.toFixed(2)}`, fr: () => `${p.g}g<br>回転抵抗 ${p.crr}`, rr: () => `${p.g}g<br>回転抵抗 ${p.crr}`, fb: () => p.mu ? `摩擦 ${p.mu}` : '', rb: () => p.mu ? `摩擦 ${p.mu}` : '', damp: () => p.g ? `${p.g}g` : '', }[k]?.() ?? '');
-const pic = (k, p, i) => k === 'body' ? `<img alt="" src="${stage.thumb(assemble({ ...car(), body: i }))}">` : k !== 'chassis' && stage.partShot(k, p) ? `<img alt="" src="${stage.partShot(k, p)}">` : partSvg(k, p);
+const figure = (k, p) => ({ body: () => `${p.g}g`, chassis: () => `軸間${p.wb}mm<br>${p.kit}g`, motor: () => { const q = TABLES.chassis[car().chassis].pos === 'mid' && p.two || [p.n, p.lt]; return `${(q[0] / 1000).toFixed(1)}千回転<br>${q[1].toFixed(1)}mN·m`; }, gear: () => `${p.r} : 1`, bat: () => `${p.v.toFixed(2)}V<br>内部抵抗 ${p.ri}Ω`, tire: () => `${p.g}g ×4`, comp: () => `摩擦 ${p.mu.toFixed(2)}`, fr: () => `${p.g}g<br>回転抵抗 ${p.crr}`, rr: () => `${p.g}g<br>回転抵抗 ${p.crr}`, fb: () => p.mu ? `摩擦 ${p.mu}` : '', rb: () => p.mu ? `摩擦 ${p.mu}` : '', damp: () => p.g ? `${p.g}g` : '', }[k]?.() ?? '');
+const pic = (k, p, i) => k === 'body' ? `<img alt="" src="${stage.thumb(assemble({ ...car(), body: i }))}">` : !p.g && /^(fb|rb|damp)$/.test(k) ? partSvg(k, p) : stage.shots?.has(k + p.id) ? `<img alt="" src="${stage.partShot(k, p)}">` : `<img alt="" data-shot="${k}" data-i="${i}">`;
+// 部品の写真は1コマに1枚ずつ撮る(まとめて撮ると画面が止まる)
+const develop = () => { const e = main.querySelector('img[data-shot]'); if (!e || !stage) return; const u = stage.partShot(e.dataset.shot, TABLES[e.dataset.shot][+e.dataset.i]); e.removeAttribute('data-shot'); if (u) e.src = u; };
 function foot(s) { return `<div class="foot"><dl><div><dt>重さ</dt><dd>${(s.mass * 1000).toFixed(0)}<small>g</small></dd></div><div><dt>平地の最高速</dt><dd>${kmh(s.vmax)}<small>km/h</small></dd></div><div><dt>重心の高さ</dt><dd>${s.cg[1].toFixed(1)}<small>mm</small></dd></div><div><dt>出だし</dt><dd>${(s.pull / 9.81).toFixed(2)}<small>G</small></dd></div></dl>${pick ? '' : '<div class="row"><button class="btn" data-a="test">試走する</button><button class="btn go" data-a="go" data-v="race">レースへ</button></div>'}</div>`; }
 const dial = k => { const [a, b, , u, n, t] = DIALS[k], v = car()[k]; return `<div class="line" style="grid-template-columns:1fr auto"><span><b>${n}</b><small>${t}</small></span><span class="step"><button data-a="dial" data-v="${k}" data-d="-1" aria-label="${n}を下げる">−</button><output>${k === 'rh' ? ['一段', '二段'][v] : v + u}</output><button data-a="dial" data-v="${k}" data-d="1" aria-label="${n}を上げる">＋</button></span></div>`; };
 function garage(keep) {
@@ -39,13 +43,14 @@ function garage(keep) {
   if (pick === 'paint') main.innerHTML = `<div class="ph"><button data-a="back">戻る</button><h2>塗装</h2></div>${[['c1', '地の色'], ['c2', '柄の色'], ['c3', 'ホイールと差し色']].map(([k, n]) => `<div class="block"><b>${n}</b><div class="swat">${PAINTS.map((p, i) => `<button data-a="paint" data-v="${k}" data-i="${i}" class="${m[k] === i ? 'on' : ''}" style="background:${p[0]}" aria-label="${p[1]}" title="${p[1]}"></button>`).join('')}</div></div>`).join('')}<div class="block"><b>柄</b><div class="chips">${PATTERNS.map((p, i) => `<button data-a="paint" data-v="pat" data-i="${i}" class="${m.pat === i ? 'on' : ''}">${p}</button>`).join('')}</div></div><div class="line" style="grid-template-columns:1fr auto"><b>ゼッケン</b><span class="step"><button data-a="num" data-d="-1" aria-label="減らす">−</button><output>${m.num}</output><button data-a="num" data-d="1" aria-label="増やす">＋</button></span></div>`;
   else if (pick) {
     const extra = ROWS.find(r => r[0] === pick).slice(2).filter(k => DIALS[k]);
-    main.innerHTML = `<div class="ph"><button data-a="back">戻る</button><h2>${LABEL[pick]}</h2></div>${extra.map(dial).join('')}${pick === 'fb' ? dial('gap') : ''}${pick === 'damp' ? `<div class="block"><b>付ける場所</b><div class="chips">${TABLES.dpos.map((p, i) => `<button data-a="equip" data-v="dpos" data-i="${i}" class="${m.dpos === i ? 'on' : ''}">${p.name}</button>`).join('')}</div></div>` : ''}${TABLES[pick].map((p, i) => `<button class="pick ${m[pick] === i ? 'on' : ''}" data-a="equip" data-v="${pick}" data-i="${i}">${pic(pick, p, i)}<span><b>${p.name}</b><p>${p.note}</p></span><em>${figure(pick, p)}</em></button>`).join('')}${foot(s)}`;
+    main.innerHTML = `<div class="ph"><button data-a="back">戻る</button><h2>${LABEL[pick]}</h2></div>${extra.map(dial).join('')}${pick === 'fb' ? dial('gap') : ''}${pick === 'damp' ? `<div class="block"><b>付ける場所</b><div class="chips">${TABLES.dpos.map((p, i) => `<button data-a="equip" data-v="dpos" data-i="${i}" class="${m.dpos === i ? 'on' : ''}">${p.name}</button>`).join('')}</div></div>` : ''}${pick === 'chassis' ? '<p class="block s">数値は、完成重量・軸間・トレッド・床からの高さ。大きいタイヤを付けると床から離れます。</p>' : pick === 'motor' ? '<p class="block s">数値は2.4Vで負荷をかけたときの回転数とトルク。</p>' : ''}${groups(pick).map(([h, l]) => (h ? `<h3 class="grp">${h}</h3>` : '') + l.map(i => { const p = TABLES[pick][i], no = misfit(m, pick, i); return `<button class="pick ${m[pick] === i ? 'on' : ''}" data-a="equip" data-v="${pick}" data-i="${i}" ${no ? 'disabled' : ''}>${pic(pick, p, i)}<span><b>${p.name}</b>${p.trf ? `<small>トレッド 前${p.trf} 後${p.trr}mm / 床から${p.gh}mm / 全長${p.len}mm</small>` : ''}<p>${no || p.note}</p></span><em>${figure(pick, p)}</em></button>`; }).join('')).join('')}${foot(s)}`;
   } else main.innerHTML = `<div class="slots">${Array.from({ length: 8 }, (_, i) => `<button data-a="slot" data-i="${i}" class="${i === st.cur ? 'on' : st.cars[i] ? '' : 'none'}" aria-label="${i + 1}台目${st.cars[i] ? '' : '(空き)'}">${st.cars[i] ? i + 1 : '＋'}</button>`).join('')}</div>
 <div class="name"><input id="carname" type="text" maxlength="12" value="${esc(m.name)}" aria-label="車の名前"><button data-a="code">コード</button></div>${pick === null && codeOpen ? codeBox(m) : ''}
 <button class="line" data-a="open" data-v="paint"><span style="display:grid;grid-template-columns:2fr 1fr 1fr;height:34px;border:1.5px solid #17181c">${[m.c1, m.c2, m.c3].map(c => `<i style="background:${PAINTS[c][0]}"></i>`).join('')}</span><span><small>塗装</small><b>${PAINTS[m.c1][1]} / ${PATTERNS[m.pat]}</b></span><em>${m.num}番</em></button>
 ${ROWS.map(([k, n, ...ex]) => { const p = TABLES[k][m[k]]; return `<button class="line" data-a="open" data-v="${k}">${pic(k, p, m[k])}<span><small>${n}</small><b>${p.name}</b></span><em>${ex.includes('fth') ? `${m.fth}° / ${m.fw}mm` : ex.includes('rh') ? `${m.rh ? '二段' : '一段'} / ${m.rw}mm` : (k === 'fb' || k === 'rb') && p.mu ? `高さ ${m.gap}mm` : k === 'damp' && p.g ? TABLES.dpos[m.dpos].name : figure(k, p)}</em></button>`; }).join('')}${foot(s)}`;
   main.scrollTop = keep ? y : 0;
 }
+const groups = k => { const all = TABLES[k].map((_, i) => i); if (k !== 'chassis') return [['', all]]; const at = q => all.filter(i => TABLES.chassis[i].pos === q); return [['両軸モーターを真ん中に', at('mid')], ['モーターが前', at('front')], ['モーターが後ろ', at('rear')]]; };
 let codeOpen = false;
 const codeBox = m => `<div class="block"><b>この車のコード</b><div class="row" style="flex-wrap:nowrap"><input id="mycode" type="text" readonly value="${encode(m)}"><button class="btn" data-a="copy" data-v="mycode">写す</button></div><p class="s" style="margin:8px 0">友だちに送ると、同じ車を組んで対戦できます。</p><div class="row" style="flex-wrap:nowrap"><input id="incode" type="text" placeholder="もらったコード" aria-label="もらったコード"><button class="btn sub" data-a="load">組む</button></div>${st.cars.filter(Boolean).length > 1 ? '<button class="btn" data-a="scrap" style="margin-top:12px">この車をばらす</button>' : ''}</div>`;
 
@@ -89,7 +94,7 @@ function press(i) {
 }
 const byKey = p => run?.e.findIndex(x => x.by === p);
 let last = 0;
-function frame(now) {
+function frame(now) { if (!run) develop();
   requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || .016); last = now;
   if (view === 'run' && run) tick(dt); else if (view === 'garage') stage.render(dt);
 }
@@ -125,7 +130,7 @@ function diagnose(c, R) {
   const n = i => PIECES[R.t.seq[i]]?.name, out = [], m = c.spec.cfg, lp = Math.floor((c.dist - c.sp) / R.t.n) + 1, fly = Math.max(0, ...c.events.map(e => e.air)), big = c.events.find(e => e.air === fly);
   if (c.why === 'out') {
     out.push(`${lp}周目、${n(c.outPiece)}で${c.outSide}へ飛び出しました。その瞬間の速さは時速${kmh(c.outV)}km。`);
-    if (c.outFrom >= 0) { out.push(`${n(c.outFrom)}で浮いたのが原因です。飛ぶ距離は速さで決まるので、手前で減速させるのが確実です。`); out.push(m.rb || m.fb ? 'ブレーキをもう1mm下げるか、摩擦の強いものへ。それでも飛ぶならギヤを低く。' : 'ブレーキを付けていません。後ろに黒か赤のスポンジを付けて、高さ2mmから試してください。'); }
+    if (c.outFrom >= 0) { out.push(`${n(c.outFrom)}で浮いたのが原因です。飛ぶ距離は速さで決まるので、手前で減速させるのが確実です。`); out.push(m.rb || m.fb ? 'ブレーキをもう1mm下げるか、摩擦の強いものへ。それでも飛ぶならギヤを低く。' : 'ブレーキを付けていません。後ろに黒か赤のスポンジを付けて、高さ1mmから試してください。'); }
     else out.push(m.fth < 3 ? `前ローラーのスラスト角が${m.fth}度です。3度以上にすると、壁に当たった力で車体が下へ押されます。` : !m.rh ? 'コーナーで車体が傾いています。後ろローラーを二段にすると傾きが止まります。' : `重心の高さは${c.spec.cg[1].toFixed(1)}mm。小さいタイヤや低いボディで下げると踏みとどまります。`);
   } else if (c.why === 'flip') out.push(`${lp}周目、${n(c.outPiece)}でひっくり返りました。重心の高さは${c.spec.cg[1].toFixed(1)}mm。低くするか、マスダンパーを足してください。`);
   else if (c.why === 'stop') out.push(`${lp}周目、${n(c.outPiece)}で止まりました。力不足かブレーキの効きすぎです。低いギヤ(4.2や5.0)、トルク型モーター、ブレーキを高くする、のどれかを。`);
@@ -137,7 +142,7 @@ function diagnose(c, R) {
   return out;
 }
 function chart(c, R) {
-  const n = R.t.n, total = c.dist - c.sp, lap = Math.max(0, Math.ceil(total / n) - 1), a = c.sp * 0 + (c.dead ? Math.max(0, c.dist - n) : lap * n), L = c.log.filter(l => l[1] >= a && l[1] <= a + n); if (L.length < 3) return '';
+  const n = R.t.n, total = c.dist - c.sp, lap = Math.min(R.c.laps - 1, Math.max(0, Math.ceil(total / n) - 1)), a = c.sp * 0 + (c.dead ? Math.max(0, c.dist - n) : lap * n), L = c.log.filter(l => l[1] >= a && l[1] <= a + n); if (L.length < 3) return '';
   const W = Math.max(320, Math.min(1100, innerWidth - 40)), H = 210, mx = Math.max(...L.map(l => l[2])) * 1.12, X = d => (d - a) / n * W, Y = v => H - 26 - v / mx * (H - 48); let bands = '';
   for (let k = 0; k < 2; k++) R.t.pieces.forEach(p => { const x0 = X(Math.floor(a / n) * n + k * n + p.i0), w = p.n / n * W; if (x0 + w < 0 || x0 > W || 'Ss'.includes(p.k)) return; const c = PIECES[p.k].turn ? '#e4e7e9' : '#fbe58a'; bands += `<rect x="${x0.toFixed(1)}" width="${w.toFixed(1)}" height="${H - 24}" fill="${c}"/>`; if (!PIECES[p.k].turn && w > 26 && x0 >= 0) bands += `<text x="${(x0 + 3).toFixed(1)}" y="${H - 8}">${PIECES[p.k].name.replace(/\(.*/, '').slice(0, Math.floor(w / 13))}</text>`; });
   const top = L.reduce((p, l) => l[2] > p[2] ? l : p), low = L.slice(4).reduce((p, l) => l[2] < p[2] ? l : p, L[4] || L[0]), tx = l => Math.min(W - 78, Math.max(4, X(l[1]) - 30)).toFixed(0);
@@ -170,6 +175,9 @@ const edKeep = f => { const s = $('.side')?.scrollTop || 0; f(); save(); edPage(
 function guide() {
   const S = [['まず勝つには', '車庫でモーターを「トルク型」、電池を「ニッケル水素・容量」、前後のローラーを「11mm ベアリング」に替えてください。これだけで標準のままより2割ほど速くなり、最初の会場で勝負になります。'],
   ['この競技の決まり', 'スタートしたら車には触れません。3レーンのコースを走り、レーンチェンジで内と外が入れ替わります。レーンから飛び出した車はそこで終わりです。速い車ではなく、飛び出す寸前で踏みとどまる車が勝ちます。'],
+  ['シャーシの選び方', '形は三通りあります。両軸モーターを真ん中に置く形は、前後をじかに回すので無駄が少なく、使えるギヤは3.5から4.0まで。モーターが前の形は、上り下りで頭が浮きにくい。モーターが後ろの形はいちばん種類が多く、ギヤも広く選べます。軸間が長くトレッドが広いほど直線で安定し、コーナーでは抵抗が増えます。床から低いシャーシは踏んばりますが、坂の折れ目で腹をこすります。'],
+  ['モーターの選び方', '坂やコーナーが多ければ力のあるもの、直線が長ければ回転の高いもの。強化型は速いぶん、レーンチェンジの橋で飛びやすくなります。「剛力」と「韋駄天」は片軸シャーシ専用、「早馬」は両軸シャーシ専用、「規格外」は大会では使えません。'],
+  ['レーンチェンジの橋', '外のレーンが1.6mの間に橋を越えて内へ移ります。のぼって下りながら曲がるので、速い車がいちばん飛びやすい場所です。前ローラーのスラスト角を増やすか、ブレーキで少し抑えてください。'],
   ['なぜ飛ぶのか', '坂の頂上で、車は速さに応じた距離だけ宙に浮きます。時速25kmなら頂上から1m以上飛ぶこともあります。その先がコーナーなら壁を越えます。ブレーキのスポンジは床からのすき間で効き方が決まり、平らな所では触れず、坂の入口と着地でだけこすれます。'],
   ['ローラーの傾き', '前ローラーを前下がりに傾けると(スラスト角)、壁に押しつけられたときの摩擦が車体を下へ引き込みます。角度を増やすほど安定し、そのぶん抵抗になって遅くなります。摩擦の低いプラローラーでは効きが弱くなります。'],
   ['マスダンパー', '支柱の上を自由に動く重りです。着地で車体が跳ね返ろうとする瞬間に、遅れて落ちてきた重りが上から叩きます。重いほど効きますが、重い車は加速が鈍ります。'],
@@ -185,12 +193,12 @@ function show(v) { view = v; pick = null; codeOpen = false; main.className = v =
 const act = {
   go: d => show(d.v), open: d => { pick = d.v; garage(); }, back: () => { pick = null; garage(); },
   slot: d => { const i = +d.i; if (!st.cars[i]) st.cars[i] = sanitize({ ...DEFAULT, name: '新車', num: i + 1, body: (i * 3 + 1) % 10, c1: (i * 5) % 12, c2: 3 }); st.cur = i; codeOpen = false; garage(); },
-  equip: d => { car()[d.v] = +d.i; garage(1); }, paint: d => { car()[d.v] = +d.i; garage(1); }, num: d => { car().num = (car().num + +d.d + 100) % 100; garage(1); },
+  equip: d => { const o = car(), g = o.gear, mo = o.motor; o[d.v] = +d.i; st.cars[st.cur] = sanitize(o); const n = car(); if (d.v === 'chassis' && (n.gear !== g || n.motor !== mo)) toast(`合わないので${[n.motor !== mo && 'モーター', n.gear !== g && 'ギヤ'].filter(Boolean).join('と')}を替えました`); garage(1); }, paint: d => { car()[d.v] = +d.i; garage(1); }, num: d => { car().num = (car().num + +d.d + 100) % 100; garage(1); },
   dial: d => { const [a, b, s] = DIALS[d.v]; car()[d.v] = Math.max(a, Math.min(b, car()[d.v] + s * +d.d)); garage(1); },
   code: () => { codeOpen = !codeOpen; garage(); }, load: () => { const m = decode($('#incode').value); if (!m) return toast('コードが読めません。18文字を確かめてください'); let i = st.cars.findIndex((c, k) => !c && k < 8); if (i < 0) i = st.cars.length < 8 ? st.cars.length : -1; if (i < 0) return toast('車庫がいっぱいです。1台ばらしてください'); st.cars[i] = { ...m, name: 'もらった車' }; st.cur = i; codeOpen = false; garage(); toast(`${i + 1}台目に組みました`); },
   scrap: () => { st.cars[st.cur] = null; st.cur = st.cars.findIndex(Boolean); codeOpen = false; garage(); },
   copy: d => { const e = $('#' + d.v); e.select(); (navigator.clipboard?.writeText(e.value) ?? Promise.reject()).then(() => toast('写しました'), () => toast('選択しました。手動でコピーしてください')); },
-  course: d => { const y = main.scrollTop; st.course = d.v; racePage(); main.scrollTop = innerWidth <= 820 ? 0 : y; }, cup: () => launch('cup'), test: () => launch('test'), test2: () => launch('test'), vsgo: () => launch('vs'), again: d => launch(d.v), next: d => { st.course = d.v; show('race'); },
+  course: d => { const y = main.scrollTop; st.course = d.v; racePage(); main.scrollTop = innerWidth <= 820 ? 0 : y; }, cup: () => TABLES.motor[car().motor].ban ? toast('規格外のモーターは大会では使えません。試走か二人対戦でどうぞ') : launch('cup'), test: () => launch('test'), test2: () => launch('test'), vsgo: () => launch('vs'), again: d => launch(d.v), next: d => { st.course = d.v; show('race'); },
   p1: d => { st.cur = +d.i; vsPage(); }, p2: d => { st.p2 = +d.i; st.p2code = ''; vsPage(); }, cpu: () => { st.cpu = !st.cpu; vsPage(); }, p2load: () => { const v = $('#p2code').value; if (!decode(v)) return toast('コードが読めません。18文字を確かめてください'); st.p2code = v; vsPage(); },
   ready: signal, quit: () => { const m = run.mode; leave(); run = null; show(m === 'test' ? 'garage' : 'race'); }, cam: () => { stage.camMode = (stage.camMode + 1) % CAMS.length; stage.oy = stage.op = 0; $('[data-a=cam]').textContent = 'カメラ:' + CAMS[stage.camMode]; }, fast: () => { run.speed = run.speed % 3 + 1; $('[data-a=fast]').textContent = run.speed + '倍速'; }, snd: () => { $('[data-a=snd]').textContent = '音:' + (snd.toggle() ? 'あり' : 'なし'); },
   put: d => { if (inspect(st.edit).closed) return toast('もう一周つながっています。一つ戻すと続きを作れます'); if (st.edit.length > 70) return toast('部品は70個までです'); edKeep(() => { st.edit += d.v; }); }, undo: () => edKeep(() => { if (st.edit.length > 1) st.edit = st.edit.slice(0, -1); }), eclear: () => edKeep(() => { st.edit = 'Ss'; }),

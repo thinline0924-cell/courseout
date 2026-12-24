@@ -14,15 +14,15 @@ if (isMainThread) {
   });
 } else {
   const all = JSON.parse(readFileSync('tools/sweep.json'));
-  const ids = [[0, 7, 8], [1, 6, 9], [2, 5, 10], [3, 4, 11]][workerData];
+  const N = COURSES.length, ids = COURSES.map((_, i) => i).filter(i => Math.min(i % 8, 7 - i % 8) === workerData);
   for (const i of ids) {
-    const c = COURSES[i], t = buildTrack(c.code), src = i === 11 ? 'c11' : c.id;
+    const c = COURSES[i], t = buildTrack(c.code), src = c.id;
     const ok = all.filter(x => x.c === src && x.t < 1e6).sort((a, b) => a.t - b.t), out = [], log = [];
     LINEUP[i].forEach((who, k) => {
-      const p = PEOPLE[who], q = k ? 0.5 - 0.44 * i / 11 : 0.8 - 0.55 * i / 11;
+      const p = PEOPLE[who], q = k ? 0.5 - 0.44 * i / (N - 1) : 0.8 - 0.55 * i / (N - 1);
       let at = Math.floor(q * (ok.length - 1)), best = null;
       for (let n = 0; n < 14 && !best; n++) {
-        const j = at + (n % 2 ? -(n + 1) / 2 : n / 2) * (i > 8 ? 1 : 1), x = ok[Math.max(0, Math.min(ok.length - 1, j))];
+        const j = at + (n % 2 ? -(n + 1) / 2 : n / 2) * 1, x = ok[Math.max(0, Math.min(ok.length - 1, j))];
         const m = sanitize({ ...x.m, body: p.body, c1: p.c1, c2: p.c2, c3: p.c3, pat: p.pat, num: p.num }), s = assemble(m); let fin = 0, tt = 0;
         for (const [ln, sd] of [[0, 5], [1, 9], [2, 14]]) { const r = solo(t, s, c.laps, ln, sd, 60); if (r.t < 1e6) { fin++; tt += r.t; } else if (!fin && ln) break; }
         if (fin >= 2) best = [who, encode(m), +(tt / fin).toFixed(2), fin];

@@ -1,4 +1,5 @@
 <!DOCTYPE html><meta charset=utf-8><body style="margin:0;background:#fff;font:12px sans-serif"><canvas id=c style="display:none"></canvas><div id=o style="display:grid;grid-template-columns:repeat(8,192px)"></div><script type=module>
 import { Stage } from '../js/view/stage.js'; import { TABLES } from '../js/data/parts.js'; const S = new Stage(c); S.size(300, 200);
-for (const k of ['motor', 'gear', 'bat', 'tire', 'comp', 'fr', 'rb', 'damp']) for (const p of TABLES[k]) { const u = S.partShot(k, p); if (u) o.insertAdjacentHTML('beforeend', `<div><img src="${u}">${p.name}</div>`); }
+const q = []; for (const k of (new URLSearchParams(location.search).get('k') || 'chassis').split(',')) for (const p of TABLES[k]) q.push([k, p]);
+const go = () => { const e = q.shift(); if (!e) return void (document.title = 'done'); const u = S.partShot(...e); if (u) o.insertAdjacentHTML('beforeend', `<div><img src="${u}">${e[1].name}</div>`); setTimeout(go, 0); }; setTimeout(go, 50);
 </script>

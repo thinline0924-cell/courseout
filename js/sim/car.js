@@ -174,7 +174,7 @@ export class Car {
           this.contact(this.nx, this.ny, this.nz, WALL_H + 0.004 - this.h, rx, ry, rz, 2500, 3, 0.25); // 壁の上に乗り上げた
         } else if (this.h < 0.004) this.contact(this.nx, this.ny, this.nz, 0.004 - this.h, rx, ry, rz, 3000, 4, 0.25);
       } else if (pt.t === 2) {
-        if (this.h < 0 && this.h > -0.03 && (!inLane || al < HW)) scr += this.contact(this.nx, this.ny, this.nz, -this.h, rx, ry, rz, 800, 1.6, sf ? pt.mu * 0.7 : pt.mu) * 0.4;
+        if (this.h < 0 && this.h > -0.03 && (!inLane || al < HW)) scr += this.contact(this.nx, this.ny, this.nz, -this.h, rx, ry, rz, 2200, 2.4, sf ? pt.mu * 0.7 : pt.mu) * 0.4;
       } else {
         if (this.h < 0 && this.h > -0.05 && (!inLane || al < HW)) { const N = this.contact(this.nx, this.ny, this.nz, -this.h, rx, ry, rz, 3500, 3.5, 0.3); scr += N; if (N > 8) hit = Math.max(hit, N * 0.05); }
         else if (inLane && al > HW && al < HW + 0.012 && this.h < WALL_H) { const q = -sd; scr += this.contact(q * this.lx, q * this.ly, q * this.lz, al - HW, rx, ry, rz, 4000, 4, 0.3); }

@@ -1,0 +1,30 @@
+// 部品とコースの線画(SVG)。部品どうしの大きさの比は実寸どおり
+import { buildTrack, PIECES, DIRS, CELL } from '../sim/track.js';
+export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const svg = (w, h, b) => `<svg class="part" viewBox="${-w / 2} ${-h / 2} ${w} ${h}" aria-hidden="true">${b}</svg>`;
+const teeth = (x, n, col) => { const r = n * .36, p = []; for (let i = 0; i < n * 2; i++) { const a = i / n * Math.PI, q = i % 2 ? r : r + 1.5; p.push((x + Math.cos(a) * q).toFixed(1) + ',' + (Math.sin(a) * q).toFixed(1)); } return `<polygon points="${p.join(' ')}" fill="${col}"/><circle cx="${x}" r="1.6" fill="#fff"/>`; };
+export function partSvg(slot, p) {
+  if (slot === 'motor') return svg(56, 40, `<rect x="-26" y="-3" width="50" height="6" fill="#8d9196"/><rect x="-16" y="-12" width="30" height="24" fill="${p.col}"/><rect x="14" y="-8" width="5" height="16" fill="#fff"/><path d="M-10-12v24M-6-12v24" stroke-width="1"/>`);
+  if (slot === 'gear') return svg(56, 40, teeth(-12, p.a[1] * .82, p.col[1]) + teeth(-12 + (p.a[0] + p.a[1] * .82) * .36 + 1, p.a[0], p.col[0]));
+  if (slot === 'bat') return svg(56, 40, [-9, 9].map(y => `<rect x="-24" y="${y - 7}" width="46" height="14" fill="${p.col[0]}"/><rect x="8" y="${y - 7}" width="14" height="14" fill="${p.col[1]}"/><rect x="22" y="${y - 2.5}" width="3" height="5" fill="#ccc"/>`).join(''));
+  if (slot === 'tire') return svg(56, 40, `<circle cx="-7" r="${p.d / 2}" fill="#26262a"/><circle cx="-7" r="${Math.max(7.5, p.d / 2 - 4)}" fill="#fff"/><circle cx="-7" r="3" fill="#26262a"/><rect x="13" y="${-p.d / 2}" width="${p.w}" height="${p.d}" fill="#26262a"/>`);
+  if (slot === 'comp') return svg(56, 40, `<circle r="15" fill="${p.col}"/><circle r="10" fill="#fff"/><circle r="3" fill="#26262a"/>`);
+  if (slot === 'fr' || slot === 'rr') return svg(56, 40, `<circle r="${p.d * .85}" fill="${p.col}"/>${p.id[0] === 'r' || p.id === 'a19' ? `<circle r="${p.d * .62}" fill="#d9dbdd"/>` : ''}<circle r="${p.d * .4}" fill="#eee"/><circle r="1.6" fill="#111"/>`);
+  if (slot === 'fb' || slot === 'rb') return svg(56, 40, p.mu ? `<path d="M-22 5l8-10h36l-8 10z" fill="${p.col}"/><path d="M-22 5h36v5h-36zM14 5l8-10v5l-8 10z" fill="${p.col}"/>` : `<path d="M-12-10l24 20M12-10l-24 20" stroke-width="2"/>`);
+  if (slot === 'damp') return svg(56, 40, p.g ? `<rect x="-1.5" y="-18" width="3" height="36" fill="#8d9196"/><rect x="${-5 - p.g * .4}" y="-4" width="${10 + p.g * .8}" height="${10 + p.g * .3}" fill="#c9ccd0"/>` : `<path d="M-12-10l24 20M12-10l-24 20" stroke-width="2"/>`);
+  if (slot === 'chassis') { const w = p.wb * .22, z = { rear: -w - 3, mid: 0, front: w + 3 }[p.pos]; return svg(56, 40, `<rect x="-25" y="-8" width="50" height="16" fill="#e4e5e3"/><rect x="-26" y="-17" width="3" height="34" fill="#26262a"/><rect x="23" y="-17" width="3" height="34" fill="#26262a"/>` + [1, -1].map(a => [1, -1].map(b => `<rect x="${a * w - 5}" y="${b * p.tr * .21 - 2.5}" width="10" height="5" fill="#26262a"/>`).join('')).join('') + `<rect x="${z - 4}" y="-5" width="8" height="10" fill="#d7261e"/>`); }
+  return '';
+}
+const COL = { G: '#4a9b45', C: '#fff', U: '#c3c7ca', D: '#c3c7ca', l: '#f6c915', r: '#f6c915', J: '#d7261e', K: '#d7261e', H: '#d7261e', W: '#49b3d6', o: '#e8762c', O: '#e8762c' };
+export function planSvg(code, o = {}) {
+  const t = buildTrack(code), k = 100, seg = [];
+  t.pieces.forEach((p, i) => { const pts = []; let y = 0; for (let j = 0; j <= p.n; j += 4) { const c = t.cen[Math.min(p.i0 + j, t.n - 1)]; pts.push([c.x * k, c.z * k]); y = Math.max(y, 'oO'.includes(p.k) ? .05 : c.y); } const nx = t.cen[p.i0 + p.n] || (t.closed ? t.cen[0] : null); if (nx) pts.push([nx.x * k, nx.z * k]); seg.push({ d: 'M' + pts.map(q => q.map(v => v.toFixed(1)).join(' ')).join('L'), y, k: p.k, i }); });
+  seg.sort((a, b) => a.y - b.y); const b = t.box, pad = 32; let x0 = b.x0 * k - pad, z0 = b.z0 * k - pad, w = (b.x1 - b.x0) * k + pad * 2, h = (b.z1 - b.z0) * k + pad * 2;
+  if (o.min) { const W = Math.max(w, 420), H = Math.max(h, 280); x0 -= (W - w) / 2; z0 -= (H - h) / 2; w = W; h = H; }
+  let s = seg.map(g => `<path d="${g.d}" stroke="#17181c" stroke-width="42"/>`).join('') + '';
+  // 高さ順に、縁→路面の順で重ねる
+  s = ''; const lv = [...new Set(seg.map(g => g.y > .12 ? 1 : 0))]; for (const l of lv) { const gs = seg.filter(g => (g.y > .12 ? 1 : 0) === l); s += gs.map(g => `<path d="${g.d}" stroke="#17181c" stroke-width="44"/>`).join('') + gs.map(g => `<path d="${g.d}" stroke="${o.hot === g.i ? '#1749a0' : COL[g.k] || '#fff'}" stroke-width="36"/>`).join('') + gs.map(g => `<path d="${g.d}" stroke="#17181c" stroke-width="14"/><path d="${g.d}" stroke="${o.hot === g.i ? '#1749a0' : COL[g.k] || '#fff'}" stroke-width="10"/>`).join(''); }
+  s += `<path d="M44 -20V20" stroke="#d7261e" stroke-width="9"/><path d="M58 0l-16-0" stroke="none"/>`;
+  if (o.end && !t.closed) { const e = t.end, d = DIRS[e.d]; s += `<g transform="translate(${e.x * CELL * k} ${e.z * CELL * k}) rotate(${Math.atan2(d[1], d[0]) * 180 / Math.PI})"><path d="M6-24L40 0L6 24z" fill="#1749a0" stroke="none"/></g>`; }
+  return { html: `<svg class="plan" viewBox="${x0.toFixed(0)} ${z0.toFixed(0)} ${w.toFixed(0)} ${h.toFixed(0)}" fill="none" stroke-linejoin="round" role="img" aria-label="コース図">${s}${o.extra || ''}</svg>`, t, k };
+}

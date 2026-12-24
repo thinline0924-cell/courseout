@@ -1,0 +1,5 @@
+<!DOCTYPE html><meta charset=utf-8><body style="margin:0"><canvas id=c style="width:100vw;height:100vh;display:block"></canvas><script type=module>
+import { Stage } from '../js/view/stage.js'; import { buildTrack } from '../js/sim/track.js'; import { Race } from '../js/sim/race.js'; import { COURSES } from '../js/data/courses.js'; import { RIVALS } from '../js/data/rivals.js'; import { decode, assemble, DEFAULT } from '../js/data/parts.js';
+const q = new URLSearchParams(location.search), i = +q.get('i') || 0, S = new Stage(c); S.size(innerWidth, innerHeight); const C = COURSES[i], t = buildTrack(C.code), r = new Race(t, [DEFAULT, ...RIVALS[i].map(x => decode(x[1]))].map((m, l) => ({ spec: assemble(m), lane: l })), 3, 1);
+S.openRace(t, r, C); S.camMode = +q.get('m') || 0; for (let k = 0; k < 400; k++) r.step(); if (q.get('m') === 'g') { S.gate.userData.set(2); S.syncCars(.01); S.grid(0); S.render(.01); } else { r.start(); const n = (+q.get('t') || 4) * 60; for (let k = 0; k < n; k++) { r.advance(1 / 60); S.camera(1 / 60, 1); } S.syncCars(.01); S.render(.01); }
+</script>

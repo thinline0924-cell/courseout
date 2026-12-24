@@ -54,7 +54,7 @@ let worn; const wear = () => worn ??= (() => {
   for (let i = 0; i < 150; i++) { const x = R() * W, y = R() * H, l = 6 + R() * 70, a = (R() - .5) * .9; for (const [c, col] of [[g, `rgba(${R() > .5 ? '255,255,255' : '40,40,48'},.16)`], [q, 'rgba(0,190,0,.6)']]) { c.strokeStyle = col; c.lineWidth = .8; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l * .4); c.stroke(); } } for (let i = 0; i < 46; i++) { const x = 100 + R() * (W - 200), y = 40 + R() * (H - 80), r = 20 + R() * 70, z = q.createRadialGradient(x, y, 0, x, y, r); z.addColorStop(0, `rgba(0,${R() > .5 ? 150 : 60},0,.4)`); z.addColorStop(1, 'rgba(0,88,0,0)'); q.fillStyle = z; q.fillRect(x - r, y - r, 2 * r, 2 * r); }
   return [g, q].map((c, i) => { const t = new THREE.CanvasTexture(c.canvas); if (!i) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.userData.keep = 1; return t; });
 })();
-export function trackMesh(t, venue) {
+export function trackMesh(t, venue, lite) {
   const G = new THREE.Group(), pos = [], nor = [], col = [], uv = [], idx = [], STEP = 3, HW = LANE_W / 2, W = WALL_T;
   const cols = pieceColors(t.seq).map(c => new THREE.Color(c)), turf = new THREE.Color('#2f7a30'), c = new THREE.Color();
   // 断面の帯: [横0, 高さ0, 陰0, 横1, 高さ1, 陰1, 法線(横, 上)]。陰は隅にたまる影
@@ -73,7 +73,7 @@ export function trackMesh(t, venue) {
     });
   }
   const g = new THREE.BufferGeometry(); for (const [n, v, k] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['uv', uv, 2]]) g.setAttribute(n, new THREE.Float32BufferAttribute(v, k)); g.setIndex(idx);
-  const m = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ vertexColors: true, map: wear()[0], roughnessMap: wear()[1], roughness: .95, clearcoat: .55, clearcoatRoughness: .16, bumpMap: plasticGrain(), bumpScale: .3, envMapIntensity: 1.1, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; G.add(m);
+  const m = new THREE.Mesh(g, lite ? new THREE.MeshStandardMaterial({ vertexColors: true, map: wear()[0], roughness: .28, envMapIntensity: 1, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, map: wear()[0], roughnessMap: wear()[1], roughness: .95, clearcoat: .55, clearcoatRoughness: .16, bumpMap: plasticGrain(), bumpScale: .3, envMapIntensity: 1.1, side: THREE.DoubleSide, shadowSide: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; G.add(m);
   // 壁や床に沿うシール
   const decal = (q, i0, len, l0, h0, l1, h1, tex, nl, nu, rep = 1) => {
     const p = [], n = [], u = [], x = []; const w = nl ? STEP : 1, N = Math.round(len / w); len = N * w; let k = 0; // 壁のシールは壁と同じ刻みで折る
@@ -128,5 +128,5 @@ export function workbench() {
 export function lights(v, box, small) {
   const V = v ? VENUES[v] : { hemi: ['#ffffff', '#4a7a68', 1.5], sun: ['#fff6e6', 2.8] }, G = new THREE.Group();
   G.add(new THREE.HemisphereLight(V.hemi[0], V.hemi[1], V.hemi[2] * .5)); const s = new THREE.DirectionalLight(V.sun[0], V.sun[1] * .82), cx = box ? (box.x0 + box.x1) / 2 : 0, cz = box ? (box.z0 + box.z1) / 2 : 0, R = box ? Math.max(box.x1 - box.x0, box.z1 - box.z0) / 2 + .7 : .22;
-  s.position.set(cx + R * .7, R * 2.2, cz + R * .9); s.target.position.set(cx, 0, cz); s.castShadow = true; const c = s.shadow.camera; c.left = c.bottom = -R * 1.05; c.right = c.top = R * 1.05; c.near = .01; c.far = R * 5; s.shadow.mapSize.setScalar(small ? 1024 : box ? 3072 : 2048); s.shadow.bias = -.0004; s.shadow.normalBias = box ? .012 : .0006; G.add(s, s.target); return G;
+  s.position.set(cx + R * .7, R * 2.2, cz + R * .9); s.target.position.set(cx, 0, cz); s.castShadow = true; const c = s.shadow.camera; c.left = c.bottom = -R * 1.05; c.right = c.top = R * 1.05; c.near = .01; c.far = R * 5; s.shadow.mapSize.setScalar(small ? (box ? 2048 : 1024) : box ? 3072 : 2048); s.shadow.bias = -.0004; s.shadow.normalBias = box ? .012 : .0006; G.add(s, s.target); return G;
 }

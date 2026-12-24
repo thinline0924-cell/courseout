@@ -3,7 +3,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { TABLES, PAINTS, FINISH, assemble, sanitize } from '../data/parts.js';
 import { shell, paintTop } from './bodies.js';
 import { buildCar, disposeCar } from './carmesh.js';
-import { tex, lathe, mesh, group, poly, rod, rnd, slab, plastic, metal, rubber, paintMat, motor, gear, battery, wheel, roller, sponge, weight, pole, screw, chassisMesh, display, bake } from './partmesh.js';
+import { tex, lathe, mesh, group, poly, rod, rnd, slab, plastic, metal, rubber, paintMat, motor, gear, battery, wheel, roller, sponge, weight, pole, screw, chassisMesh, display, bake, stayPlate, shaftMesh, bearing, resinMat } from './partmesh.js';
 
 const LOGO = '"Reggae One","Hiragino Kaku Gothic StdN",sans-serif', BIZ = '"BIZ UDPGothic",sans-serif';
 const drop = t => { t.userData.keep = 0; return t; };
@@ -20,8 +20,14 @@ const lineText = (g, t, x, y, w, size, lh, font = BIZ) => { g.font = `${size}px 
 
 // ---- 箱絵。空と地面を描いた上に、その車を立体のまま写し込む ----
 export const BOX = { w: 196, d: 122, h: 46 }; const K = 5.6;
+// ふだんは、撮っておいた絵(photo/art-*.webp)を読む。無いときだけ、その場で描く
+export async function loadArt(stage, kit) {
+  stage.arts ??= new Map(); if (stage.arts.has(kit.id)) return; const i = new Image(); i.src = `photo/art-${kit.id}.webp`; try { await i.decode(); } catch { return; }
+  const t = new THREE.Texture(i); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData.keep = 1; t.needsUpdate = true; trim(stage); stage.arts.set(kit.id, t); stage.r.initTexture(t);
+}
+const trim = stage => { while (stage.arts.size > 2) { const [k, o] = stage.arts.entries().next().value; o.dispose(); stage.arts.delete(k); } }; // 大きい絵なので3枚まで
 export function boxArt(stage, kit) {
-  stage.arts ??= new Map(); if (stage.arts.has(kit.id)) return stage.arts.get(kit.id); while (stage.arts.size > 2) { const [k, o] = stage.arts.entries().next().value; o.dispose(); stage.arts.delete(k); } // 大きい絵なので3枚まで
+  stage.arts ??= new Map(); if (stage.arts.has(kit.id)) return stage.arts.get(kit.id); trim(stage);
   const { w, d, h } = BOX, Q = 7, c = document.createElement('canvas'), W = (w + 2 * h) * Q, H = (d + 2 * h) * Q, g = c.getContext('2d'), m = sanitize({ ...kit.cfg, name: '' }), P = TABLES, [s0, s1, gr, du] = kit.bg, name = P.body[m.body].name; c.width = W * K / Q; c.height = H * K / Q; g.scale(K / Q, K / Q);
   let sd = kit.no * 977 + 5; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647;
   g.fillStyle = '#fbfaf5'; g.fillRect(0, 0, W, H); const X = h * Q, Y = h * Q, w1 = w * Q, d1 = d * Q;
@@ -31,7 +37,7 @@ export function boxArt(stage, kit) {
     for (let i = 0; i < 60; i++) { const px = x + R() * a * .8, py = y + hz + R() * R() * (b - hz), r = 20 + R() * 120, z = g.createRadialGradient(px, py, 0, px, py, r); z.addColorStop(0, du); z.addColorStop(1, 'rgba(255,255,255,0)'); g.globalAlpha = .05 + R() * .12; g.fillStyle = z; g.fillRect(px - r, py - r, r * 2, r * 2); } g.globalAlpha = 1; g.restore(); };
   sky(X, Y, w1, d1 + h * Q, d1 * .46);
   // 主役
-  const spec = assemble(m), car = buildCar(spec, false, false); car.rotation.y = .12; const cp = (x, y, a, b, f) => { g.save(); g.beginPath(); g.rect(x, y, a, b); g.clip(); f(); g.restore(); };
+  const spec = assemble(m), car = buildCar(spec); car.rotation.y = .12; const cp = (x, y, a, b, f) => { g.save(); g.beginPath(); g.rect(x, y, a, b); g.clip(); f(); g.restore(); };
   { const cx = X + w1 * .5, cy = Y + d1 * .8, q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, 'rgba(10,6,8,.85)'); q.addColorStop(.6, 'rgba(10,6,8,.6)'); q.addColorStop(1, 'rgba(10,6,8,0)'); g.save(); g.translate(cx, cy); g.rotate(.1); g.scale(w1 * .47, d1 * .2); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); }
   stage.stamp(g, car, X, Y, w1, d1, { eye: [.2, .07, .158], at: [.008, .004, .012], fov: 36, key: [.3, .5, .35] });
   cp(X, Y, w1, d1, () => { for (let i = 0; i < 34; i++) { const px = X + w1 * (.02 + R() * .5), py = Y + d1 * (.84 + R() * .15), r = 25 + R() * 90, z = g.createRadialGradient(px, py, 0, px, py, r); z.addColorStop(0, du); z.addColorStop(1, 'rgba(255,255,255,0)'); g.globalAlpha = .1 + R() * .2; g.fillStyle = z; g.fillRect(px - r, py - r, r * 2, r * 2); } g.globalAlpha = 1; });
@@ -75,7 +81,7 @@ export function kitBox(art) {
 export function boxTape() { const { d, h } = BOX, m = film(.16, { color: '#f4efd8' }), y = h + .3, z = d / 2 + .3; const a = mesh(new THREE.BoxGeometry(22, .2, d + .8), m, 24, y, 0), b = mesh(new THREE.BoxGeometry(22, h, .2), m, 24, h / 2, z), c = mesh(new THREE.BoxGeometry(22, h, .2), m, 24, h / 2, -z); for (const q of [a, b, c]) q.castShadow = false; return group(a, b, c); }
 
 // ---- 透明の袋。光の反射だけが見え、ほかは透ける ----
-const crinkle = memo1(() => tex(512, 512, (g, w) => { const d = g.createImageData(w, w), F = []; for (let i = 0; i < 34; i++) F.push([rnd() * w, rnd() * w, rnd() * 3.14, 20 + rnd() * 90, .4 + rnd()]); for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { let v = 0; for (const [a, b, t, r, k] of F) { let dx = x - a, dy = y - b; if (dx > w / 2) dx -= w; if (dx < -w / 2) dx += w; if (dy > w / 2) dy -= w; if (dy < -w / 2) dy += w; const u = dx * Math.cos(t) + dy * Math.sin(t), q = -dx * Math.sin(t) + dy * Math.cos(t), f = Math.exp(-(u * u) / (r * r)); v += k * f * Math.max(0, 1 - Math.abs(q) / (r * .22)); } d.data.set([v * 70, v * 70, v * 70, 255], (y * w + x) * 4); } g.putImageData(d, 0, 0); }, false));
+const crinkle = memo1(() => tex(256, 256, (g, W) => { const w = 512, d = g.createImageData(W, W), F = []; for (let i = 0; i < 34; i++) F.push([rnd() * w, rnd() * w, rnd() * 3.14, 20 + rnd() * 90, .4 + rnd()]); for (const f of F) f.push(Math.cos(f[2]), Math.sin(f[2])); for (let y = 0; y < w; y += 2) for (let x = 0; x < w; x += 2) { let v = 0; for (const [a, b, t, r, k, cs, sn] of F) { let dx = x - a, dy = y - b; if (dx > w / 2) dx -= w; if (dx < -w / 2) dx += w; if (dy > w / 2) dy -= w; if (dy < -w / 2) dy += w; const q = 1 - Math.abs(dy * cs - dx * sn) / (r * .22); if (q <= 0) continue; const u = dx * cs + dy * sn; v += k * Math.exp(-(u * u) / (r * r)) * q; } d.data.set([v * 70, v * 70, v * 70, 255], (y / 2 * W + x / 2) * 4); } g.putImageData(d, 0, 0); }, false));
 export function film(op = .1, o = {}) {
   const m = new THREE.MeshPhysicalMaterial({ color: '#ffffff', transparent: true, opacity: op, roughness: .1, clearcoat: 1, clearcoatRoughness: .05, bumpMap: crinkle(), bumpScale: 5, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6, ...o });
   m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float gl = max(max(outgoingLight.r, outgoingLight.g), outgoingLight.b) - max(max(totalDiffuse.r, totalDiffuse.g), totalDiffuse.b); float cr = smoothstep(.08, .55, texture2D(bumpMap, vBumpMapUv).r); diffuseColor.a = clamp(opacity + smoothstep(.12, 1.1, gl) * .8 + cr * .34, 0., .95); outgoingLight += cr * .25;\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'film'; return m;
@@ -104,7 +110,7 @@ export function sprue(w, d, items, mat, n = 1) {
   G.add(mesh(slab(20, 6, 1.4, .6), mat, 0, 0, b - 1)); return G;
 }
 const flat = o => { o.rotation.x = -Math.PI / 2; return o; };
-const rim = (T, col) => { const w = wheel(T, { id: 'norm', col: '#222' }, col); w.children[0].geometry.dispose(); w.remove(w.children[0], w.children.at(-1)); return flat(w); }, tyre = (T, C) => { const w = wheel(T, C, '#fff'); w.children.slice(1).forEach(c => { c.geometry.dispose(); w.remove(c); }); return flat(w); };
+const rim = (T, col, R) => { const w = wheel(T, { id: 'norm', col: '#222' }, col, 1, R); w.children[0].geometry.dispose(); w.remove(w.children[0], w.children.at(-1)); return flat(w); }, tyre = (T, C) => { const w = wheel(T, C, '#fff'); w.children.slice(1).forEach(c => { c.geometry.dispose(); w.remove(c); }); return flat(w); };
 const at = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); if (ry) o.rotation.y = ry; return o; };
 export const wheelSprue = (T, col) => { const s = T.d + 5; return sprue(s * 4 + 8, s + 10, [0, 1, 2, 3].map(i => [rim(T, col), (i - 1.5) * s, 0, T.d / 2 - 3]), paintMat(col)); };
 // 袋の中身。寝かせた向き(上が +Y)で返す。width は袋に入れたときの大きさ
@@ -115,11 +121,16 @@ export function contents(q, cfg) {
   if (s === 'bat') G.add(at(battery(p), 0, 7, -8), at(battery(p), 0, 7, 8, Math.PI));
   if (s === 'tire') { const c = PAINTS[cfg?.c3 ?? 0][0], z = p.d + 4; G.add(sprue(z * 2 + 8, z * 2 + 8, [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => [rim(p, c), a * z / 2, b * z / 2, p.d / 2 - 3]), paintMat(c))); }
   if (s === 'comp') for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) G.add(at(tyre({ d: 28, w: 10 }, p), a * 15, 5, b * 15));
+  if (s === 'rim') { const c = PAINTS[cfg?.c3 ?? 0][0], z = 29, l = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => [rim({ d: 26, w: 11 }, c, p), a * z / 2, b * z / 2, 10]); G.add(...(/abs|pc|cfrp|neon/.test(p.mat) ? [sprue(z * 2 + 8, z * 2 + 8, l, l[0][0].children[0].material)] : l.map(([o, x, y]) => at(o, x, 5, y)))); }
+  if (s === 'stay') G.add(at(stayPlate(p, 78), -13, 1, 0), at(stayPlate(p, 78), 0, 1, 0), ...[0, 1, 2, 3].map(i => { const o = screw(12); o.rotation.z = Math.PI / 2; return at(o, 16, 2, i * 9 - 14); }));
+  if (s === 'shaft') for (let i = 0; i < 4; i++) G.add(at(shaftMesh(p), (i - 1.5) * 8, 1, 0));
+  if (s === 'axle') for (let i = 0; i < 4; i++) { const o = flat(bearing(p)); o.scale.setScalar(1.6); G.add(at(o, (i % 2 - .5) * 17, 2.4, ((i >> 1) - .5) * 17)); }
+  if (s === 'resin') { const a = assemble(sanitize({ ...cfg, resin: q.i })), o = chassisMesh(a.parts.chassis, a.dim, a.parts.gear, null, null, p); o.scale.setScalar(.62); o.rotation.y = Math.PI / 2; G.add(o); }
   if (s === 'fr') { const r = Math.min(9, p.d / 2 + 2); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) G.add(at(roller(p), a * r, 2, b * r - 8)); for (let i = 0; i < 4; i++) G.add(((o, x) => { o.rotation.z = Math.PI / 2; return at(o, 0, 1.6, x); })(screw(16), 14 + i * 5)); }
   if (s === 'fb') for (let i = 0; i < 3; i++) G.add(at(sponge(p, 46), (i - 1) * 13, 2, 0));
-  if (s === 'damp') { const R = 4 + p.g * .16; for (const a of [-1, 1]) G.add(at(weight(R, 11), a * (R + 2), 5.5, -10)); for (const a of [-1, 1]) { const o = pole(34); o.rotation.z = Math.PI / 2; G.add(at(o, 0, 2, a * 4 + 14)); } }
+  if (s === 'damp') { const R = 4 + p.g * .16; for (const a of [-1, 1]) G.add(at(weight(R, 11, p.mat), a * (R + 2), 5.5, -10)); for (const a of [-1, 1]) { const o = pole(34); o.rotation.z = Math.PI / 2; G.add(at(o, 0, 2, a * 4 + 14)); } }
   if (s === 'chassis') { const a = assemble(sanitize({ chassis: q.i })), o = chassisMesh(p, a.dim, TABLES.gear[a.cfg.gear]); o.scale.setScalar(.62); G.add(o); o.rotation.y = Math.PI / 2; }
-  if (s === 'fin') { const m = sanitize({ ...cfg, fin: q.i, pat: q.i === 3 ? 1 : 0, c1: q.i === 2 ? 3 : cfg?.c1 ?? 0 }), o = shell(m, TABLES.body[m.body].id, TABLES.body[m.body].name, 13, 40, false); o.scale.setScalar(.62); o.rotation.y = Math.PI / 2; G.add(o); }
+  if (s === 'fin') { const m = sanitize({ ...cfg, fin: q.i, pat: q.i === 3 ? 1 : 0, c1: q.i === 2 || q.i === 10 ? 3 : q.i === 7 ? 17 : cfg?.c1 ?? 0 }), o = shell(m, TABLES.body[m.body].id, TABLES.body[m.body].name, 13, 40); o.scale.setScalar(.62); o.rotation.y = Math.PI / 2; G.add(o); }
   return G;
 }
 const leaflet = q => drop(tex(520, 760, (g, w, h) => { g.fillStyle = '#f7f6f0'; g.fillRect(0, 0, w, h); g.strokeStyle = '#26272b'; g.fillStyle = '#26272b'; g.lineWidth = 2.5; g.textAlign = 'left'; fit(g, q.p.name, 30, 62, 460, 38); g.fillRect(30, 80, 460, 4); g.font = `17px ${BIZ}`; let y = lineText(g, q.p.note || '', 30, 116, 460, 19, 28); for (let k = 0; k < 2; k++) { const t = y + 8 + k * 250; g.strokeRect(30, t, 460, 230); g.font = `26px ${LOGO}`; g.fillText(k + 1, 44, t + 34); g.save(); g.translate(250, t + 122); g.rotate(-.3); g.strokeRect(-110, -34, 220, 68); for (const a of [-80, 80]) for (const b of [-46, 46]) { g.beginPath(); g.ellipse(a, b, 25, 14, 0, 0, 7); g.stroke(); } g.beginPath(); g.arc(k ? 70 : -40, 0, 18, 0, 7); g.moveTo(k ? 70 : -40, -80); g.lineTo(k ? 70 : -40, -26); g.lineTo((k ? 70 : -40) - 8, -40); g.moveTo(k ? 70 : -40, -26); g.lineTo((k ? 70 : -40) + 8, -40); g.stroke(); g.restore(); } }));
@@ -134,7 +145,7 @@ export function packMesh(q, cfg) {
 const wavy = (w, d, map, o = {}) => { const p = new THREE.PlaneGeometry(w, d, 16, 10), a = p.attributes.position; for (let i = 0; i < a.count; i++) a.setZ(i, .8 + Math.sin(a.getX(i) / w * 4 + 1) * .7 + Math.cos(a.getY(i) / d * 3) * .5); p.computeVertexNormals(); p.rotateX(-Math.PI / 2); return mesh(p, new THREE.MeshPhysicalMaterial({ map, roughness: .6, side: THREE.DoubleSide, ...o })); };
 export function kitContents(kit, art) {
   const m = sanitize({ ...kit.cfg }), P = TABLES, B = P.body[m.body], C = P.chassis[m.chassis], T = P.tire[m.tire], spec = assemble(m), main = plastic(C.look[0], .5);
-  const body = group(shell(m, B.id, B.name, 13, spec.dim.hw, true, true)); body.children[0].position.y = -8;
+  const body = group(shell(m, B.id, B.name, 13, spec.dim.hw, true)); body.children[0].position.y = -8;
   const cm = chassisMesh(C, spec.dim, P.gear[m.gear]); cm.position.y = -1;
   const arm = [[poly([[-6, -46], [4, -46], [6, -10], [6, 10], [4, 46], [-6, 46], [-2, 10], [-2, -10]], 2.4, [[0, -40, 1.4], [0, 40, 1.4], [2, 0, 1.4]]), -26, 0, 12], [slab(26, 18, 2, 2, [[0, 0, 3], [8, 0, 2]]), 2, -26, 9], [slab(22, 14, 3, 2, [[-5, 0, 2]]), 2, 26, 8], [new THREE.TorusGeometry(5, 1.4, 8, 20).rotateX(Math.PI / 2), 26, -16, 7], [slab(8, 30, 2, 1), 27, 14, 6], [slab(16, 10, 5, 1), 4, 2, 6]].map(([g, x, z, r]) => [mesh(g, main), x, z, r]);
   const spr = sprue(82, 108, arm, main); spr.position.y = 1.6;
@@ -147,11 +158,14 @@ export function kitContents(kit, art) {
 }
 
 // ---- 工具箱(部品ケース)。透明の身とふた、2段の皿。have(slot,i) が真の部品だけを入れる ----
-// 皿の仕切り: [slot, x, z, 幅, 奥行き, 1個ぶんの幅, 奥行き]
+// 皿の仕切り: [slot, x, z, 幅, 奥行き, 1個ぶんの幅, 奥行き]。入りきらない数なら、並びをつめて少し縮める
 const TRAY = [
-  { y: 74, z: -46, h: 24, cells: [['fr', -76, 0, 134, 88, 31, 41], ['fb', 26, 0, 62, 88, 58, 26], ['damp', 100, 0, 78, 88, 25, 82]] },
-  { y: 40, z: 30, h: 28, cells: [['motor', -84, 0, 118, 88, 29, 28], ['gear', 8, 0, 60, 88, 29, 21], ['bat', 69, 0, 56, 88, 54, 21], ['comp', 119, 0, 40, 88, 38, 17]] },
+  { y: 74, z: -46, h: 24, cells: [['fr', -73, 0, 140, 88, 31, 41], ['fb', 35, 0, 72, 88, 58, 26], ['damp', 107, 0, 68, 88, 25, 82]] },
+  { y: 40, z: 30, h: 28, cells: [['motor', -84, 0, 118, 88, 29, 28], ['gear', 2, 0, 50, 88, 29, 21], ['bat', 56, 0, 54, 88, 54, 21], ['comp', 113, 0, 56, 88, 38, 17]] },
 ];
+const SIDE = [['rim', 98, -50, 88, 52, 30, 30], ['stay', 98, 5, 88, 52, 82, 10], ['shaft', 81, 55, 54, 38, 74, 5], ['axle', 126, 55, 30, 38, 20, 14]];
+const layCells = (n, w, d, cw, cd) => { let k = 1; while (k > .2 && Math.floor((w + 1) / (cw * k)) * Math.floor((d + 1) / (cd * k)) < n) k -= .02; const c = Math.max(1, Math.floor((w + 1) / (cw * k))); return j => [k, -w / 2 + cw * k * (j % c + .5) + (w - c * cw * k) / 2, -d / 2 + cd * k * ((j / c | 0) + .5) + 1]; };
+
 export function toolCase(have, cars) {
   const G = new THREE.Group(), W = 300, D = 176, H = 92, clear = (o = {}) => new THREE.MeshPhysicalMaterial({ color: '#eef3f6', transparent: true, opacity: .2, roughness: .28, clearcoat: 1, clearcoatRoughness: .12, side: THREE.DoubleSide, depthWrite: false, ...o }), cl = clear(), blue = plastic('#2438b8', .36), blk = rubber('#17181b', { roughness: 1 });
   const wall = (g, w, d, h, y, m, t = 2) => { for (const s of [1, -1]) { g.add(mesh(slab(w, t, h, .8), m, 0, y + h / 2, s * (d / 2 - t / 2)), mesh(slab(t, d - 2 * t, h, .8), m, s * (w / 2 - t / 2), y + h / 2, 0)); } };
@@ -163,15 +177,17 @@ export function toolCase(have, cars) {
   // 皿と中身
   const cells = [], trays = TRAY.map(t => {
     const T = new THREE.Group(), Wt = 286, Dt = 92; T.add(mesh(slab(Wt, Dt, 2, 4), blue, 0, 1, 0)); wall(T, Wt, Dt, t.h, 1, blue, 2.2); wall(T, Wt + 4, Dt + 4, 2.4, t.h - 1, blue, 4); for (let i = 0; i < 30; i++) T.add(mesh(new THREE.BoxGeometry(Wt - 8, .5, .6), blue, 0, 2.2, (i - 14.5) * 2.9)); let x0 = -Wt / 2;
-    t.cells.forEach(([slot, x, z, w, d, cw, cd], i) => { if (i) T.add(mesh(slab(1.8, Dt - 3, t.h - 3, .6), blue, x - w / 2 - 1, t.h / 2, 0)); const C = new THREE.Group(); C.position.set(x, 2.4, z); T.add(C); const n = Math.max(1, Math.floor((w + 1) / cw)), list = TABLES[slot].map((p, k) => k).filter(k => !(slot === 'fb' || slot === 'damp') || k); list.forEach((k, j) => { if (!have(slot, k)) return; const p = TABLES[slot][k], X = -w / 2 + cw * (j % n + .5) + (w - n * cw) / 2, Z = -d / 2 + cd * ((j / n | 0) + .5) + 1; let o;
-      if (slot === 'motor') { o = motor(p); o.rotation.y = Math.PI / 2; o.scale.setScalar(.84); at(o, X, 8, Z); o.rotation.y = Math.PI / 2 + .08; } if (slot === 'gear') { o = group(at(flat(gear(p.a[1], p.col[1])), 0, 2, 0), at(flat(gear(p.a[0], p.col[0], 4)), 3, 6, 3)); at(o, X, 1, Z); o.scale.setScalar(.82); } if (slot === 'bat') { o = at(battery(p), X, 7, Z - 5); const q = at(battery(p), X, 7, Z + 5.5); q.scale.setScalar(.72); o.scale.setScalar(.72); C.add(q); }
-      if (slot === 'comp') { const T3 = { d: 26, w: 10 }; o = group(...[-1, 1].map(s => at(tyre(T3, p), s * 9.5, 5, 0))); o.scale.setScalar(.66); at(o, X, 0, Z); } if (slot === 'fr') { o = group(at(roller(p), -p.d * .36, 2, -4), at(roller(p), p.d * .36, 5.5, 3)); at(o, X, 0, Z); } if (slot === 'fb') { o = group(...[0, 1].map(e => at(sponge(p, 46), 0, 2 + e * 5, e * 2))); o.rotation.y = Math.PI / 2; at(o, X, 0, Z); } if (slot === 'damp') { o = group(...[0, 1].map(e => at(weight(4 + p.g * .16, 11), 0, 5.5, e * 16 - 26))); const s = pole(34); s.rotation.x = Math.PI / 2; at(s, 0, 2, 22); o.add(s); at(o, X, 0, Z); }
-      C.add(o); }); cells.push({ slot, C, w, d, T }); }); G.add(T); return T; });
+    t.cells.forEach(([slot, x, z, w, d, cw, cd], i) => { if (i) T.add(mesh(slab(1.8, Dt - 3, t.h - 3, .6), blue, x - w / 2 - 1, t.h / 2, 0)); const C = new THREE.Group(); C.position.set(x, 2.4, z); T.add(C); const list = TABLES[slot].map((p, k) => k).filter(k => !(slot === 'fb' || slot === 'damp') || k), lay = layCells(list.length, w, d, cw, cd); list.forEach((k, j) => { if (!have(slot, k)) return; const p = TABLES[slot][k], [sc, PX, PZ] = lay(j), X = 0, Z = 0, CC = C, Cq = new THREE.Group(); Cq.position.set(PX, 0, PZ); Cq.scale.setScalar(sc); CC.add(Cq); let o;
+      if (slot === 'motor') { o = motor(p); o.rotation.y = Math.PI / 2; o.scale.setScalar(.84); at(o, X, 8, Z); o.rotation.y = Math.PI / 2 + .08; } if (slot === 'gear') { o = group(at(flat(gear(p.a[1], p.col[1])), 0, 2, 0), at(flat(gear(p.a[0], p.col[0], 4)), 3, 6, 3)); at(o, X, 1, Z); o.scale.setScalar(.82); } if (slot === 'bat') { o = at(battery(p), X, 7, Z - 5); const q = at(battery(p), X, 7, Z + 5.5); q.scale.setScalar(.72); o.scale.setScalar(.72); Cq.add(q); }
+      if (slot === 'comp') { const T3 = { d: 26, w: 10 }; o = group(...[-1, 1].map(s => at(tyre(T3, p), s * 9.5, 5, 0))); o.scale.setScalar(.66); at(o, X, 0, Z); } if (slot === 'fr') { o = group(at(roller(p), -p.d * .36, 2, -4), at(roller(p), p.d * .36, 5.5, 3)); at(o, X, 0, Z); } if (slot === 'fb') { o = group(...[0, 1].map(e => at(sponge(p, 46), 0, 2 + e * 5, e * 2))); o.rotation.y = Math.PI / 2; at(o, X, 0, Z); } if (slot === 'damp') { o = group(...[0, 1].map(e => at(weight(4 + p.g * .16, 11, p.mat), 0, 5.5, e * 16 - 26))); const s = pole(34); s.rotation.x = Math.PI / 2; at(s, 0, 2, 22); o.add(s); at(o, X, 0, Z); }
+      Cq.add(o); }); cells.push({ slot, C, w, d, T }); }); G.add(T); return T; });
   // 皿を支える腕
   const arms = []; for (const s of [1, -1]) for (const [i, z] of [[0, -30], [0, 14], [1, -26], [1, 22]]) { const a = mesh(slab(7, 3, 1, 1.4), blue); G.add(a); arms.push([a, i, z, s]); }
   // 底に2台と、タイヤ・ホイールの束
-  const load = cars.slice(0, 2).map((m, i) => () => { const sp = assemble(m), c = buildCar(sp, false, false); c.scale.setScalar(1000); const h = group(c); h.scale.setScalar(.78); h.rotation.y = i ? -1.5708 + .05 : -1.5708 - .04; c.position.y = sp.cg[1]; at(h, i ? 98 : -98, 11, 6, h.rotation.y); base.add(h); });
-  { const C = new THREE.Group(); at(C, 0, 12, 0); base.add(C); let j = 0; TABLES.tire.forEach((T, k) => { if (!have('tire', k)) return; for (const e of [0, 1]) { const w = flat(wheel(T, TABLES.comp[1], PAINTS[[0, 1, 2, 3, 4, 5, 6][k]][0])); at(w, (e - .5) * 34, T.w / 2 + Math.floor(j / 4) * 12, (j % 4 - 1.5) * 38); w.scale.setScalar(.92); C.add(w); } j++; }); cells.push({ slot: 'tire', C, w: 74, d: 150, T: base }); }
+  const load = cars.slice(0, 1).map((m, i) => () => { const sp = assemble(m), c = buildCar(sp); c.scale.setScalar(1000); const h = group(c); h.scale.setScalar(.78); h.rotation.y = i ? -1.5708 + .05 : -1.5708 - .04; c.position.y = sp.cg[1]; at(h, i ? 98 : -98, 11, 6, h.rotation.y); base.add(h); });
+  { const C = new THREE.Group(); at(C, 0, 12, 0); base.add(C); let j = 0; TABLES.tire.forEach((T, k) => { if (!have('tire', k)) return; for (const e of [0, 1]) { const w = flat(wheel(T, TABLES.comp[1], PAINTS[k % 10][0])); at(w, (e - .5) * 34, T.w / 2 + Math.floor(j / 4) * 12, (j % 4 - 1.5) * 38); w.scale.setScalar(.92); C.add(w); } j++; }); cells.push({ slot: 'tire', C, w: 74, d: 150, T: base }); }
+  for (const x of [50, 146]) base.add(mesh(slab(1.6, D - 18, 20, .6), blk, x, 21, 0)); for (const z of [-23, 34]) base.add(mesh(slab(94, 1.6, 20, .6), blk, 98, 21, z));
+  for (const [slot, x, z, w, d, cw, cd] of SIDE) { const C = new THREE.Group(); at(C, x, 12, z); base.add(C); const list = TABLES[slot].map((_, k) => k).filter(k => slot !== 'stay' || k), lay = layCells(list.length, w, d, cw, cd); list.forEach((k, j) => { if (!have(slot, k)) return; const p = TABLES[slot][k], [sc, X, Z] = lay(j), o = new THREE.Group(); if (slot === 'rim') o.add(at(rim({ d: 26, w: 11 }, PAINTS[(k * 3) % 10][0], p), 0, 5, 0), at(rim({ d: 26, w: 11 }, PAINTS[(k * 3) % 10][0], p), 2, 15, 1)); if (slot === 'stay') { o.add(at(stayPlate(p, 78), 0, 1, 0), at(stayPlate(p, 78), .8, 3, .6)); for (const q of o.children) q.rotation.y = Math.PI / 2; } if (slot === 'shaft') { const q = at(shaftMesh(p), 0, 1, 0); q.rotation.y = Math.PI / 2; o.add(q); } if (slot === 'axle') o.add(at(flat(bearing(p)), -4, 2, 0), at(flat(bearing(p)), 4.4, 2, 1)); o.scale.setScalar(sc); C.add(at(o, X, 0, Z)); }); cells.push({ slot, C, w, d, T: base }); }
   const pose = t => { const e = t * t * (3 - 2 * t), l = Math.min(1, e * 1.6), k = Math.max(0, (e - .3) / .7); lid.rotation.x = -l * 1.9; TRAY.forEach((q, i) => { const T = trays[i], y0 = i ? 16 : 48, y1 = i ? H + 26 : H + 78, z1 = i ? 26 : -34; T.position.set(0, y0 + (y1 - y0) * k, z1 * k); T.scale.y = 1; }); for (const [a, i, z, s] of arms) { const T = trays[i], A = new THREE.Vector3(s * 146, T.position.y + 8, T.position.z + z), B = i ? new THREE.Vector3(s * 146, H - 6, z * .8 - 20 * k) : new THREE.Vector3(s * 146, trays[1].position.y + 12, trays[1].position.z + z - 30 * k), L = Math.max(1, A.distanceTo(B)); a.position.copy(A).add(B).multiplyScalar(.5); a.scale.y = L; a.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), A.sub(B).normalize()); } };
   pose(0); for (const c of cells) bake(c.C); trays.forEach(T => bake(T, cells.filter(c => c.T === T).map(c => c.C))); G.userData = { pose, cells, lid, trays, base, load }; return G;
 }

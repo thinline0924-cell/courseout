@@ -8,7 +8,7 @@ const V = THREE.Vector3, ez = t => t * t * (3 - 2 * t), out = t => 1 - (1 - t) *
 export class Desk {
   constructor(stage) {
     this.S = stage; const s = this.scene = new THREE.Scene(); s.background = new THREE.Color('#1a5a45'); s.environment = stage.env('studio'); s.environmentIntensity = .62; s.fog = new THREE.Fog('#1a5a45', 1.5, 3.4);
-    s.add(workbench(), new THREE.HemisphereLight('#ffffff', '#4a7a68', .8)); const l = new THREE.DirectionalLight('#fff4e2', 2); l.position.set(.35, .8, .45); l.castShadow = true; const c = l.shadow.camera; c.left = c.bottom = -.36; c.right = c.top = .36; c.near = .1; c.far = 2; l.shadow.mapSize.setScalar(2048); l.shadow.bias = -.0004; l.shadow.normalBias = .0008; s.add(l);
+    s.add(workbench(), new THREE.HemisphereLight('#ffffff', '#4a7a68', .8)); const l = new THREE.DirectionalLight('#fff4e2', 2); l.position.set(.35, .8, .45); l.castShadow = true; const c = l.shadow.camera; c.left = c.bottom = -.36; c.right = c.top = .36; c.near = .1; c.far = 2; l.shadow.mapSize.setScalar(stage.small ? 1024 : 2048); l.shadow.bias = -.0004; l.shadow.normalBias = .0008; s.add(l);
     this.root = new THREE.Group(); this.root.scale.setScalar(.001); s.add(this.root); this.eye = new V(); this.look = new V(); this.yaw = 0; this.pit = 0; this.anim = []; this.cam = { at: [0, 0, 0], dir: [0, 1, 1], w: 200, h: 200 };
   }
   clear() { disposeCar(this.root); this.scene.add(this.root); this.root.clear(); this.anim = []; this.step = -1; this.p = 0; this.goal = null; this.yaw = this.pit = 0; this.free = false; this.spin = null; this.kind = ''; this.tick = null; this.tap = null; }
@@ -62,13 +62,13 @@ export class Desk {
   drag(dx, dy) { if (this.free) { if (this.spin) this.spin.rotation.y += dx * .011; else this.yaw = clamp(this.yaw + dx * .005, -1.1, 1.1); this.pit = clamp(this.pit + dy * .004, -.5, .45); this.held = true; return; } const s = this.steps?.[this.step]; if (!s || this.goal === 1) return; const [a, b] = s.way, l = Math.hypot(a, b); this.goal = null; this.p = clamp(this.p + (dx * a + dy * b) / l / 230); if (this.p > .05 && !this.made) { this.made = true; this.S.snd?.(s.snd); } if (this.p >= 1) this.goal = 1; }
   release() { const s = this.steps?.[this.step]; if (!s || this.free || this.goal === 1) return; this.goal = this.p > .38 ? 1 : 0; }
   auto() { const s = this.steps?.[this.step]; if (!s || this.free || this.goal === 1) return; if (!this.made) { this.made = true; this.S.snd?.(s.snd); } this.goal = 1; }
-  update(dt) {
+  update(dt) { let mv = this.anim.length > 0 || this.goal !== null || !!(this.spin && !this.held) || this.snap || !!this.load?.length;
     if (this.kind === 'case' && this.load?.length && ++this.wait % 4 === 0) this.load.shift()(); // 車は重いので、箱が出てから1台ずつ入れる
     const s = this.steps?.[this.step]; if (s && !this.free) { if (this.goal !== null) this.p = this.goal ? Math.min(1, this.p + dt * 1.5) : Math.max(0, this.p - dt * 3); s.f(this.p); if (this.goal === 0 && !this.p) { this.goal = null; this.made = false; } if (this.p >= 1 && this.goal === 1) { s.end?.(); if (this.steps[this.step + 1]) this.next(); else { this.step++; this.on.hint(''); } } }
     for (const a of [...this.anim]) { a.t += dt; if (a.t < 0) continue; const t = clamp(a.t / a.dur); a.f(t); if (t >= 1) { this.anim.splice(this.anim.indexOf(a), 1); a.end?.(); } }
     if (this.spin && !this.held) this.spin.rotation.y += dt * .5;
     // 指定の広さがちょうど収まる距離にカメラを置く
     const C = this.S.cam, { at, dir, w, h } = this.cam, fov = 26, th = Math.tan(fov * Math.PI / 360), D = Math.max(h / 2 / th, w / 2 / th / C.aspect) * .001 * 1.04, d = new V(...dir).normalize(), el = clamp(Math.asin(d.y) + this.pit, .12, 1.52), az = Math.atan2(d.x, d.z) - this.yaw, k = this.snap ? 1 : 1 - Math.exp(-dt * 5), L = new V(...at).multiplyScalar(.001);
-    this.look.lerp(L, k); this.eye.lerp(new V(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(D).add(L), k); this.snap = false; C.up.set(0, 1, 0); C.fov = fov; C.position.copy(this.eye); C.lookAt(this.look); C.updateProjectionMatrix();
+    this.look.lerp(L, k); this.eye.lerp(new V(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(D).add(L), k); this.snap = false; C.up.set(0, 1, 0); C.fov = fov; C.position.copy(this.eye); C.lookAt(this.look); C.updateProjectionMatrix(); if (this.last && this.last.distanceToSquared(this.eye) > 1e-11) mv = true; (this.last ??= new V()).copy(this.eye); return mv;
   }
 }

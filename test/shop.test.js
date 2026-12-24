@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TABLES, DEFAULT, FINISH, encode, decode, sanitize, misfit } from '../js/data/parts.js';
 import { KITS, PACKS, gives, has, grant, grantCar, sourceOf, slotKey } from '../js/data/shop.js';
-import { bodySkin } from '../js/view/bodies.js';
-const SLOTS = ['body', 'chassis', 'motor', 'gear', 'bat', 'tire', 'comp', 'fr', 'rr', 'fb', 'rb', 'damp'];
+import { loadBody } from '../js/view/bodies.js';
+const SLOTS = ['body', 'chassis', 'motor', 'gear', 'bat', 'tire', 'comp', 'fr', 'rr', 'fb', 'rb', 'damp', 'rim', 'stay', 'resin', 'shaft', 'axle'];
 
 test('どの部品にも、入っている箱か袋がある', () => {
   for (const s of SLOTS) TABLES[s].forEach((p, i) => assert.ok(has({}, s, i) || sourceOf(s, i), `${s} ${p.name}`));
@@ -22,12 +22,15 @@ test('組んである車の部品は開封ずみになる', () => { const got = 
 test('仕上げがコードで往復し、前のコードはつや塗装のまま読める', () => {
   for (let f = 0; f < FINISH.length; f++) assert.equal(decode(encode(sanitize({ ...DEFAULT, fin: f }))).fin, f);
   for (const c of ['0A2GA9-KJQTNS-J3NZSG', '2K1NV3-2WAAND-5V73KR']) { const m = decode(c); assert.equal(m.fin, 0); assert.equal(encode(m), c); }
-  assert.equal(sanitize({ ...DEFAULT, fin: 9 }).fin, 0);
+  assert.equal(sanitize({ ...DEFAULT, fin: 99 }).fin, 0);
 });
 // ボディは、フェンダーも羽根もひとつながりの1枚の面であること
-for (const k of KITS) test(`一体成形: ${k.romaji}`, () => {
-  const g = bodySkin(TABLES.body[k.cfg.body].id, 13, 40, false), I = g.index.array, P = g.attributes.position, n = P.count, root = Int32Array.from({ length: n }, (_, i) => i), find = a => { while (root[a] !== a) a = root[a] = root[root[a]]; return a; };
-  const use = new Uint8Array(n); for (let i = 0; i < I.length; i += 3) { root[find(I[i + 1])] = find(I[i]); root[find(I[i + 2])] = find(I[i]); } for (const q of I) use[q] = 1;
-  const r = new Set(); let used = 0, x0 = 1e9, x1 = -1e9, z = 0; for (let i = 0; i < n; i++) if (use[i]) { r.add(find(i)); used++; x0 = Math.min(x0, P.getX(i)); x1 = Math.max(x1, P.getX(i)); z = Math.max(z, P.getZ(i)); }
-  assert.equal(r.size, 1); assert.ok(used / n > .97, `捨てた切れ端が多い ${1 - used / n}`); assert.ok(x1 - x0 > 130 && z > 30, `${x1 - x0} ${z}`);
+for (const k of KITS) test(`一体成形: ${k.romaji}`, async () => {
+  const g = await loadBody(TABLES.body[k.cfg.body].id), I = g.index.array, P = g.attributes.position, n = P.count, root = Int32Array.from({ length: n }, (_, i) => i), find = a => { while (root[a] !== a) a = root[a] = root[root[a]]; return a; };
+  // 色や角の境では頂点が分かれているので、同じ場所の頂点を1つとみなす
+  const at = new Map(); for (let i = 0; i < n; i++) { const k = [P.getX(i), P.getY(i), P.getZ(i)].map(q => Math.round(q * 200)).join(); if (at.has(k)) root[find(i)] = find(at.get(k)); else at.set(k, i); }
+  const edge = new Map(), id = i => find(i); let x0 = 1e9, x1 = -1e9, z = 0; for (let i = 0; i < n; i++) { x0 = Math.min(x0, P.getX(i)); x1 = Math.max(x1, P.getX(i)); z = Math.max(z, P.getZ(i)); }
+  const v = Array.from({ length: n }, (_, i) => id(i)); for (let i = 0; i < I.length; i += 3) for (let k = 0; k < 3; k++) { const a = v[I[i + k]], b = v[I[i + (k + 1) % 3]], e = a < b ? a * n + b : b * n + a; edge.set(e, (edge.get(e) || 0) + 1); }
+  for (let i = 0; i < I.length; i += 3) { root[find(I[i + 1])] = find(I[i]); root[find(I[i + 2])] = find(I[i]); }
+  assert.equal(new Set(Array.from({ length: n }, (_, i) => find(i))).size, 1, '離れた部分がある'); const open = [...edge.values()].filter(q => q % 2).length; assert.ok(open / edge.size < .002, `ふさがっていない辺 ${open}/${edge.size}`); assert.ok(x1 - x0 > 115 && z > 20, `${x1 - x0} ${z}`);
 });

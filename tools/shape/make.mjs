@@ -1,0 +1,5 @@
+// 設計図から js/shape/*.js を作る: node tools/shape/make.mjs [id ...](要 npm i manifold-3d)
+import { writeFileSync } from 'node:fs'; import { SHAPES } from './bodies.mjs'; import { pack } from './lib.mjs';
+const only = process.argv.slice(2), at = f => new URL('../../js/shape/' + f, import.meta.url), META = {};
+for (const id of Object.keys(SHAPES)) { const t = Date.now(); try { const b = SHAPES[id](); META[id] = { num: b.num, name: b.name }; if (only.length && !only.includes(id)) continue; const r = b.build(), s = pack(r); writeFileSync(at(id + '.js'), `// tools/shape/make.mjs が作った立体。直すときは設計図 tools/shape/bodies.mjs を直して作り直す\nexport const data = '${s}';\n`); console.log(id.padEnd(9), 'vert', r.out.length, 'tri', r.idx.length / 3, 'KB', s.length / 1024 | 0, 'lost', r.info.lost.toFixed(4), Date.now() - t + 'ms'); } catch (e) { console.log(id, 'NG', e.stack.split('\n').slice(0, 4).join(' | ')); process.exitCode = 1; } }
+writeFileSync(at('index.js'), `// ゼッケンの位置 [x, 半径] と、名前を入れる x(-99 = なし)。make.mjs が作る\nexport const META = ${JSON.stringify(META, null, 1)};\n`);

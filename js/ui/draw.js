@@ -13,6 +13,7 @@ export function partSvg(slot, p) {
   if (slot === 'fr' || slot === 'rr') return svg(56, 40, `<circle r="${p.d * .85}" fill="${p.col}"/>${p.id[0] === 'r' || p.id === 'a19' ? `<circle r="${p.d * .62}" fill="#d9dbdd"/>` : ''}<circle r="${p.d * .4}" fill="#eee"/><circle r="1.6" fill="#111"/>`);
   if (slot === 'fb' || slot === 'rb') return svg(56, 40, p.mu ? `<path d="M-22 5l8-10h36l-8 10z" fill="${p.col}"/><path d="M-22 5h36v5h-36zM14 5l8-10v5l-8 10z" fill="${p.col}"/>` : `<path d="M-12-10l24 20M12-10l-24 20" stroke-width="2"/>`);
   if (slot === 'damp') return svg(56, 40, p.g ? `<rect x="-1.5" y="-18" width="3" height="36" fill="#8d9196"/><rect x="${-5 - p.g * .4}" y="-4" width="${10 + p.g * .8}" height="${10 + p.g * .3}" fill="#c9ccd0"/>` : `<path d="M-12-10l24 20M12-10l-24 20" stroke-width="2"/>`);
+  if (slot === 'stay') return svg(56, 40, `<path d="M-12-10l24 20M12-10l-24 20" stroke-width="2"/>`);
   if (slot === 'chassis') { const w = p.wb * .22, z = { rear: -w - 3, mid: 0, front: w + 3 }[p.pos]; return svg(56, 40, `<rect x="-25" y="-8" width="50" height="16" fill="#e4e5e3"/><rect x="-26" y="-17" width="3" height="34" fill="#26262a"/><rect x="23" y="-17" width="3" height="34" fill="#26262a"/>` + [1, -1].map(a => [1, -1].map(b => `<rect x="${a * w - 5}" y="${b * p.tr * .21 - 2.5}" width="10" height="5" fill="#26262a"/>`).join('')).join('') + `<rect x="${z - 4}" y="-5" width="8" height="10" fill="#d7261e"/>`); }
   return '';
 }

@@ -69,7 +69,7 @@ const FX = {
 };
 // 小さなパーツの音は、そのままでは走行音より弱いので持ち上げる
 const LV = { key: .85, push: 1.05, drawer: .95, tab: .9, paper: .85, shut: .8, pick: 1.5, snap: 1.8, axle: 1.9, roller: 2, plate: 1.7, body: 1.15, shaft: 1.2, damp: 1.3, put: .9, sponge: .8 };
-const SLOT = { fr: 'roller', rr: 'roller', fu: 'roller', ru: 'roller', ms: 'roller', fb: 'sponge', rb: 'sponge', stay: 'plate', euro: 'plate', flap: 'plate', stab: 'snap', chassis: 'plate' };
+const SLOT = { fr: 'roller', rr: 'roller', fu: 'roller', ru: 'roller', ms: 'roller', fb: 'sponge', rb: 'sponge', stay: 'plate', euro: 'plate', flap: 'plate', stab: 'snap', rstab: 'snap', dampm: 'damp', dampf: 'damp', chassis: 'plate' };
 export const fitSound = slot => SLOT[slot] || (FX[slot] ? slot : 'snap');
 
 function synth(sr, L) {

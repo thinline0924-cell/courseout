@@ -5,8 +5,9 @@ import { TABLES, PAINTS, FINISH, assemble, sanitize } from '../data/parts.js';
 import { CASES } from '../data/prize.js';
 import { shell, paintTop } from './bodies.js';
 import { PLAN, eyeOf, layer, pose, paint, kick, twinkle } from './art.js';
+import { euroRig, flapRig } from './mech.js';
 import { buildCar, disposeCar } from './carmesh.js';
-import { tex, lathe, mesh, group, poly, rod, rnd, slab, plastic, metal, rubber, paintMat, motor, gear, battery, wheel, roller, sponge, weight, pole, screw, chassisMesh, display, bake, stayPlate, shaftMesh, bearing, resinMat, stabHead, flapMesh, euroMesh, carbonMat } from './partmesh.js';
+import { tex, lathe, mesh, group, poly, rod, rnd, slab, plastic, metal, rubber, paintMat, motor, gear, battery, wheel, roller, sponge, weight, pole, screw, chassisMesh, display, bake, stayPlate, shaftMesh, bearing, resinMat, stabHead, carbonMat } from './partmesh.js';
 
 const LOGO = '"Reggae One","Hiragino Kaku Gothic StdN",sans-serif', BIZ = '"Noto",sans-serif';
 const drop = t => { t.userData.keep = 0; return t; };
@@ -132,8 +133,8 @@ export function contents(q, cfg) {
   if (s === 'fb') for (let i = 0; i < 3; i++) G.add(at(sponge(p, 46), (i - 1) * 13, 2, 0));
   if (s === 'damp') { const R = 4 + p.g * .1; for (const a of [-1, 1]) G.add(at(weight(R, 11, p.mat), a * (R + 2), 5.5, -10)); for (const a of [-1, 1]) { const o = pole(34); o.rotation.z = Math.PI / 2; G.add(at(o, 0, 2, a * 4 + 14)); } }
   if (s === 'stab') p.at.forEach(([, y], i) => { for (const b of [-1, 1]) { const o = group(stabHead(p)); if (y > 20) o.add(at(pole(y - 9), 0, (9 - y) / 2, 0)); o.rotation.x = y > 20 ? Math.PI / 2 : 0; G.add(at(o, (i - (p.at.length - 1) / 2) * 24 + b * 6, y > 20 ? 4 : 3, y > 20 ? 14 : -22)); } });
-  if (s === 'flap') { G.add(p.k === 'b' ? display('flap', p) : at(flapMesh(p, { k: p.k, dir: 1, len: 36, z: 0 }), -18, 2, 0)); }
-  if (s === 'euro') for (let i = 0; i < (p.r ? 2 : 1); i++) { const o = euroMesh(p, 44, 1); G.add(at(o, i * 26 - (p.r ? 13 : 0), 3, 0)); }
+  if (s === 'flap') { G.add(at(flapRig(p, { k: p.k, dir: 1, len: 36, z: 0 }), p.k === 'b' ? 0 : -18, 11, 0)); }
+  if (s === 'euro') for (let i = 0; i < (p.r ? 2 : 1); i++) { const o = euroRig(p, 44, 1); G.add(at(o, i * 26 - (p.r ? 13 : 0), -5, 0)); }
   if (s === 'chassis') { const a = assemble(sanitize({ chassis: q.i })), o = chassisMesh(p, a.dim, TABLES.gear[a.cfg.gear]); o.scale.setScalar(.62); G.add(o); o.rotation.y = Math.PI / 2; }
   if (s === 'fin') { const m = sanitize({ ...cfg, fin: q.i, pat: q.i === 3 ? 1 : 0, c1: q.i === 2 || q.i === 10 ? 3 : q.i === 7 ? 17 : cfg?.c1 ?? 0 }), o = shell(m, TABLES.body[m.body].id, TABLES.body[m.body].name, 13, 40); o.scale.setScalar(.62); o.rotation.y = Math.PI / 2; G.add(o); }
   return G;

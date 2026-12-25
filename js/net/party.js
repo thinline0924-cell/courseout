@@ -5,7 +5,7 @@ import { check, cleanReg } from '../data/regs.js';
 import { inspect } from '../sim/track.js';
 import { cleanTour, heat, pair, over } from './tour.js';
 import { VENUES } from '../data/venues.js';
-export const MAX = 5, VER = 5, POINTS = [5, 3, 2, 1, 0], LATE = 1.6;
+export const MAX = 5, VER = 6, POINTS = [5, 3, 2, 1, 0], LATE = 1.6;
 const text = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').trim().slice(0, n), num = (v, a, b, d) => Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d;
 const okCourse = new Map(); export const course5 = c => { if (!c || !/^S[sLRlrCUDJKHWGoO]{3,70}$/.test(c.code)) return null; if (!okCourse.has(c.code)) okCourse.set(c.code, inspect(c.code, 5).ok); return okCourse.get(c.code) ? { code: c.code, name: text(c.name, 16) || '自作コース', venue: Object.hasOwn(VENUES, c.venue) ? c.venue : 'gym' } : null; };
 

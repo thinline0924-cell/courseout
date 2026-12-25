@@ -116,6 +116,8 @@ export function misfit(m, slot, i) {
   const c = CHASSIS[slot === 'chassis' ? i : m.chassis];
   if (slot === 'gear' && !c.gears.includes(GEARS[i].like ?? i)) return `${c.name} には入らない`;
   if (slot === 'motor') { const q = MOTORS[i]; if (c.pos === 'mid' && !q.two) return '片軸シャーシ専用'; if (c.pos !== 'mid' && q.only2) return '両軸シャーシ専用'; }
+  if (i && DAMP.includes(slot) && CLASH[FLAPS[m.flap | 0].k]?.[0].includes(slot)) return '動く板とぶつかる';
+  if (slot === 'stab' && STABS[i].id === 'rh') return 'リヤ専用'; if (slot === 'rstab' && STABS[i].id === 'sd') return '車体の横に付けるパーツ';
   return '';
 }
 export const BATTERIES = [
@@ -366,14 +368,14 @@ export const EXTRA = [{ id: 'none', name: 'なし', g: 0, note: '付けない。
 // at: 付ける所 [前f・横m・後r, 高さ mm, 壁までの余裕 mm]
 export const STABS = [
   { id: 'none', name: 'なし', g: 0, at: [], note: '付けない。' },
-  { id: 'fh', name: 'フロントスタビヘッド 樹脂', g: 1.2, mu: .16, crr: .1, d: 7, col: '#d7261e', at: [['f', 42, 2.6]], note: '前の上側に丸い頭。頭が浮いても壁を越えにくい。' },
-  { id: 'fp', name: 'フロントスタビポール 金属', g: 2.8, mu: .24, crr: .13, d: 5, col: '#cfd3d8', at: [['f', 45, 2.2]], note: '長い金属の棒。いちばん高い所で受ける。' },
-  { id: 'us', name: 'アンダースタビ 前', g: 1.4, mu: .22, crr: .1, d: 7, col: '#1749a0', at: [['f', 7, 1]], note: 'ローラーの下に付ける。前が浮いても、壁の中に残って引き戻す。' },
+  { id: 'fh', name: 'スタビヘッド 樹脂', g: 1.2, mu: .16, crr: .1, d: 7, col: '#d7261e', at: [['f', 42, 2.6]], note: '上側に丸い頭。車体が浮いても壁を越えにくい。前にも後ろにも付く。' },
+  { id: 'fp', name: 'スタビポール 金属', g: 2.8, mu: .24, crr: .13, d: 5, col: '#cfd3d8', at: [['f', 45, 2.2]], note: '長い金属の棒。いちばん高い所で受ける。' },
+  { id: 'us', name: 'アンダースタビ', g: 1.4, mu: .22, crr: .1, d: 7, col: '#1749a0', at: [['f', 7, 1]], note: 'ローラーの下に付ける。車体が浮いても、壁の中に残って引き戻す。' },
   { id: 'sd', name: 'サイドスタビ', g: 1.8, mu: .22, crr: .1, d: 8, col: '#f6c915', at: [['m', 24, 2]], note: '車体の横。コーナーで横に倒れるのを止める。' },
-  { id: 'rh', name: 'リヤスタビヘッド', g: 1.2, mu: .16, crr: .1, d: 7, col: '#1c8a4c', at: [['r', 42, 2.2]], note: '後ろの上側。着地でリヤが振れても残る。' },
+  { id: 'rh', name: 'リヤスタビヘッド', g: 1.2, mu: .16, crr: .1, d: 7, col: '#1c8a4c', at: [['r', 42, 2.2]], note: 'リヤ専用。着地で後ろが振れても、壁の中に残る。' },
   { id: 'fr', name: '前後スタビヘッド', g: 2.4, mu: .16, crr: .1, d: 7, col: '#17181c', at: [['f', 42, 2.6], ['r', 42, 2.2]], note: '前と後ろの上側。くせのない組み合わせ。' },
   { id: 'uu', name: 'アンダースタビ 前後', g: 2.8, mu: .22, crr: .1, d: 7, col: '#6a3a96', at: [['f', 7, 1], ['r', 7, 1]], note: '前後の下側。重心も少し下がる。' },
-  { id: 'bh', name: 'ベアリングスタビ 前', g: 3.6, mu: .22, crr: .035, d: 9, col: '#3b78c9', at: [['f', 43, .6]], note: '頭が回る。壁に触れても遅くなりにくい。重い。' },
+  { id: 'bh', name: 'ベアリングスタビ', g: 3.6, mu: .22, crr: .035, d: 9, col: '#3b78c9', at: [['f', 43, .6]], note: '頭が回る。壁に触れても遅くなりにくい。重い。' },
   { id: 'all', name: 'フルセット 上下前後', g: 5.4, mu: .16, crr: .1, d: 7, col: '#e8762c', at: [['f', 43, 2.6], ['f', 7, 1], ['r', 43, 2.2], ['r', 7, 1]], note: '落ちないことだけを考えた。重い。' },
   { id: 'cfs', rare: 2, like: 6, name: '前後スタビヘッド カーボン', g: 1.3, mu: .13, crr: .07, d: 7, col: '#24262b', at: [['f', 42, 2.6], ['r', 42, 2.2]], note: '前後の上側。半分の重さで、よくすべる。' },
   { id: 'tia', rare: 3, like: 9, name: 'フルセット チタン', g: 3.2, mu: .13, crr: .05, d: 7, col: '#6f7fb0', at: [['f', 43, 2.6], ['f', 7, 1], ['r', 43, 2.2], ['r', 7, 1]], note: '上下前後を軽い金属で固める。' },
@@ -404,9 +406,10 @@ export const EUROS = [
   { id: 'euc', rare: 2, like: 7, name: 'ユーロシステム カーボン 前後', g: 4.4, look: 'eu', f: yk(3200, 20, 4.5, .5), r: yk(4000, 22, 3.5, .5), col: '#26282d', note: '4本の腕がカーボン。前後に付けても重くならない。' },
   { id: 'slt', rare: 3, like: 5, name: 'スライドダンパー チタン 前後', g: 5.2, look: 'sl', f: yk(3000, 38, 3.6, .8), r: yk(4200, 38, 3, .8), col: '#8a93ad', note: '前後で受け流して、アルミの6割の重さ。' },
 ];
-export const DAMPER_POS = [
-  { id: 'rear', name: '後ろ' }, { id: 'side', name: '両脇' }, { id: 'front', name: '前' },
-];
+// マスダンパーの欄。後ろ、横、前
+export const DAMP = ['damp', 'dampm', 'dampf'];
+// 動く板とぶつかる欄と、ぶつかったときの移し先
+const CLASH = { c: [['damp', 'dampm'], 'dampf'], h: [['damp'], 'dampm'], l: [['dampf'], 'damp'] };
 export const PAINTS = [
   ['#d7261e', 'レッド'], ['#1749a0', 'ブルー'], ['#f6c915', 'イエロー'], ['#f7f7f4', 'ホワイト'], ['#17181c', 'ブラック'],
   ['#1c8a4c', 'グリーン'], ['#e8762c', 'オレンジ'], ['#e66f9c', 'ピンク'], ['#6a3a96', 'パープル'], ['#49b3d6', 'スカイブルー'],
@@ -427,9 +430,9 @@ export const FIN_G = [1, 1, 1, 1, 1, 1, .78, .92, 1.02, 1, 1.45, 1.1, 1, 1, 1.04
 
 export const TABLES = {
   body: BODIES, chassis: CHASSIS, motor: MOTORS, gear: GEARS, bat: BATTERIES, tire: TIRES, comp: COMPOUNDS,
-  fr: ROLLERS, rr: ROLLERS, fb: BRAKES, rb: BRAKES, damp: DAMPERS, dpos: DAMPER_POS,
+  fr: ROLLERS, rr: ROLLERS, fb: BRAKES, rb: BRAKES, damp: DAMPERS, dampm: DAMPERS, dampf: DAMPERS,
   rim: RIMS, stay: STAYS, resin: RESINS, shaft: SHAFTS, axle: AXLES,
-  fu: EXTRA, ru: EXTRA, ms: EXTRA, stab: STABS, flap: FLAPS, euro: EUROS,
+  fu: EXTRA, ru: EXTRA, ms: EXTRA, stab: STABS, rstab: STABS, flap: FLAPS, euro: EUROS,
 };
 // 店に並ばず、ガチャからだけ出る物。[番号, 珍しさ, 持っていないときに替わる番号]
 for (const [k, L] of Object.entries({
@@ -438,7 +441,7 @@ for (const [k, L] of Object.entries({
 })) for (const [i, t, like] of L) Object.assign(TABLES[k][i], { rare: t, like });
 for (const L of Object.values(TABLES)) for (const p of L) while (p.rare && L[p.like]?.rare) p.like = L[p.like].like;
 // パーツの色。0 は標準色のまま、1 以上は PAINTS の番号に1を足したもの。[車の項目, 名前, ガレージのどの欄に出すか]
-export const DYES = [['kch', 'シャーシ', ['chassis', 'resin']], ['kfr', 'フロント・サイドローラー', ['fr', 'fu', 'ms']], ['krr', 'リヤローラー', ['rr', 'ru']], ['kst', 'プレート', ['stay', 'euro']], ['kdp', 'ダンパー', ['damp', 'flap']], ['kti', 'タイヤのゴム', ['tire', 'comp']], ['kri', 'ホイール', ['rim']], ['ksc', 'ビス・ポール', ['stab']], ['kge', 'ギヤ', ['gear']], ['kbr', 'ブレーキ', ['fb', 'rb']]];
+export const DYES = [['kch', 'シャーシ', ['chassis', 'resin']], ['kfr', 'フロント・サイドローラー', ['fr', 'fu', 'ms']], ['krr', 'リヤローラー', ['rr', 'ru']], ['kst', 'プレート', ['stay', 'euro']], ['kdp', 'ダンパー', ['damp', 'dampm', 'dampf', 'flap']], ['kti', 'タイヤのゴム', ['tire', 'comp']], ['kri', 'ホイール', ['rim']], ['ksc', 'ビス・ポール', ['stab', 'rstab']], ['kge', 'ギヤ', ['gear']], ['kbr', 'ブレーキ', ['fb', 'rb']]];
 // 数値で調整する項目 [最小, 最大, 刻み, 単位]
 export const DIALS = {
   fth: [0, 7, 1, '°', 'フロントのスラスト角', 'フロントローラーを前下がりに傾ける角度。壁に当たると車体を下へ押すが、そのぶん抵抗になる。'],
@@ -450,8 +453,11 @@ export const DIALS = {
 
 export const DEFAULT = {
   name: '1号車', body: 0, chassis: 0, motor: 0, gear: 2, bat: 1, tire: 1, comp: 1, fr: 0, rr: 0, fb: 0, rb: 0,
-  damp: 0, dpos: 0, fth: 2, fw: 105, rw: 105, rh: 0, rth: 0, fu: 0, ru: 0, ms: 0, stab: 0, flap: 0, euro: 0, gap: 3, c1: 0, c2: 3, c3: 4, pat: 1, num: 7, fin: 0, rim: 0, stay: 0, resin: 0, shaft: 0, axle: 0, ...Object.fromEntries(DYES.map(d => [d[0], 0])),
+  damp: 0, dampm: 0, dampf: 0, dpos: 0, fth: 2, fw: 105, rw: 105, rh: 0, rth: 0, fu: 0, ru: 0, ms: 0, stab: 0, rstab: 0, flap: 0, euro: 0, gap: 3, c1: 0, c2: 3, c3: 4, pat: 1, num: 7, fin: 0, rim: 0, stay: 0, resin: 0, shaft: 0, axle: 0, ...Object.fromEntries(DYES.map(d => [d[0], 0])),
 };
+
+// スタビライザーの付く所 [欄, 前後, 高さ, 壁とのすき間]。リヤの欄に何か付いていれば、前後セットの後ろ半分は外して入れ替える
+const stabAt = P => { const R = [], seen = new Set(); if (P.rstab.g) for (const [, y, gap] of P.rstab.at) if (!seen.has(y > 30)) { seen.add(y > 30); R.push(['rstab', 'r', y, gap]); } return [...P.stab.at.filter(a => !R.length || a[0] !== 'r').map(a => ['stab', ...a]), ...R]; };
 
 // ---- 組み立て: パーツ表 → 剛体の諸元(SI) ----
 export function assemble(m) {
@@ -481,16 +487,14 @@ export function assemble(m) {
     if (P.fu.d) rol(fx, 37, s * (m.fw / 2 - P.fu.d / 2), P.fu, m.fth, undefined, undefined, E.f);
     if (P.ms.d) rol(0, 14, s * mz, P.ms, 0);
   }
-  const stabs = []; for (const [w, y, gap] of P.stab.at) for (const s of [1, -1]) { const q = P.stab, up = w === 'f' ? P.fu.d : w === 'r' ? P.ru.d : 0, y1 = up && y > 30 ? 45 : y, x = w === 'f' ? fx : w === 'r' ? rx : P.ms.d ? 17 : -4, z = s * ((w === 'f' ? m.fw : w === 'r' ? m.rw : 101) / 2 - gap - q.d / 2); stabs.push([x, y1, z, w]); rol(x, y1, z, q, 0, q.g / 2 / q.at.length, q.d / 2, w === 'f' ? E.f : w === 'r' ? E.r : null); }
+  const stabs = []; for (const [slot, w, y, gap] of stabAt(P)) for (const s of [1, -1]) { const q = P[slot], up = w === 'f' ? P.fu.d : w === 'r' ? P.ru.d : 0, y1 = up && y > 30 ? 45 : y, x = w === 'f' ? fx : w === 'r' ? rx : P.ms.d ? 17 : -4, z = s * ((w === 'f' ? m.fw : w === 'r' ? m.rw : 101) / 2 - gap - q.d / 2); stabs.push([x, y1, z, w, slot]); rol(x, y1, z, q, 0, q.g / 2 / q.at.length, q.d / 2, w === 'f' ? E.f : w === 'r' ? E.r : null); }
   if (E.g) { if (E.r) { add(E.g / 2, fx - 5, 11, 0, 8, 3, 80); add(E.g / 2, rx + 5, 11, 0, 8, 3, 80); } else add(E.g, fx - 5, 11, 0, 8, 3, 80); }
   add(P.fb.g, pf, 4, 0, 6, 4, 50); add(P.rb.g, pr, 4, 0, 6, 4, 50);
-  const dg = P.damp.g, dampers = [], wts = [];
-  if (dg) {
-    // 左右に1個ずつ。前後は、ボディとタイヤにもローラーにも当たらない、プレートの外寄り。両脇は前後のタイヤの間の低い所
-    const y = 16, x = m.dpos === 2 ? Math.max(fx + 4, 72.5) : m.dpos === 1 ? (P.ms.d ? -16 : P.stab.id === 'sd' ? -18 : 0) : Math.min(rx - 4, -(P.body.tail || 69) - 6), z = m.dpos === 1 ? 46 : 30;
-    dampers.push([dg / 2, x, y, z], [dg / 2, x, y, -z]);
-    for (const d of dampers) { add(d[0], d[1], d[2], d[3]); add(.9, x, y, d[3]); wts.push([x, y, d[3]]); } // 支柱と台
-    for (const d of dampers) d.push(P.damp.st || 14, (P.damp.ks || 0) / 2, 0, (P.damp.c || 2.2) / 2);
+  // マスダンパー。後ろ・横・前に、左右1個ずつ。前後は、ボディとタイヤにもローラーにも当たらない、プレートの外寄り。横は前後のタイヤの間の低い所
+  const dampers = [], wts = [];
+  for (const k of DAMP) {
+    const p = P[k]; if (!p.g) continue; const y = 16, side = k === 'dampm', x = k === 'dampf' ? Math.max(fx + 4, 72.5) : side ? (P.ms.d ? -16 : P.stab.id === 'sd' ? -18 : 0) : Math.min(rx - 4, -(P.body.tail || 69) - 6), z = side ? 46 : 30;
+    for (const s of [1, -1]) { add(p.g / 2, x, y, s * z); add(.9, x, y, s * z); wts.push([x, y, s * z, k]); dampers.push([p.g / 2, x, y, s * z, p.st || 14, (p.ks || 0) / 2, 0, (p.c || 2.2) / 2]); } // 重りと、支柱と台
   }
   // ヒンジで動く板。hx, hy がヒンジ、dir の向きへ len だけ伸びる
   const fk = P.flap.k, lift = Math.max(0, r - 13) + Math.max(0, r - 16.6), fl = !fk ? null : { k: fk, ...(fk === 'l' ? { hx: fx - 38, hy: r + 27, dir: 1, len: 36, z: 0 } : fk === 'h' ? { hx: rx + 26, hy: r + 9, dir: -1, len: 30, z: 0 } : { hx: -hw - 12, hy: r + 12 + lift, dir: 1, len: 70, z: 0 }) };
@@ -543,13 +547,14 @@ const FIELDS = [['fin', 4], ['ch2', 4], ['body', 16], ['chassis', 8], ['motor', 
 // あとから増えたパーツのぶん。どれか使っている車だけ、うしろに12文字のびる。h: 上の表に入りきらない番号の上の桁
 const MORE = [['rim', 16], ['stay', 8], ['resin', 32], ['shaft', 8], ['axle', 8], ...['body', 'motor', 'bat', 'tire', 'comp', 'fr', 'rr', 'fb', 'rb', 'damp', 'fin', 'c1', 'c2', 'c3', 'pat'].map(k => ['h_' + k, 4])];
 // さらに増えたパーツのぶん。使っている車だけ、もう12文字のびる
-// 頭に足した2つは、前の版のコードでは 0 になる。H_: さらに上の桁
-const EXT = [['H_damp', 4], ['H_fin', 4], ['fu', 64], ['ru', 64], ['ms', 64], ['stab', 16], ['flap', 16], ['euro', 16], ['rth', 4], ...[['gear', 2], ['stay', 4], ['shaft', 4], ['axle', 4], ['rim', 2]].map(([k, n]) => ['h_' + k, n])];
+// 頭に足した5つは、前の版のコードでは 0 になる。H_: さらに上の桁
+const EXT = [['dampm', 64], ['dampf', 64], ['rstab', 16], ['H_damp', 4], ['H_fin', 4], ['fu', 64], ['ru', 64], ['ms', 64], ['stab', 16], ['flap', 16], ['euro', 16], ['rth', 4], ...[['gear', 2], ['stay', 4], ['shaft', 4], ['axle', 4], ['rim', 2]].map(([k, n]) => ['h_' + k, n])];
 // パーツの色。塗り替えた車だけ、もう12文字のびる
 const DYE = DYES.map(([k]) => [k, 64]);
 const LOW = Object.fromEntries([...FIELDS, ...MORE]), A32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const pack = (F, m) => { let b = 0n; for (const [k, n, o = 0] of F) b = b * BigInt(n) + BigInt(Math.max(0, Math.min(n - 1, (m[k] | 0) - o))); return b; }, str = (b, l) => { let s = ''; for (let i = 0; i < l; i++) { s = A32[Number(b & 31n)] + s; b >>= 5n; } return s; }, sum = s => { let c = 7; for (const ch of s) c = (c * 33 + A32.indexOf(ch)) % 1021; return A32[c >> 5] + A32[c & 31]; };
 export function encode(m0) {
+  { const L = DAMP.filter(k => m0[k]); if (L.length === 1 && L[0] !== 'damp') m0 = { ...m0, damp: m0[L[0]], [L[0]]: 0, dpos: DAMP.indexOf(L[0]) }; } // 1つだけなら、前からある「場所」の印で書く
   const m = { ...m0, ch2: m0.chassis >> 3, chassis: m0.chassis & 7 }; if (m0.ru && m0.ru === m0.rr + 1) { m.rh = 1; m.ru = 0; } // 後ろの上下が同じなら、前からある「二段」の印で書く
   for (const k of ['damp', 'fin']) { m['H_' + k] = (m0[k] | 0) >> 4; m0 = { ...m0, [k]: (m0[k] | 0) & 15 }; }
   for (const [k] of [...MORE, ...EXT]) if (k[0] === 'h') { const q = k.slice(2); m[k] = Math.floor((m0[q] | 0) / LOW[q]); m[q] = (m0[q] | 0) % LOW[q]; }
@@ -569,10 +574,12 @@ export function sanitize(m) {
   // 組めない組み合わせは、いちばん近いものへ置きかえる
   const c = CHASSIS[r.chassis]; if (!c.gears.includes(GEARS[r.gear].like ?? r.gear)) r.gear = c.gears.reduce((a, b) => Math.abs(GEARS[b].r - GEARS[r.gear].r) < Math.abs(GEARS[a].r - GEARS[r.gear].r) ? b : a);
   if (misfit(r, 'motor', r.motor)) r.motor = c.pos === 'mid' ? 8 : 7;
+  if (misfit(r, 'stab', r.stab)) { r.rstab ||= r.stab; r.stab = 0; } if (misfit(r, 'rstab', r.rstab)) r.rstab = 0; // 前の版の「リヤスタビヘッド」は、リヤの欄へ移す
   for (const k in DIALS) { const [a, b] = DIALS[k]; r[k] = Math.max(a, Math.min(b, Math.round(+r[k]) || 0)); }
   for (const k of ['c1', 'c2', 'c3']) if (!PAINTS[r[k]]) r[k] = DEFAULT[k]; for (const [k] of DYES) if (!(r[k] >= 0 && r[k] <= PAINTS.length && Number.isInteger(r[k]))) r[k] = 0;
   if (!PATTERNS[r.pat]) r.pat = 0; if (!FINISH[r.fin]) r.fin = 0;
-  { const f = FLAPS[r.flap].k, to = { c: [[0, 1], 2], h: [[0], 1], l: [[2], 0] }[f]; if (to && r.damp && to[0].includes(r.dpos)) r.dpos = to[1]; } // 板とぶつからない所へ重りを移す
+  { const t = [0, 'dampm', 'dampf'][r.dpos]; if (t) { r[t] ||= r.damp; r.damp = 0; } r.dpos = 0; } // 前の版は、1つのダンパーを付ける場所(dpos)で選んでいた
+  { const c = CLASH[FLAPS[r.flap].k]; if (c) for (const k of c[0]) if (r[k]) { r[c[1]] ||= r[k]; r[k] = 0; } } // 板とぶつからない所へ重りを移す
   r.num = Math.max(0, Math.min(99, r.num | 0));
   r.name = String(r.name || '無名').slice(0, 12);
   return r;

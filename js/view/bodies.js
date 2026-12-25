@@ -1,7 +1,7 @@
 // ボディ。形は tools/shape/ で作って js/shape/ に置いてある1枚の殻(実物と同じ一体成形)。ここでは読み込んで塗装する。寸法 mm、前が +x
 import * as THREE from '../../vendor/three.module.min.js';
 import { BODIES, PAINTS, PATTERNS } from '../data/parts.js';
-import { META } from '../shape/index.js';
+import { ZEKKEN } from '../data/zekken.js';
 
 const skins = new Map(), wait = new Map(), EMPTY = new THREE.BufferGeometry(); EMPTY.userData.keep = 1; EMPTY.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); EMPTY.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(6), 2)); EMPTY.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(9), 3)); EMPTY.setAttribute('aT', new THREE.BufferAttribute(new Uint8Array(3), 1)); EMPTY.setAttribute('aO', new THREE.BufferAttribute(new Uint8Array(3), 1, true));
 function unpack(t) {
@@ -40,7 +40,7 @@ export function cover(id, lift, k = 1) {
 const LINE = '"Reggae One","Hiragino Kaku Gothic StdN","Yu Gothic",sans-serif', texCache = new Map();
 const T = (key, w, h, draw) => { if (texCache.has(key)) return texCache.get(key); const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData.keep = 1; texCache.set(key, t); return t; };
 export function paintTop(m, name, plain, bare) {
-  return T(['t', m.c1, m.c2, m.pat, m.num, m.body, plain ? 1 : 0, m.pat === 7 || m.pat === 22 ? m.c3 : 0, bare ? 1 : 0].join(), 2048, 928, g => {
+  return T(['t', m.c1, m.c2, m.pat, PATTERNS[m.pat] === 'ビッグナンバー' ? m.num : '', plain ? 1 : 0, m.pat === 7 || m.pat === 22 ? m.c3 : 0, bare ? 1 : 0].join(), 2048, 928, g => {
     g.scale(4, 4); const A = PAINTS[m.c1][0], B2 = PAINTS[m.c2][0], W2 = 512, H = 232, M2 = H / 2, p = plain ? 'なし' : PATTERNS[m.pat]; g.fillStyle = A; g.fillRect(0, 0, W2, H); g.fillStyle = B2;
     const thin = (d, w) => { for (const s of [1, -1]) g.fillRect(0, M2 + s * d - w / 2, W2, w); };
     if (p === 'センターライン') { g.fillRect(0, M2 - 14, W2, 28); thin(18, 2); }
@@ -70,17 +70,10 @@ export function paintTop(m, name, plain, bare) {
     if (p === 'コンステレーション') { let sd = 19; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647, st = (x, y, r) => { g.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, q = i % 2 ? r * .3 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.fill(); }; for (let i = 0; i < 90; i++) st(R() * W2, R() * H, 1.2 + R() * 1.6); g.strokeStyle = B2; g.lineWidth = 1.3; for (const s of [1, -1]) for (const L of [[[60, 30], [104, 52], [150, 40], [172, 78], [128, 96], [104, 52]], [[230, 88], [268, 60], [300, 74], [338, 44], [380, 56], [372, 92]], [[410, 24], [446, 44], [470, 30], [446, 44], [452, 86]]]) { g.beginPath(); L.forEach(([x, y]) => g.lineTo(x, M2 + s * y)); g.stroke(); for (const [x, y] of L) st(x, M2 + s * y, 7); } }
     if (p === 'コンター') { g.strokeStyle = B2; for (let k = 0; k < 15; k++) { g.lineWidth = k % 5 ? 1.4 : 2.8; for (const [X, Y] of [[150, 60], [360, 170]]) { g.beginPath(); for (let i = 0; i <= 60; i++) { const a = i / 60 * 6.283, r = 7 + k * 12 + Math.sin(a * 3 + k * .3 + X) * (3 + k * 1.6) + Math.cos(a * 2 - k * .2) * (2 + k); const x = X + Math.cos(a) * r * 1.25, y = Y + Math.sin(a) * r; if (X < 250 ? x < 255 : x > 258) g.lineTo(x, y); else g.moveTo(x, y); } g.stroke(); } } }
     if (p === 'ビッグナンバー') { g.save(); g.translate(150, M2); g.rotate(-Math.PI / 2); g.font = `210px ${LINE}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(m.num, 0, 6, 220); g.restore(); for (const s of [1, -1]) { g.fillRect(300, M2 + s * 62 - 9, 212, 18); g.fillRect(320, M2 + s * 84 - 3, 192, 6); } }
-    if (plain || bare) return;
-    const { num: [nx, nr], name: tx } = META[BODIES[m.body].id]; if (nr) { g.save(); g.translate((nx + 100) * 2.56, M2); g.rotate(-Math.PI / 2); g.scale(nr / 7.8, nr / 7.8); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, 20, 0, 7); g.fill(); g.lineWidth = 2; g.strokeStyle = '#111'; g.stroke(); g.fillStyle = '#111'; g.font = '700 26px "Noto",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(m.num, 0, 1.5); g.restore(); }
-    if (tx < -90) return; g.save(); g.translate(tx * 2.56 + 256, M2); g.rotate(Math.PI / 2); g.font = `22px ${LINE}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#111'; g.strokeText(name, 0, 0); g.fillStyle = '#fff'; g.fillText(name, 0, 0); g.restore();
   });
 }
-// 横のシール。x -100〜100mm, y 8〜68mm
-const sideTex = (m, name) => T(['s', m.num, m.body, m.c3].join(), 1600, 480, g => {
-  g.clearRect(0, 0, 1600, 480); const X = x => (x + 100) * 8, Y = y => (68 - y) * 8; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const tag = (t, x, y, w, h, bg, fg, sk = -.18) => { g.save(); g.translate(X(x), Y(y)); g.transform(1, 0, sk, 1, 0, 0); g.fillStyle = '#fff'; g.fillRect(-w * 4 - 4, -h * 4 - 4, w * 8 + 8, h * 8 + 8); g.fillStyle = bg; g.fillRect(-w * 4, -h * 4, w * 8, h * 8); g.fillStyle = fg; g.font = `${h * 6}px ${LINE}`; g.fillText(t, 0, h * .3, w * 7.4); g.restore(); };
-  if (!META[BODIES[m.body].id].bare) tag('ツルヤ模型', -2, 14.6, 17, 3.8, '#d7261e', '#fff');
-});
+// ゼッケン。白い丸に黒い数字。貼る場所は車ごとに ZEKKEN にある
+const numTex = n => T('n' + n, 256, 256, g => { g.fillStyle = '#17181c'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#fff'; g.beginPath(); g.arc(128, 128, 113, 0, 7); g.fill(); g.fillStyle = '#17181c'; g.font = '700 156px "Noto",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; const q = g.measureText(n); g.fillText(n, 128, 128 + (q.actualBoundingBoxAscent - q.actualBoundingBoxDescent) / 2, 190); });
 export function flushPaint() { for (const t of texCache.values()) t.dispose(); texCache.clear(); }
 
 const nightMap = () => T('night', 1024, 464, g => { g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 464); let sd = 13; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 900; i++) { const x = R() * 1024, y = 232 + (R() + R() - 1) * 232, r = 1 + R() * R() * 5, q = g.createRadialGradient(x, y, 0, x, y, r * 2.4); q.addColorStop(0, 'rgba(255,255,255,.95)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(x - r * 3, y - r * 3, r * 6, r * 6); } });
@@ -95,16 +88,15 @@ const BOOTH = `
 // 仕上げ: FINISH の順
 export function paintShell(m, name, plain = false, booth = 0) {
   const fin = plain ? 0 : m.fin | 0, mt = new THREE.MeshPhysicalMaterial({ map: paintTop(m, name, plain), color: '#fff', roughness: [.3, .34, .07, .12, .82, .34, .42, .48, .5, .3, .34, .74, .14, .22, .24, .7, .32, .16, .3, .13, .3, .3][fin], metalness: [0, .55, 1, 0, 0, .15, .1, 0, 0, .5, 1, 0, .92, .1, .3, .35, .3, 1, .9, 1, 0, 0][fin], clearcoat: fin === 2 ? .3 : [4, 8, 10, 11, 15, 19].includes(fin) ? 0 : plain ? .55 : 1, clearcoatRoughness: plain ? .16 : .035, envMapIntensity: fin === 2 ? 2 : 1.15, ...(fin === 12 || fin === 14 ? { iridescence: fin === 12 ? 1 : .55, iridescenceIOR: fin === 12 ? 2.2 : 1.7, iridescenceThicknessRange: [180, 460] } : {}), ...(fin === 8 ? { emissive: new THREE.Color(PAINTS[m.c1][0]), emissiveIntensity: .22 } : {}), side: fin === 3 ? THREE.DoubleSide : THREE.FrontSide, ...(fin === 3 ? { transparent: true, opacity: .5 } : {}) });
-  const col = q => new THREE.Color(plain ? PAINTS[m.c1][0] : q), U = { uPal: { value: ['#fff', '#05070b', PAINTS[m.c3][0], '#17181b', '#f6f2dc', PAINTS[m.c2][0], '#d9dce0', '#f4f3ee', '#1c1d20', '#c99a63', '#c8201c'].map(col) }, uSide: { value: sideTex(m, name) }, uFin: { value: fin }, uPl: { value: plain ? 1 : 0 } };
+  const col = q => new THREE.Color(plain ? PAINTS[m.c1][0] : q), U = { uPal: { value: ['#fff', '#05070b', PAINTS[m.c3][0], '#17181b', '#f6f2dc', PAINTS[m.c2][0], '#d9dce0', '#f4f3ee', '#1c1d20', '#c99a63', '#c8201c'].map(col) }, uNum: { value: numTex(m.num) }, uNt: { value: new THREE.Vector4(...(ZEKKEN[BODIES[m.body].id].t || [0, 0, 0, 0])) }, uNs: { value: new THREE.Vector4(...(ZEKKEN[BODIES[m.body].id].s || [0, 0, 0, 0])) }, uFin: { value: fin }, uPl: { value: plain ? 1 : 0 } };
   if (booth) { const v = value => ({ value }), k = i => v(new THREE.Color(PAINTS[i][0])), V = () => v(new THREE.Vector4(0, 0, 0, 1)); Object.assign(U, { uMask: v(paintTop({ ...m, c1: 4, c2: 3, c3: 3 }, name, 0, 1)), uA: V(), uB: V(), uFront: v(0), uSoft: v(1), uE: v(new THREE.Vector2()), uB1: k(m.c1), uP2: k(m.c2), uN2: k(m.c2), uP3: k(m.c3), uN3: k(m.c3) }); mt.userData.U = U; }
   mt.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U); const v = 'attribute float aT; attribute float aO; varying float vT; varying float vO; varying vec3 vOP, vON;\n', f = 'varying float vT; varying float vO; varying vec3 vOP, vON; uniform vec3 uPal[11]; uniform sampler2D uSide; uniform float uFin, uPl; float gW, gD, gM; float hs(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\n';
+    Object.assign(s.uniforms, U); const v = 'attribute float aT; attribute float aO; varying float vT; varying float vO; varying vec3 vOP, vON;\n', f = 'varying float vT; varying float vO; varying vec3 vOP, vON; uniform vec3 uPal[11]; uniform float uFin, uPl; uniform sampler2D uNum; uniform vec4 uNt, uNs; float gW, gD, gM, gN; float hs(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\n';
     if (booth) { s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform sampler2D uMask; uniform vec4 uA, uB; uniform float uFront, uSoft; uniform vec2 uE; uniform vec3 uB1, uP2, uN2, uP3, uN3; varying vec2 vD; vec4 gS; float gT; vec3 gC;'); s.vertexShader = 'attribute vec2 aD; varying vec2 vD;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvD = aD;'); }
     s.vertexShader = v + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvT = aT; vO = aO; vOP = position; vON = normal;');
     s.fragmentShader = f + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       int T = int(vT + .5); float on = 1. - uPl; gW = T == 1 ? on : 0.; gD = T == 3 || T == 8 ? on : 0.; gM = T == 6 ? on : 0.; vec3 bN = normalize(vON);
       if (T != 0) diffuseColor.rgb = uPal[T];
-      if (uPl < .5 && T == 0) { vec4 sd = texture2D(uSide, vec2(bN.z > 0. ? (vOP.x + 100.) / 200. : (100. - vOP.x) / 200., (vOP.y - 8.) / 60.)); diffuseColor.rgb = mix(diffuseColor.rgb, sd.rgb / max(sd.a, .01), sd.a * smoothstep(.72, .8, abs(bN.z))); }
       if (uFin > 2.5 && uFin < 3.5) diffuseColor.a = T == 0 ? diffuseColor.a : T == 1 ? .75 : .95;
       if (T == 0 || T == 5 || T == 2) {
         if (uFin > 4.5 && uFin < 5.5) { float fr = pow(1. - abs(dot(normalize(vNormal), normalize(vViewPosition))), 1.6); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(1., .93, .97), vec3(.82, .93, 1.), .5 + .5 * sin(vOP.x * .05 + vOP.y * .1)), .18 + fr * .55); }
@@ -125,10 +117,15 @@ export function paintShell(m, name, plain = false, booth = 0) {
       }
       // ライト: 銀ねずの紙に、レンズの細い筋を刷ったシール。光らせない
       if (T == 4 && uPl < .5) { float q = vOP.x * .42 + abs(vOP.z) * .16, w = fwidth(q), rb = smoothstep(.5 + w, .5 - w, abs(fract(q) - .5) * 2. + .18) * clamp(1.3 - w * 3., 0., 1.); diffuseColor.rgb = mix(vec3(.40, .455, .51), vec3(.30, .35, .40), rb); }
+      // ゼッケン: 上と両横から投影する。裏や、奥にある別の面には写さない
+      gN = 0.; if (uPl < .5) { vec2 q = vec2(9.); float sz = vOP.z < 0. ? -1. : 1.;
+        if (uNt.w > 0. && bN.y > .3 && abs(vOP.y - uNt.z) < uNt.w * 1.1) q = vec2(-(vOP.z - (uNt.y > 0. ? sz * uNt.y : 0.)), uNt.x - vOP.x) / uNt.w;
+        if (uNs.w > 0. && bN.z * sz > .3 && abs(abs(vOP.z) - uNs.z) < uNs.w * 1.1) { vec2 p = vec2((vOP.x - uNs.x) * sz, vOP.y - uNs.y) / uNs.w; if (dot(p, p) < 1.) q = p; }
+        vec4 nt = texture2D(uNum, q * .5 + .5); float l = length(q), fw = max(fwidth(l), .001); if (l < 1.) { gN = 1. - smoothstep(1. - fw, 1., l); diffuseColor.rgb = mix(diffuseColor.rgb, nt.rgb, gN); diffuseColor.a = max(diffuseColor.a, gN); } }
       ${booth ? BOOTH : ''}
       diffuseColor.rgb *= mix(.2, 1., vO);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .7, gD); roughnessFactor = mix(roughnessFactor, .05, gW); roughnessFactor = mix(roughnessFactor, .2, gM); if (int(vT + .5) == 4 && uPl < .5) roughnessFactor = .3;')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= (1. - gD) * (1. - gW); metalnessFactor = max(metalnessFactor, gM); if (int(vT + .5) == 4 && uPl < .5) metalnessFactor = 0.;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .7, gD); roughnessFactor = mix(roughnessFactor, .05, gW); roughnessFactor = mix(roughnessFactor, .2, gM); roughnessFactor = mix(roughnessFactor, .36, gN); if (int(vT + .5) == 4 && uPl < .5) roughnessFactor = .3;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= (1. - gD) * (1. - gW); metalnessFactor = max(metalnessFactor, gM); metalnessFactor *= 1. - gN; if (int(vT + .5) == 4 && uPl < .5) metalnessFactor = 0.;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (uFin > 18.5 && uFin < 19.5) normal = normalize(normal + .07 * (1. - gW) * vec3(sin(vOP.x * .16 + sin(vOP.z * .12) * 1.6), sin(vOP.y * .16 + vOP.x * .07), sin(vOP.z * .15 + sin(vOP.x * .09) * 1.6)));\nif (uFin > .5 && uFin < 1.5) { vec3 cl = floor(vOP * 3.2); float fd = clamp(1.2 - fwidth(vOP.x + vOP.y) * 3., 0., 1.); normal = normalize(normal + (vec3(hs(cl), hs(cl + 7.), hs(cl + 13.)) - .5) * .5 * fd * (1. - gW)); }')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= vO * (1. - gD * .85);\n#endif\nmaterial.specularF90 *= vO;');
   };

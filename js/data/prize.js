@@ -89,11 +89,11 @@ export const chances = got => { const w = [1, 2, 3].map(t => CAPS.some(c => c.t 
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), nearPaint = i => { const a = rgb(PAINTS[i][0]); let b = 0, d = 1e9; for (let k = 0; k < P1; k++) { const c = rgb(PAINTS[k][0]), e = c.reduce((s, v, j) => s + (v - a[j]) ** 2, 0); if (e < d) { d = e; b = k; } } return b; };
 export function plain(m, got = {}) {
   const o = { ...m }; let n = 0; const sw = (k, v) => { if (o[k] !== v) { o[k] = v; n++; } };
-  for (const slot of Object.keys(TABLES)) if (slot !== 'dpos' && !capHas(got, slot, o[slot])) { const f = /^(fu|ru|ms)$/.test(slot), p = TABLES[slot][o[slot]]; sw(slot, p.like + (f ? 1 : 0)); }
+  for (const slot of Object.keys(TABLES)) if (!capHas(got, slot, o[slot])) { const f = /^(fu|ru|ms)$/.test(slot), p = TABLES[slot][o[slot]]; sw(slot, p.like + (f ? 1 : 0)); }
   for (const k of ['c1', 'c2', 'c3']) if (!capHas(got, 'paint', o[k])) sw(k, nearPaint(o[k])); for (const [k] of DYES) if (o[k] && !capHas(got, 'paint', o[k] - 1)) sw(k, nearPaint(o[k] - 1) + 1);
   if (!capHas(got, 'pat', o.pat)) sw('pat', [14, 11, 9, 2, 11, 5, 8, 6, 14, 11, 8, 9, 2][o.pat - PT1]); if (!capHas(got, 'fin', o.fin)) sw('fin', [2, 1, 5, 11, 6, 9, 2, 2, 8, 5][o.fin - F1]); return { m: sanitize(o), n };
 }
-export const rares = m => [...Object.keys(TABLES).filter(k => k !== 'dpos' && isRare(k, m[k])), ...(isRare('fin', m.fin) ? ['fin'] : [])];
+export const rares = m => [...Object.keys(TABLES).filter(k => isRare(k, m[k])), ...(isRare('fin', m.fin) ? ['fin'] : [])];
 
 // 着順ごとの賞金
 export const PURSE = { cup: [800, 400, 200], net: [500, 350, 250, 150, 100], out: 50, first: 700, tour: 2000 };

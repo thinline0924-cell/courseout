@@ -1,5 +1,5 @@
 // レースのレギュレーション。車検(check)と、レギュレーションに合わせた組みかえ(fit)
-import { TABLES, CHASSIS, MOTORS, TIRES, assemble, sanitize, misfit } from './parts.js';
+import { DAMP, TABLES, CHASSIS, MOTORS, TIRES, assemble, sanitize, misfit } from './parts.js';
 import { total, priceOf, SLOTS$, yen } from './price.js';
 
 // モーターの級: 0 標準 1 中堅 2 強化 3 規格外
@@ -43,9 +43,9 @@ export function check(m, r) {
   if (r.old && !isOld(m.chassis)) L.push(['chassis', '古い型のシャーシだけです']);
   if (!okDia(r, m.tire)) L.push(['tire', `タイヤは直径${SAY.dia[1](r.dia)}。いまは${TIRES[m.tire].d}mmです`]);
   if (r.rol && n > r.rol) L.push([m.ms ? 'ms' : m.fu ? 'fu' : 'ru', `ローラーは${r.rol}個まで。いまは${n}個です`]);
-  if (r.damp === 1 && m.damp) L.push(['damp', 'マスダンパーは禁止です']);
+  if (r.damp === 1) for (const k of DAMP) if (m[k]) L.push([k, 'マスダンパーは禁止です']);
   if (r.damp && m.flap) L.push(['flap', '板やボディの制振は禁止です']);
-  if (r.stab && m.stab) L.push(['stab', 'スタビライザーは禁止です']);
+  if (r.stab) for (const k of ['stab', 'rstab']) if (m[k]) L.push([k, 'スタビライザーは禁止です']);
   if (r.euro && m.euro) L.push(['euro', 'ギミックバンパーは禁止です']);
   if (r.rare) for (const k of Object.keys(TABLES)) if (TABLES[k][m[k]]?.rare) L.push([k, `「${TABLES[k][m[k]].name}」は、ガチャ限定パーツなので使えません`]);
   if (r.yen) { const t = total(m); if (t > r.yen) L.push(['', `パーツ代が${yen(t - r.yen)}多すぎます`]); }
@@ -53,10 +53,10 @@ export function check(m, r) {
   return L;
 }
 // パーツ1つだけを見て、そのレギュレーションで使えないなら理由
-export const barred = (r, slot, i) => r.rare && TABLES[slot]?.[i]?.rare ? 'ガチャ限定パーツは使えません' : slot === 'motor' ? classOf(i) > r.mot && `${CLASS[classOf(i)]}モーターは使えません` : slot === 'chassis' ? r.old && !isOld(i) && '古い型ではありません' : slot === 'tire' ? !okDia(r, i) && '直径が規定外です' : slot === 'damp' ? r.damp === 1 && i > 0 && '禁止です' : slot === 'flap' ? r.damp > 0 && i > 0 && '禁止です' : slot === 'stab' || slot === 'euro' ? r[slot] > 0 && i > 0 && '禁止です' : false;
+export const barred = (r, slot, i) => r.rare && TABLES[slot]?.[i]?.rare ? 'ガチャ限定パーツは使えません' : slot === 'motor' ? classOf(i) > r.mot && `${CLASS[classOf(i)]}モーターは使えません` : slot === 'chassis' ? r.old && !isOld(i) && '古い型ではありません' : slot === 'tire' ? !okDia(r, i) && '直径が規定外です' : DAMP.includes(slot) ? r.damp === 1 && i > 0 && '禁止です' : slot === 'flap' ? r.damp > 0 && i > 0 && '禁止です' : /^r?stab$/.test(slot) || slot === 'euro' ? r[slot] > 0 && i > 0 && '禁止です' : false;
 
 // 値を下げるとき、なくしても困りにくい順
-const CUT = ['rim', 'resin', 'fin', 'axle', 'shaft', 'stay', 'euro', 'ms', 'flap', 'fu', 'stab', 'bat', 'damp', 'comp', 'tire', 'fr', 'rr', 'ru', 'motor', 'gear', 'fb', 'rb', 'chassis', 'body'];
+const CUT = ['rim', 'resin', 'fin', 'axle', 'shaft', 'stay', 'euro', 'ms', 'flap', 'fu', 'stab', 'rstab', 'bat', 'dampm', 'dampf', 'damp', 'comp', 'tire', 'fr', 'rr', 'ru', 'motor', 'gear', 'fb', 'rb', 'chassis', 'body'];
 const near = (L, f) => L.reduce((a, b) => f(b) < f(a) ? b : a);
 // レギュレーションに合うよう、いちばん近いパーツへ替えた車を返す。どうしても合わなければ null
 export function fit(m0, r) {
@@ -66,7 +66,7 @@ export function fit(m0, r) {
   if (classOf(m.motor) > r.mot) use('motor', motor());
   if (!okDia(r, m.tire)) use('tire', near(all('tire').filter(i => okDia(r, i)), i => Math.abs(TIRES[i].d - TIRES[m.tire].d) + Math.abs(TIRES[i].w - TIRES[m.tire].w) / 9));
   if (r.rare) for (const k of Object.keys(TABLES)) { const p = TABLES[k][m[k]]; if (p?.rare) use(k, p.like + (/^(fu|ru|ms)$/.test(k) ? 1 : 0)); }
-  if (r.damp === 1) use('damp', 0); if (r.damp) use('flap', 0); if (r.stab) use('stab', 0); if (r.euro) use('euro', 0);
+  if (r.damp === 1) for (const k of DAMP) use(k, 0); if (r.damp) use('flap', 0); if (r.stab) { use('stab', 0); use('rstab', 0); } if (r.euro) use('euro', 0);
   for (const k of ['ms', 'fu', 'ru']) if (r.rol && rollersOf(m) > r.rol) use(k, 0);
   // パーツ代。軽い変更から順に、1段ずつ安い物へ
   for (let n = 0; r.yen && n < 200 && total(m) > r.yen; n++) {

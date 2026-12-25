@@ -22,7 +22,7 @@ test('箱の1台は、電池さえあれば、その箱の部品だけで組め�
 test('組んである車の部品は開封ずみになる。電池は別に数える', () => { const got = {}, m = sanitize({ ...DEFAULT, motor: 5, fr: 4, fin: 2 }); grantCar(got, m); for (const s of [...SLOTS, 'fin']) assert.equal(has(got, s, m[s]), s !== 'bat' || !m.bat, s); assert.ok(slotKey('rr', 3) === slotKey('fr', 3)); });
 test('仕上げがコードで往復し、前のコードはつや塗装のまま読める', () => {
   for (let f = 0; f < FINISH.length; f++) assert.equal(decode(encode(sanitize({ ...DEFAULT, fin: f }))).fin, f);
-  for (const c of ['0A2GA9-KJQTNS-J3NZSG', '2K1NV3-2WAAND-5V73KR']) { const m = decode(c); assert.equal(m.fin, 0); assert.equal(encode(m), c); }
+  for (const c of ['0A2GA9-KJQTNS-J3NZSG', '2K1NV3-2WAAND-5V73KR']) { const m = decode(c); assert.equal(m.fin, 0); assert.deepEqual(decode(encode(m)), m); }
   assert.equal(sanitize({ ...DEFAULT, fin: 99 }).fin, 0);
 });
 // ボディは、フェンダーも羽根もひとつながりの1枚の面であること

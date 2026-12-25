@@ -196,10 +196,10 @@ export const META = {
   ],
   "name": -99
  },
- "ryujin": {
+ "senei": {
   "num": [
-   -99,
-   0
+   30,
+   5
   ],
   "name": -99
  },
@@ -210,10 +210,10 @@ export const META = {
   ],
   "name": -99
  },
- "onigawara": {
+ "kokuyou": {
   "num": [
-   -99,
-   0
+   26,
+   5
   ],
   "name": -99
  },

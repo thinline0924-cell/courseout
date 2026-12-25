@@ -44,4 +44,4 @@ function build(spec, bare, lo) {
 }
 const slabMesh = (w, l, h, r) => mesh(slab(w, l, h, r), carbonMat());
 // 材質は破棄しない。破棄するとシェーダーが消え、次の車で作り直しになって画面が止まる
-export function disposeCar(c) { c.traverse(q => { if (q.isMesh) { if (!q.geometry.userData.keep) q.geometry.dispose(); if (q.material.map && !q.material.map.userData.keep) q.material.map.dispose(); } }); c.removeFromParent(); }
+export function disposeCar(c) { c.traverse(q => { if (q.isMesh) { if (!q.geometry.userData.keep) q.geometry.dispose(); for (const m of [].concat(q.material)) if (m.map && !m.map.userData.keep) m.map.dispose(); } }); c.removeFromParent(); }

@@ -11,15 +11,15 @@ test('どの部品にも、入っている箱か袋がある', () => {
   FINISH.forEach((n, i) => assert.ok(has({}, 'fin', i) || isRare('fin', i) || sourceOf('fin', i), n)); for (const q of PACKS) assert.ok(!q.p.rare, q.id);
   assert.equal(new Set([...KITS, ...PACKS].map(q => q.id)).size, KITS.length + PACKS.length);
 });
-test('全部開けると、カプセル以外の全部の部品が使える', () => {
-  const got = {}; for (const q of [...SHELF, ...PACKS]) { grant(got, q); assert.equal(grant(got, q).length, 0); for (const k of gives(q)) assert.ok(got[k]); }
-  for (const s of SLOTS) TABLES[s].forEach((p, i) => assert.equal(has(got, s, i), !isRare(s, i), `${s} ${p.name}`)); FINISH.forEach((n, i) => assert.equal(has(got, 'fin', i), !isRare('fin', i), n));
+test('全部開けると、カプセルと電池以外の全部の部品が使える', () => {
+  const got = {}; for (const q of [...SHELF, ...PACKS]) { grant(got, q); assert.equal(grant(got, q).length, 0); for (const k of gives(q)) assert.equal(!!got[k], !k.startsWith('bat:'), k); }
+  for (const s of SLOTS) TABLES[s].forEach((p, i) => assert.equal(has(got, s, i), s === 'bat' ? !i : !isRare(s, i), `${s} ${p.name}`)); FINISH.forEach((n, i) => assert.equal(has(got, 'fin', i), !isRare('fin', i), n));
 });
 test('箱の1台は、電池さえあれば、その箱の部品だけで組める', () => {
   assert.equal(new Set(KITS.map(k => k.cfg.body)).size, TABLES.body.length);
   for (const k of KITS) { const m = sanitize({ ...DEFAULT, ...k.cfg }), got = {}; grant(got, k); for (const s of SLOTS) { assert.equal(m[s], k.cfg[s] ?? DEFAULT[s], `${k.id} ${s}`); assert.ok(s === 'bat' ? !has(got, s, m[s]) && sourceOf(s, m[s]) : has(got, s, m[s]), `${k.id} ${s} の入手先`); assert.ok(!misfit(m, s, m[s]), `${k.id} ${s}`); } }
 });
-test('組んである車の部品は開封ずみになる', () => { const got = {}, m = sanitize({ ...DEFAULT, motor: 5, fr: 4, fin: 2 }); grantCar(got, m); for (const s of [...SLOTS, 'fin']) assert.ok(has(got, s, m[s]), s); assert.ok(slotKey('rr', 3) === slotKey('fr', 3)); });
+test('組んである車の部品は開封ずみになる。電池は別に数える', () => { const got = {}, m = sanitize({ ...DEFAULT, motor: 5, fr: 4, fin: 2 }); grantCar(got, m); for (const s of [...SLOTS, 'fin']) assert.equal(has(got, s, m[s]), s !== 'bat' || !m.bat, s); assert.ok(slotKey('rr', 3) === slotKey('fr', 3)); });
 test('仕上げがコードで往復し、前のコードはつや塗装のまま読める', () => {
   for (let f = 0; f < FINISH.length; f++) assert.equal(decode(encode(sanitize({ ...DEFAULT, fin: f }))).fin, f);
   for (const c of ['0A2GA9-KJQTNS-J3NZSG', '2K1NV3-2WAAND-5V73KR']) { const m = decode(c); assert.equal(m.fin, 0); assert.equal(encode(m), c); }

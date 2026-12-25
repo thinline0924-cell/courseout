@@ -1,12 +1,8 @@
 // 作業机の場面。箱を開ける・袋を破る・工具箱を開く。指で引いた量がそのまま開き具合になる
 import * as THREE from '../../vendor/three.module.min.js';
-import { bench0, bottle, looks } from './atelier.js';
-import { gachaBox, capsule } from './deco.js';
-import { shell } from './bodies.js';
-import { mesh, slab } from './partmesh.js';
+import { bench0, looks } from './atelier.js';
+import { openCaps } from './gacha.js';
 import { BENCHES, MATS } from '../data/prize.js';
-import { wrap } from '../data/shop.js';
-import { sanitize, TABLES } from '../data/parts.js';
 import { boxArt, kitBox, boxTape, kitContents, packMesh, toolCase, contents, BOX } from './boxes.js';
 import { disposeCar } from './carmesh.js';
 
@@ -19,24 +15,11 @@ export class Desk {
   }
   // 作業台とマットを、車庫と同じ物にする
   style(b, m) { const id = BENCHES[b]?.id || 'std', c = MATS[m]?.c, k = id + c; if (k === this.sk) return; this.sk = k; if (this.top) { this.scene.remove(this.top); this.top.traverse(q => { if (!q.isMesh) return; q.geometry.dispose(); for (const n of ['map', 'bumpMap', 'emissiveMap']) q.material[n]?.dispose(); }); } this.top = bench0(id, c); this.top.scale.setScalar(.001); this.scene.add(this.top); const L = looks(id); this.scene.background.set(L.haze); this.scene.fog.color.set(L.haze); this.hemi.color.set(L.light[2]); this.hemi.groundColor.set(L.light[3]); this.sun.color.set(L.light[0]); }
-  // ---- カプセル ----
-  // 中身の立体。どれも、だいたい 60mm の大きさにそろえる
-  prize(c, cfg) {
-    let o; if (c.slot === 'body') o = shell(sanitize({ ...wrap('body', c.i).cfg }), TABLES.body[c.i].id, TABLES.body[c.i].name); else if (c.slot) o = contents(wrap(c.slot, c.i), cfg); else if (c.paint !== undefined) o = bottle(c.paint); else if (c.bench !== undefined) { o = bench0(BENCHES[c.bench].id, MATS[0].c); const d = o.children[0]; o.remove(d); const t = mesh(slab(760, 580, 30, 10), d.material, 0, -20, 0); t.material.map?.repeat.set(1, 1); o.add(t); } else o = shell(sanitize({ ...cfg, ...(c.fin !== undefined ? { fin: c.fin } : { pat: c.pat, c1: 32, c2: 1 }) }), TABLES.body[cfg.body].id, TABLES.body[cfg.body].name);
-    const b = new THREE.Box3().setFromObject(o), z = b.getSize(new V()), m = b.getCenter(new V()), g = new THREE.Group(); if (!isFinite(z.x) || z.x < 1) { z.set(130, 40, 80); m.set(0, 25, 0); b.min.y = 10; } o.position.sub(new V(m.x, b.min.y, m.z)); g.add(o); g.userData.k = (c.paint !== undefined ? 46 : 74) / Math.max(z.x, z.z, z.y); g.userData.h = z.y; return g;
-  }
-  openCaps(list, cfg, on) {
-    this.clear(); this.kind = 'caps'; this.on = on; const M = gachaBox(), u = M.userData, R = this.root, n = list.length, tall = this.S.cam.aspect < 1, cols = tall ? 2 : 5, one = n === 1; M.position.set(0, 0, -150); R.add(M); this.S.snd?.('put');
-    const spot = i => one ? [0, 96] : [(i % cols - (cols - 1) / 2) * 92, 30 + Math.floor(i / cols) * 92 + (tall ? -10 : 40)], caps = list.map((c, i) => { const q = capsule(c.t); q.visible = false; q.userData.r = [Math.random() * 6, Math.random() * 6]; R.add(q); return q; }), heap = u.heap.position.clone(), wide = () => this.view(one ? { at: [0, 40, 60], dir: [0, .62, .86], w: 190, h: 190 } : tall ? { at: [0, 0, 190], dir: [0, 1, .42], w: 210, h: 500 } : { at: [0, 10, 96], dir: [0, .9, .6], w: 500, h: 230 });
-    this.view({ at: [0, 172, -90], dir: [.12, .22, 1], w: 250, h: 390 }, true); let clk = 0;
-    this.steps = [
-      { hint: 'つまみを回す', way: [1, .35], snd: 'dial', f: p => { u.crank.rotation.z = -p * Math.PI * 2; const c = Math.floor(p * 8); if (c !== clk) { clk = c; this.S.snd?.('dial'); } const w = Math.sin(p * 3.14); u.heap.position.set(heap.x + Math.sin(p * 40) * 1.6 * w, heap.y + Math.abs(Math.sin(p * 27)) * 3 * w, heap.z); }, end: () => { this.S.snd?.('put'); caps.forEach((q, i) => { const [x, z] = spot(i), o = u.out, r0 = q.userData.r[0]; this.run(i * .13, .85, t => { q.visible = true; const e = out(t), hop = Math.abs(Math.cos(t * 9)) * (1 - t) * 26; q.position.set(mix(o[0], x, e), 22 + hop + (1 - e) * 10, mix(o[2] - 150, z, e)); q.rotation.set((1 - e) * 9 + .62, 0, (1 - e) * r0); }, () => this.S.snd?.('pick')); }); wide(); } },
-      { hint: one ? 'カプセルを開ける' : 'まとめて開ける', way: [0, -1], snd: 'latch', f: p => { const e = ez(p); caps.forEach(q => { q.userData.up.position.y = e * 14; q.userData.up.rotation.z = -e * .5; q.rotation.y = Math.sin(p * 22) * .1 * (1 - p); }); }, end: () => {
-        list.forEach((c, i) => { const q = caps[i], [x, z] = spot(i), g = this.prize(c, cfg), k = g.userData.k * (one ? 1.35 : 1); g.visible = false; R.add(g); this.run(i * .1, .5, t => { const e = out(t); q.userData.up.position.set(e * 40, 14 + e * 40, -e * 60); q.userData.up.rotation.z = -.5 - e * 3; q.userData.lo.position.y = -e * 4; if (t > .5) { q.visible = false; } g.visible = true; g.scale.setScalar(k * (.2 + .8 * e)); g.position.set(x, Math.sin(t * 3.14) * 36 + 1, z); g.rotation.y = -.5 + e * .5; }, () => { if (i % 3 === 0) this.S.snd?.('pick'); (this.turns ??= []).push(g); }); });
-        this.run(.6 + n * .1, .01, () => { }, () => { this.free = true; this.spin = one ? this.turns[0] : null; this.on.done(); }); } },
-    ]; this.turns = []; this.next();
-  }
-  clear() { disposeCar(this.root); this.scene.add(this.root); this.root.clear(); this.anim = []; this.step = -1; this.p = 0; this.goal = null; this.yaw = this.pit = 0; this.free = false; this.spin = null; this.kind = ''; this.tick = null; this.tap = null; }
+  // カプセルを引く(gacha.js)
+  openCaps(list, cfg, on) { openCaps(this, list, cfg, on); }
+  // 部屋の明るさ。0: いつもの机、1: 暗くした店先
+  mood(k, set) { if (set) { this.haze = this.scene.background.clone(); return; } const h = this.haze; if (!h) return; this.scene.background.copy(h).lerp(new THREE.Color('#08070b'), k); this.scene.fog.color.copy(this.scene.background); this.scene.environmentIntensity = .62 - .34 * k; this.hemi.intensity = .9 - .72 * k; this.sun.intensity = 2 - .5 * k; if (this.top) this.top.children.forEach(q => { if (q.material.color) { q.userData.c ??= q.material.color.clone(); q.material.color.copy(q.userData.c).multiplyScalar(1 - .7 * k); } }); if (!k) this.haze = null; }
+  clear() { this.mood(0); this.skip = null; this.multi = false; this.idle = 0; this.jolt = 0; disposeCar(this.root); this.scene.add(this.root); this.root.clear(); this.anim = []; this.step = -1; this.p = 0; this.goal = null; this.yaw = this.pit = 0; this.free = false; this.spin = null; this.kind = ''; this.tick = null; this.tap = null; }
   // 時間で動かす: f(0→1)
   run(d, dur, f, end) { this.anim.push({ t: -d, dur, f, end }); }
   view(o, snap) { Object.assign(this.cam, o); if (snap) this.snap = true; }
@@ -87,13 +70,14 @@ export class Desk {
   drag(dx, dy) { if (this.free) { if (this.spin) this.spin.rotation.y += dx * .011; else this.yaw = clamp(this.yaw + dx * .005, -1.1, 1.1); this.pit = clamp(this.pit + dy * .004, -.5, .45); this.held = true; return; } const s = this.steps?.[this.step]; if (!s || this.goal === 1) return; const [a, b] = s.way, l = Math.hypot(a, b); this.goal = null; this.p = clamp(this.p + (dx * a + dy * b) / l / 230); if (this.p > .05 && !this.made) { this.made = true; this.S.snd?.(s.snd); } if (this.p >= 1) this.goal = 1; }
   release() { const s = this.steps?.[this.step]; if (!s || this.free || this.goal === 1) return; this.goal = this.p > .38 ? 1 : 0; }
   auto() { const s = this.steps?.[this.step]; if (!s || this.free || this.goal === 1) return; if (!this.made) { this.made = true; this.S.snd?.(s.snd); } this.goal = 1; }
-  update(dt) { let mv = this.anim.length > 0 || this.goal !== null || !!(this.spin && !this.held) || this.snap || !!this.load?.length;
+  update(dt) { if (this.multi && this.idle > 0 && this.p === 0 && this.goal === null && !this.free && this.steps[this.step] && this.step > 1 && (this.idle -= dt) <= 0) this.auto();
+    let mv = !!this.tick?.(dt) || this.anim.length > 0 || this.goal !== null || !!(this.spin && !this.held) || this.snap || !!this.load?.length;
     if (this.kind === 'case' && this.load?.length && ++this.wait % 4 === 0) this.load.shift()(); // 車は重いので、箱が出てから1台ずつ入れる
     const s = this.steps?.[this.step]; if (s && !this.free) { if (this.goal !== null) this.p = this.goal ? Math.min(1, this.p + dt * 1.5) : Math.max(0, this.p - dt * 3); s.f(this.p); if (this.goal === 0 && !this.p) { this.goal = null; this.made = false; } if (this.p >= 1 && this.goal === 1) { s.end?.(); if (this.steps[this.step + 1]) this.next(); else { this.step++; this.on.hint(''); } } }
     for (const a of [...this.anim]) { a.t += dt; if (a.t < 0) continue; const t = clamp(a.t / a.dur); a.f(t); if (t >= 1) { this.anim.splice(this.anim.indexOf(a), 1); a.end?.(); } }
     if (this.spin && !this.held) this.spin.rotation.y += dt * .5;
     // 指定の広さがちょうど収まる距離にカメラを置く
     const C = this.S.cam, { at, dir, w, h } = this.cam, fov = 26, th = Math.tan(fov * Math.PI / 360), D = Math.max(h / 2 / th, w / 2 / th / C.aspect) * .001 * 1.04, d = new V(...dir).normalize(), el = clamp(Math.asin(d.y) + this.pit, .12, 1.52), az = Math.atan2(d.x, d.z) - this.yaw, k = this.snap ? 1 : 1 - Math.exp(-dt * 5), L = new V(...at).multiplyScalar(.001);
-    this.look.lerp(L, k); this.eye.lerp(new V(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(D).add(L), k); this.snap = false; C.up.set(0, 1, 0); C.fov = fov; C.position.copy(this.eye); C.lookAt(this.look); C.updateProjectionMatrix(); if (this.last && this.last.distanceToSquared(this.eye) > 1e-11) mv = true; (this.last ??= new V()).copy(this.eye); return mv;
+    this.look.lerp(L, k); this.eye.lerp(new V(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(D).add(L), k); this.snap = false; C.up.set(0, 1, 0); C.fov = fov; C.position.copy(this.eye); if (this.jolt > 0) { this.jolt = Math.max(0, this.jolt - dt * 2.4); const j = this.jolt ** 2 * .009; C.position.x += (Math.random() - .5) * j; C.position.y += (Math.random() - .5) * j; } C.lookAt(this.look); C.updateProjectionMatrix(); if (this.last && this.last.distanceToSquared(this.eye) > 1e-11) mv = true; (this.last ??= new V()).copy(this.eye); return mv;
   }
 }

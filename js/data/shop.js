@@ -33,16 +33,16 @@ export const KITS = [
   kit(26, 27, 'HIEN', '飛ばずに、飛ぶ。', 7, 1, 0, 3, 1, 0, 3, 55, ['#2a5aa0', '#dcecf8', '#5a7088', '#ffffff']),
   kit(27, 28, 'IWAYA', '道がなければ、作ればいい。', 3, 4, 3, 5, 2, 4, 0, 4, ['#4a3c2c', '#e8b870', '#7a5c3c', '#fbe4bc']),
   // カプセルから出る箱。店の棚には並ばない
-  { ...kit(28, 101, 'RYUJIN', '雲を呼び、壁を昇る。', 8, 3, 2, 5, 11, 2, 9, 88, ['#0c3a3a', '#e8c25a', '#1c4a3c', '#fff0b8']), rare: 1 },
+  { ...kit(28, 101, 'SENEI', '影だけが、先に着く。', 8, 3, 2, 1, 3, 12, 0, 21, ['#0a1840', '#ff7a3a', '#1c2440', '#ffd2a8']), rare: 1 },
   { ...kit(29, 102, 'GEKKO', '記録は、静かに破る。', 6, 1, 0, 4, 10, 9, 1, 1, ['#070b20', '#5a6ac8', '#10142c', '#dfe4ff']), rare: 1 },
-  { ...kit(30, 103, 'ONIGAWARA', '魔も、風も、寄せつけず。', 9, 3, 3, 0, 4, 2, 0, 4, ['#1c0c0c', '#d8431c', '#2c1410', '#ffb890']), rare: 1 },
+  { ...kit(30, 103, 'KOKUYOU', '夜より黒く、刃より低く。', 9, 3, 3, 4, 31, 12, 0, 13, ['#08090e', '#c43a1c', '#1a1412', '#ffb890']), rare: 1 },
   { ...kit(31, 104, 'HOSHIFUNE', '次の星まで、あと三周。', 5, 0, 0, 3, 1, 12, 3, 42, ['#05060f', '#7a3ac0', '#1a1030', '#f0d8ff']), rare: 1 },
 ];
 export const kitOf = body => KITS[body];
 
 // 同じ部品を前後で使うものは、1つの袋にまとめる
 export const slotKey = (slot, i) => /^(fu|ru|ms)$/.test(slot) ? i ? 'fr:' + (i - 1) : 'fu:0' : ({ rr: 'fr', rb: 'fb' }[slot] || slot) + ':' + i;
-const FREE = new Set(['fb:0', 'damp:0', 'fin:0', 'rim:0', 'stay:0', 'resin:0', 'shaft:0', 'axle:0', 'fu:0', 'stab:0', 'flap:0', 'euro:0', 'dpos:0', 'dpos:1', 'dpos:2']);
+const FREE = new Set(['bat:0', 'fb:0', 'damp:0', 'fin:0', 'rim:0', 'stay:0', 'resin:0', 'shaft:0', 'axle:0', 'fu:0', 'stab:0', 'flap:0', 'euro:0', 'dpos:0', 'dpos:1', 'dpos:2']);
 const CAT = [
   ['motor', 'モーター', '#d7261e', '#fff'], ['gear', 'ギヤ', '#f6c915', '#17181c'], ['bat', '電池', '#e8762c', '#fff'], ['tire', 'タイヤの径', '#1749a0', '#fff'], ['rim', 'ホイール', '#49b3d6', '#17181c'], ['comp', 'タイヤゴム', '#17181c', '#fff'],
   ['fr', 'ローラー', '#1c8a4c', '#fff'], ['stay', '補強板', '#4e5b3a', '#fff'], ['shaft', '車軸', '#5c6670', '#fff'], ['axle', '軸受け', '#b87a2a', '#fff'], ['fb', 'ブレーキ', '#6a3a96', '#fff'], ['damp', 'マスダンパー', '#5c6a70', '#fff'], ['stab', 'スタビライザー', '#138a4b', '#fff'], ['flap', '振り子ダンパー', '#3b78c9', '#fff'], ['euro', '可動バンパー', '#a8481c', '#fff'], ['chassis', 'シャーシ', '#0d6f86', '#fff'], ['resin', 'シャーシの樹脂', '#e66f9c', '#17181c'], ['fin', 'ボディセット', '#b98a2d', '#fff'],
@@ -54,15 +54,17 @@ export const CATS = CAT.map(([slot, name, bg, fg], c) => ({
 }));
 export const SHELF = KITS.filter(k => !k.rare); // 店に並ぶ箱
 export const PACKS = CATS.flatMap(c => c.packs);
+// 電池は賞金で買う消耗品。ほかの袋は、いくつ開けてもお金がかからない
+export const CELLS = PACKS.filter(q => q.slot === 'bat'), BAGS = PACKS.filter(q => q.slot !== 'bat');
 
 const KIT_SLOTS = ['body', 'chassis', 'motor', 'gear', 'tire', 'comp', 'fr'];
 export const gives = q => q.kind === 'kit' ? KIT_SLOTS.map(s => slotKey(s, q.cfg[s])) : [slotKey(q.slot, q.i)];
 // カプセルの部品も、箱や袋と同じ入れ物に包んで開けられるようにする
 export const wrap = (slot, i) => { const c = CATS.find(q => q.slot === ({ rr: 'fr', rb: 'fb', fu: 'fr', ru: 'fr', ms: 'fr' }[slot] || slot)); return slot === 'body' ? KITS[i] : { id: 'p:' + slot + ':' + i, kind: 'pack', rare: 1, slot, i, p: slot === 'fin' ? { id: FINISH[i], name: FINISH[i] } : TABLES[slot][i], cat: c.name, bg: c.bg, fg: c.fg, no: 19000 + i }; };
 export const has = (got, slot, i) => { const k = slotKey(slot, i); return FREE.has(k) || !!got[k]; };
-export const grant = (got, q) => { const n = gives(q).filter(k => !got[k]); for (const k of n) got[k] = 1; return n; };
+export const grant = (got, q) => { const n = gives(q).filter(k => !got[k] && !k.startsWith('bat:')); for (const k of n) got[k] = 1; return n; };
 // 組んである車の部品は、もう開けたものとする
 const rare = (s, i) => !!TABLES[s]?.[i]?.rare;
-export const grantCar = (got, m) => { for (const s of ['body', 'chassis', 'motor', 'gear', 'bat', 'tire', 'comp', 'fr', 'rr', 'fb', 'rb', 'damp', 'rim', 'stay', 'resin', 'shaft', 'axle', 'fu', 'ru', 'ms', 'stab', 'flap', 'euro']) if (!rare(s, m[s]) && (m[s] || !/^(fu|ru|ms|stab|flap|euro)$/.test(s))) got[slotKey(s, m[s])] = 1; if (m.fin && m.fin < 12) got['fin:' + m.fin] = 1; };
+export const grantCar = (got, m) => { for (const s of ['body', 'chassis', 'motor', 'gear', 'tire', 'comp', 'fr', 'rr', 'fb', 'rb', 'damp', 'rim', 'stay', 'resin', 'shaft', 'axle', 'fu', 'ru', 'ms', 'stab', 'flap', 'euro']) if (!rare(s, m[s]) && (m[s] || !/^(fu|ru|ms|stab|flap|euro)$/.test(s))) got[slotKey(s, m[s])] = 1; if (m.fin && m.fin < 12) got['fin:' + m.fin] = 1; };
 // その部品が入っている箱か袋
 export const sourceOf = (slot, i) => PACKS.find(q => slotKey(q.slot, q.i) === slotKey(slot, i)) || KITS.find(k => gives(k).includes(slotKey(slot, i)));

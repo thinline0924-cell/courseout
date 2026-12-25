@@ -5,7 +5,7 @@ import { CASES } from '../data/prize.js';
 import { shell, paintTop } from './bodies.js';
 import { PLAN, eyeOf, layer, pose, paint, kick, twinkle } from './art.js';
 import { buildCar, disposeCar } from './carmesh.js';
-import { tex, lathe, mesh, group, poly, rod, rnd, slab, plastic, metal, rubber, paintMat, motor, gear, battery, wheel, roller, sponge, weight, pole, screw, chassisMesh, display, bake, stayPlate, shaftMesh, bearing, resinMat, stabHead, flapMesh, euroMesh } from './partmesh.js';
+import { tex, lathe, mesh, group, poly, rod, rnd, slab, plastic, metal, rubber, paintMat, motor, gear, battery, wheel, roller, sponge, weight, pole, screw, chassisMesh, display, bake, stayPlate, shaftMesh, bearing, resinMat, stabHead, flapMesh, euroMesh, carbonMat } from './partmesh.js';
 
 const LOGO = '"Reggae One","Hiragino Kaku Gothic StdN",sans-serif', BIZ = '"BIZ UDPGothic",sans-serif';
 const drop = t => { t.userData.keep = 0; return t; };
@@ -129,7 +129,7 @@ export function contents(q, cfg) {
   if (s === 'resin') { const a = assemble(sanitize({ ...cfg, resin: q.i })), o = chassisMesh(a.parts.chassis, a.dim, a.parts.gear, null, null, p); o.scale.setScalar(.62); o.rotation.y = Math.PI / 2; G.add(o); }
   if (s === 'fr') { const r = Math.min(9, p.d / 2 + 2); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) G.add(at(roller(p), a * r, 2, b * r - 8)); for (let i = 0; i < 4; i++) G.add(((o, x) => { o.rotation.z = Math.PI / 2; return at(o, 0, 1.6, x); })(screw(16), 14 + i * 5)); }
   if (s === 'fb') for (let i = 0; i < 3; i++) G.add(at(sponge(p, 46), (i - 1) * 13, 2, 0));
-  if (s === 'damp') { const R = 4 + p.g * .16; for (const a of [-1, 1]) G.add(at(weight(R, 11, p.mat), a * (R + 2), 5.5, -10)); for (const a of [-1, 1]) { const o = pole(34); o.rotation.z = Math.PI / 2; G.add(at(o, 0, 2, a * 4 + 14)); } }
+  if (s === 'damp') { const R = 4 + p.g * .1; for (const a of [-1, 1]) G.add(at(weight(R, 11, p.mat), a * (R + 2), 5.5, -10)); for (const a of [-1, 1]) { const o = pole(34); o.rotation.z = Math.PI / 2; G.add(at(o, 0, 2, a * 4 + 14)); } }
   if (s === 'stab') p.at.forEach(([, y], i) => { for (const b of [-1, 1]) { const o = group(stabHead(p)); if (y > 20) o.add(at(pole(y - 9), 0, (9 - y) / 2, 0)); o.rotation.x = y > 20 ? Math.PI / 2 : 0; G.add(at(o, (i - (p.at.length - 1) / 2) * 24 + b * 6, y > 20 ? 4 : 3, y > 20 ? 14 : -22)); } });
   if (s === 'flap') { G.add(p.k === 'b' ? display('flap', p) : at(flapMesh(p, { k: p.k, dir: 1, len: 36, z: 0 }), -18, 2, 0)); }
   if (s === 'euro') for (let i = 0; i < (p.r ? 2 : 1); i++) { const o = euroMesh(p, 44, 1); G.add(at(o, i * 26 - (p.r ? 13 : 0), 3, 0)); }
@@ -174,7 +174,7 @@ const layCells = (n, w, d, cw, cd) => { let k = 1; while (k > .2 && Math.floor((
 
 export function toolCase(have, cars, skin = 0) {
   const K = CASES[skin] || CASES[0], [c1, c2] = K.c || ['#2438b8', '#2438b8'];
-  const G = new THREE.Group(), W = 300, D = 176, H = 92, clear = (o = {}) => new THREE.MeshPhysicalMaterial({ color: K.tint || '#eef3f6', transparent: true, opacity: K.tint ? .26 : .2, roughness: .28, clearcoat: 1, clearcoatRoughness: .12, side: THREE.DoubleSide, depthWrite: false, ...o }), cl = clear(), blue = K.metal ? metal(c1, .36) : K.wood ? new THREE.MeshStandardMaterial({ color: c1, roughness: .62 }) : plastic(c1, .36), knob = K.c ? skin === 2 ? metal(c2, .2) : plastic(c2, .36) : blue, blk = rubber('#17181b', { roughness: 1 });
+  const G = new THREE.Group(), W = 300, D = 176, H = 92, clear = (o = {}) => new THREE.MeshPhysicalMaterial({ color: K.tint || '#eef3f6', transparent: true, opacity: K.tint ? .26 : .2, roughness: .28, clearcoat: 1, clearcoatRoughness: .12, side: THREE.DoubleSide, depthWrite: false, ...o }), cl = clear(), blue = K.carbon ? carbonMat() : K.metal ? metal(c1, .36) : K.wood ? new THREE.MeshStandardMaterial({ color: c1, roughness: .62 }) : plastic(c1, .36), knob = K.c ? skin === 2 ? metal(c2, .2) : plastic(c2, .36) : blue, blk = rubber('#17181b', { roughness: 1 });
   const wall = (g, w, d, h, y, m, t = 2) => { for (const s of [1, -1]) { g.add(mesh(slab(w, t, h, .8), m, 0, y + h / 2, s * (d / 2 - t / 2)), mesh(slab(t, d - 2 * t, h, .8), m, s * (w / 2 - t / 2), y + h / 2, 0)); } };
   const base = new THREE.Group(); base.add(mesh(slab(W, D, 2.4, 8), cl, 0, 1.2, 0)); wall(base, W, D, H, 2, cl, 2.4); base.add(mesh(slab(W - 8, D - 8, 9, 5), blk, 0, 7, 0)); wall(base, W + 6, D + 6, 5, H - 3, clear({ opacity: .34 }), 5); base.traverse(q => { if (q.material === cl) q.castShadow = false; });
   const latch = group(mesh(slab(42, 5, 32, 3), knob, 0, 0, 0), mesh(slab(34, 3, 12, 2), knob, 0, 9, 3)); latch.position.set(0, H - 8, D / 2 + 5); base.add(latch); G.add(base);

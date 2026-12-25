@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset=utf-8><body style="margin:0;background:#dfe5e2;display:flex;flex-wrap:wrap;gap:4px;font:12px sans-serif"><script type=module>
+// 部品を大きく見る: tools/bits.html?q=gear:0,8 damp:2,9&s=360
+import * as THREE from '../vendor/three.module.min.js'; import { TABLES } from '../js/data/parts.js'; import { display } from '../js/view/partmesh.js'; import { Stage } from '../js/view/stage.js';
+const q = new URLSearchParams(location.search), z = +q.get('s') || 360, S = new Stage(document.createElement('canvas'));
+for (const e of (q.get('q') || 'gear:0').split(' ')) { const [k, l] = e.split(':'); for (const i of l ? l.split(',').map(Number) : TABLES[k].map((_, i) => i)) { const p = TABLES[k][i], o = display(k, p); if (!o) continue;
+  const s = new THREE.Scene(); s.background = new THREE.Color('#e9ecea'); s.environment = S.env('studio'); s.environmentIntensity = .7; s.add(new THREE.HemisphereLight('#fff', '#998a78', .9)); const d = new THREE.DirectionalLight('#fff4e0', 2.6); d.position.set(-150, 330, 240); s.add(d, o); const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), r = b.getSize(new THREE.Vector3()).length() / 2, C = new THREE.PerspectiveCamera(22, 1, 1, 9000); C.position.copy(c).addScaledVector(new THREE.Vector3(.5, .55, 1).normalize(), r / Math.tan(11 * Math.PI / 180) * .86); C.lookAt(c);
+  const v = await S.capture(s, C, z, z), h = document.createElement('div'); v.style.display = 'block'; h.append(v, p.name); document.body.append(h); } } document.title = 'done';
+</script>

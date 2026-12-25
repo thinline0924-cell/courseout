@@ -38,6 +38,14 @@ const FX = {
   damp: [['metal', 0, .42, .43], ['desk', 0, .9, 1], ['metal', .055, .14, .47], ['chip', .06, .3, .8]],
   dial: [['chip', 0, .4, 1.25]],
   spray: [['~', 0, .42, 6800, 5600, .26], ['~', 0, .36, 3400, 3000, .1]],
+  // カプセル
+  tick: [['chip', 0, .35, 1.6], ['~', 0, .05, 5200, 4200, .1]],
+  rattle: [['shell', 0, .5, 1.5], ['chip', .012, .6, .75], ['shell', .034, .34, 1.8], ['chip', .05, .4, .9], ['shell', .07, .24, 1.6]],
+  roll: [['shell', 0, .8, 1.35], ['desk', 0, .5, 1.4], ['chip', .09, .6, .85], ['shell', .17, .4, 1.4], ['chip', .23, .3, .9], ['chip', .28, .18, .95]],
+  charge: [['~', 0, .85, 300, 5200, .34], ['^', 0, .8, 180, 940, .16], ...Array.from({ length: 12 }, (_, i) => ['metal', .1 + i * .058, .05 + i * .014, .8 + i * .09])],
+  pop: [['shell', 0, 1, 1.1], ['chip', 0, .9, .8], ['~', 0, .13, 1800, 3600, .3], ['metal', .05, .1, 1.3]],
+  pop2: [['shell', 0, 1.1, .95], ['desk', 0, .9, 1], ['~', 0, .2, 1200, 5200, .42], ...[1, 1.26, 1.5].map((p, i) => ['metal', .04 + i * .07, .34, p])],
+  pop3: [['desk', 0, 1.4, .7], ['course', 0, 1.2, .7], ['shell', 0, 1.1, .8], ['~', 0, .5, 700, 6200, .55], ...[.8, 1, 1.2, 1.6, 2, 1.6, 2, 2.4].map((p, i) => ['metal', .05 + i * .08, .5, p])],
   // 箱と袋
   whoosh: [['~', 0, .4, 700, 1900, .3]],
   staple: [['metal', 0, .3, 1.1], ['chip', 0, .5, 1.2], ['metal', .09, .24, 1.25], ['chip', .09, .5, 1.3], ['~', .13, .3, 1500, 1000, .2]],
@@ -109,9 +117,9 @@ export class Sound {
   // 組み立てや開封の音
   fx(n) { if (n === 'spin') return this.spin(); this.play(n, .85 * (LV[n] || 1), .95 + Math.random() * .1); }
   // 組み上がった車のスイッチを一瞬入れて、回るのを確かめる
-  spin(rev = 235) {
+  spin(rev = 235, len = .62) {
     const a = this.ac; if (!a) return; const t = a.currentTime, m = a.createOscillator(), w = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain(), h = a.createGain(); m.setPeriodicWave(this.wMotor); w.setPeriodicWave(this.wGear); f.type = 'lowpass'; f.frequency.value = 2100; m.connect(f).connect(g); w.connect(h).connect(g); h.gain.value = .5; g.connect(this.mix); g.connect(this.room);
-    for (const [o, k] of [[m, 1], [w, 8]]) { o.frequency.setValueAtTime(12 * k, t); o.frequency.setTargetAtTime(rev * k, t, .09); o.frequency.setTargetAtTime(10 * k, t + .62, .16); o.start(t); o.stop(t + 1.3); } g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .05); g.gain.setTargetAtTime(0, t + .62, .15); this.play('snap', .4, 1.2);
+    for (const [o, k] of [[m, 1], [w, 8]]) { o.frequency.setValueAtTime(12 * k, t); o.frequency.setTargetAtTime(rev * k, t, len > 1 ? .3 : .09); o.frequency.setTargetAtTime(10 * k, t + len, len > 1 ? .3 : .16); o.start(t); o.stop(t + len + 1.4); } g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .05); g.gain.setTargetAtTime(0, t + len, len > 1 ? .4 : .15); this.play('snap', .4, 1.2);
   }
   go() { for (const f of [659, 880, 1319]) this.beep(f, .5); }
   bell() { for (const i of [0, .17, .34]) setTimeout(() => this.beep(1568, .09), i * 1000); }

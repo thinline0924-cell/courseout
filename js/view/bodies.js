@@ -61,7 +61,7 @@ export function paintTop(m, name, plain) {
 const sideTex = (m, name) => T(['s', m.num, m.body, m.c3].join(), 1600, 480, g => {
   g.clearRect(0, 0, 1600, 480); const X = x => (x + 100) * 8, Y = y => (68 - y) * 8; g.textAlign = 'center'; g.textBaseline = 'middle';
   const tag = (t, x, y, w, h, bg, fg, sk = -.18) => { g.save(); g.translate(X(x), Y(y)); g.transform(1, 0, sk, 1, 0, 0); g.fillStyle = '#fff'; g.fillRect(-w * 4 - 4, -h * 4 - 4, w * 8 + 8, h * 8 + 8); g.fillStyle = bg; g.fillRect(-w * 4, -h * 4, w * 8, h * 8); g.fillStyle = fg; g.font = `${h * 6}px ${LINE}`; g.fillText(t, 0, h * .3, w * 7.4); g.restore(); };
-  tag('ツルヤ模型', -2, 14.6, 17, 3.8, '#d7261e', '#fff'); 
+  if (!META[BODIES[m.body].id].bare) tag('ツルヤ模型', -2, 14.6, 17, 3.8, '#d7261e', '#fff');
 });
 export function flushPaint() { for (const t of texCache.values()) t.dispose(); texCache.clear(); }
 
@@ -95,11 +95,11 @@ export function paintShell(m, name, plain = false) {
         if (uFin > 20.5) { float gt = smoothstep(-70., 66., vOP.x + sin(vOP.z * .3) * 1.2); diffuseColor.rgb = mix(uPal[5], diffuseColor.rgb, gt); }
         if (uFin > 14.5 && uFin < 15.5) { float r1 = hs(floor(vOP * .8)), r2 = hs(floor(vOP * 2.6)), dr = .5 + .5 * sin(vOP.y * .5 + sin(vOP.x * .4) * 2. + sin(vOP.z * .7)); diffuseColor.rgb = mix(mix(vec3(.36, .2, .1), diffuseColor.rgb, .3), mix(vec3(.2, .56, .47), diffuseColor.rgb, .15), smoothstep(.35, .7, dr * .7 + r1 * .2 + r2 * .2)) * (.8 + .3 * r2); }
       }
-      // ライト: 奥に銀の反射鏡、手前に透明の覆い。向きによって明るい筋が動く
-      if (T == 4 && uPl < .5) { vec3 lv = normalize(vViewPosition), ln = normalize(vNormal); float lf = abs(dot(ln, lv)); vec2 lq = vec2(vOP.x * .5 + vOP.y * .35, vOP.z) + lv.xy * 1.6; float lr = abs(fract(lq.y * .3 + lq.x * .12) - .5) * 2., ls = smoothstep(.35, .95, lr), lb = exp(-pow(abs(fract(lq.y * .13 + .2) - .5) * 5., 2.)); diffuseColor.rgb = mix(vec3(.3, .37, .44), vec3(.86, .92, .97), ls * .55 + lb * .45) * (.62 + .5 * lf); }
+      // ライト: 銀ねずの紙に、レンズの細い筋を刷ったシール。光らせない
+      if (T == 4 && uPl < .5) { float q = vOP.x * .42 + abs(vOP.z) * .16, w = fwidth(q), rb = smoothstep(.5 + w, .5 - w, abs(fract(q) - .5) * 2. + .18) * clamp(1.3 - w * 3., 0., 1.); diffuseColor.rgb = mix(vec3(.40, .455, .51), vec3(.30, .35, .40), rb); }
       diffuseColor.rgb *= mix(.2, 1., vO);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .7, gD); roughnessFactor = mix(roughnessFactor, .05, gW); roughnessFactor = mix(roughnessFactor, .2, gM); if (int(vT + .5) == 4 && uPl < .5) roughnessFactor = .06;')
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= (1. - gD) * (1. - gW); metalnessFactor = max(metalnessFactor, gM); if (int(vT + .5) == 4 && uPl < .5) metalnessFactor = .35;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .7, gD); roughnessFactor = mix(roughnessFactor, .05, gW); roughnessFactor = mix(roughnessFactor, .2, gM); if (int(vT + .5) == 4 && uPl < .5) roughnessFactor = .3;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= (1. - gD) * (1. - gW); metalnessFactor = max(metalnessFactor, gM); if (int(vT + .5) == 4 && uPl < .5) metalnessFactor = 0.;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (uFin > 18.5 && uFin < 19.5) normal = normalize(normal + .07 * (1. - gW) * vec3(sin(vOP.x * .16 + sin(vOP.z * .12) * 1.6), sin(vOP.y * .16 + vOP.x * .07), sin(vOP.z * .15 + sin(vOP.x * .09) * 1.6)));\nif (uFin > .5 && uFin < 1.5) { vec3 cl = floor(vOP * 3.2); float fd = clamp(1.2 - fwidth(vOP.x + vOP.y) * 3., 0., 1.); normal = normalize(normal + (vec3(hs(cl), hs(cl + 7.), hs(cl + 13.)) - .5) * .5 * fd * (1. - gW)); }')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= vO * (1. - gD * .85);\n#endif\nmaterial.specularF90 *= vO;');
   };

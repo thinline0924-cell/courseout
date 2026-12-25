@@ -37,6 +37,9 @@ export const PLAN = {
   k29: { p: 'streak', v: [-60, 10, 5, 50], f: [.03, .22, .94, .7], t: ['tl', 'chrome'], c: 'br', col: ['#10183c', '#6a86f0', '#e8ecff'] },
   k30: { p: 'flame', v: [18, 14, 6, 58], f: [.07, .1, .86, .82], t: ['br', 'white'], c: 'tl', col: ['#4a0a08', '#e8401c', '#ffd890'] },
   k31: { p: 'streak', v: [48, 20, -12, 54], f: [.04, .12, .92, .8], t: ['bl', 'chrome'], c: 'tr', col: ['#2a0c50', '#b050f0', '#ffe0ff'] },
+  k32: { p: 'splash', v: [40, 17, -10, 56], f: [.04, .14, .92, .78], t: ['tl', 'chrome'], c: 'tr', col: ['#0a3a7a', '#4ac0f0', '#e8fbff'] },
+  k33: { p: 'flame', v: [-38, 11, 7, 56], f: [.04, .18, .92, .76], t: ['tr', 'white'], c: 'bl', col: ['#7a0c0c', '#f0501c', '#ffe08a'] },
+  k34: { p: 'bolt', v: [30, 24, -9, 54], f: [.05, .1, .9, .8], t: ['bl', 'gold'], c: 'tr' },
 };
 export const eyeOf = ([az, el, , ], d = .23) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return [.004 + d * Math.cos(e) * Math.cos(a), .018 + d * Math.sin(e), d * Math.cos(e) * Math.sin(a)]; };
 const hex = c => c[0] === '#' ? [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) : c.match(/\d+/g).slice(0, 3).map(Number), mix = (a, b, t) => { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t))})`; }, fade = (c, a) => { const h = hex(c); return `rgba(${h[0]},${h[1]},${h[2]},${a})`; };

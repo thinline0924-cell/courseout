@@ -33,6 +33,9 @@ export const BODIES = [
   { id: 'gekko', rare: 3, like: 9, name: '月光', yomi: 'げっこう', g: 9, top: 45, cd: 0.42, cl: 0.36, note: '車輪まで包んだ長い尾。空気抵抗がいちばん小さい。' },
   { id: 'kokuyou', tail: 86, rare: 3, like: 1, name: '黒曜', yomi: 'こくよう', g: 13, top: 55, cd: 0.6, cl: 0.62, note: '平らな面だけで組んだ低い楔。風を受けて、地面へ強く押しつける。' },
   { id: 'hoshifune', rare: 3, like: 26, name: '星船', yomi: 'ほしふね', g: 8, top: 47, cd: 0.47, cl: 0.4, note: '星の海を渡る船。ボディでいちばん軽い。' },
+  { id: 'soujin', tail: 94, rare: 2, like: 22, name: '蒼刃', yomi: 'そうじん', g: 10, top: 50, cd: 0.49, cl: 0.42, note: '針のような鼻と、外へ開いた二枚の尾翼。軽くて、風をよく切る。' },
+  { id: 'guren', tail: 95, rare: 2, like: 1, name: '紅蓮', yomi: 'ぐれん', g: 12, top: 53, cd: 0.56, cl: 0.56, note: '幅いっぱいに張り出した競技クーペ。大きな翼で、よく押さえる。' },
+  { id: 'jinrai', tail: 90, rare: 3, like: 9, name: '迅雷', yomi: 'じんらい', g: 10, top: 48, cd: 0.46, cl: 0.52, note: '操縦席が二つに割れた耐久競走車。低くて軽く、押さえも強い。' },
 ];
 // シャーシ。[全長, 全幅, 軸間, トレッド前, 同後, 完成重量g, 地上高, そのときのタイヤ半径] は実在する21型の公表値を参考にした。
 // eta/loss(駆動の効率と空転トルク)は公表値がないので、形式から見積もった値。
@@ -89,6 +92,8 @@ export const MOTORS = [
   mo('md2', '強化・荒馬', 18800, 1.5, 12.8, '#1c8a5c', '両軸シャーシ用。早馬より力がある。', { g: 18, only2: 1, lab: '#f2f2ec', two: [18800, 1.5, 12.8] }),
   mo('bl3', '中庸型・銀巻き', 15000, 1.6, 9.8, '#dfe6ee', '銀の線で巻いた中庸型。中堅の級のまま、力も回転も一段上。', { rare: 2, like: 14, two: [15000, 1.6, 9.8], can: '#f2f4f7', lab: '#1749a0' }),
   mo('gd', '強化・金巻き', 21300, 1.5, 13.6, '#d9ac3c', '金の線で巻いた強化型。力も回転も高く、どのシャーシにも入る。', { rare: 3, like: 6, g: 17, two: [20600, 1.4, 12.6], can: '#e6bf5a', lab: '#17181c' }),
+  mo('rv4', '回転型・銀巻き', 15600, 1.4, 7.8, '#8fd0ea', '回転型の巻き線を銀に替えたもの。長い直線で少し伸びる。', { rare: 1, like: 18, two: [15600, 1.4, 7.8], can: '#f2f4f7', lab: '#1d3f8f' }),
+  mo('tq4', 'トルク型・銅巻き', 13900, 1.8, 11.6, '#c46a3a', '太い銅線を巻いたトルク型。立ち上がりと登りに強い。', { rare: 1, like: 17, two: [13900, 1.8, 11.6], can: '#d9a27a', lab: '#26272b' }),
 ];
 // a: [ピニオン側, 相手] の歯数(絵に使う)、col: [カウンター, スパー] の色
 export const GEARS = [
@@ -103,6 +108,8 @@ export const GEARS = [
   { id: 'gal', rare: 2, like: 0, name: '超速 削り出しアルミ', r: 3.5, a: [8, 28], e: .012, mat: 'alu', col: ['#cfd6dc', '#5f8fd8'], note: '金属の歯。ゆがまないので、かみ合いの無駄が減る。' },
   { id: 'gbr', rare: 2, like: 2, name: '高速 真ちゅう', r: 4.0, a: [9, 36], e: .012, mat: 'brass', col: ['#c9a13c', '#dcb552'], note: '粘りのある金属の歯。なめらかにかみ合う。' },
   { id: 'gti', rare: 3, like: 1, name: '超速ひかえめ 黒チタン', r: 3.7, a: [10, 37], e: .02, mat: 'ti', col: ['#39404c', '#55607a'], note: '固く、軽く、減らない。いちばん無駄がない歯車。' },
+  { id: 'gpk', rare: 1, like: 0, name: '超速 すべり樹脂', r: 3.5, a: [8, 28], e: .006, col: ['#f4a3c0', '#fbe9d2'], note: '油を練りこんだ樹脂の歯。静かで、少しだけ無駄が減る。' },
+  { id: 'gpc', rare: 1, like: 2, name: '高速 炭素入り', r: 4.0, a: [9, 36], e: .006, col: ['#3a3c40', '#8b9097'], note: '炭素の粉を混ぜた樹脂の歯。すり減りにくい。' },
 ];
 // その組み合わせが実際に組めるか。組めない理由を返す
 export function misfit(m, slot, i) {
@@ -150,6 +157,8 @@ export const TIRES = [
   { id: 't30h', rare: 2, like: 4, name: '中径中空 30mm', d: 30, w: 10, g: 2.8, tr: 'round', mx: .94, cx: .88, note: '中を抜いた中径。30mmなのに28mmより軽い。' },
   { id: 't28c', rare: 2, like: 3, name: '中径 炭素芯 28mm', d: 28, w: 10, g: 2.7, mx: 1.04, cx: .9, note: '芯に炭素繊維を巻いた中径。回してもふくらまない。' },
   { id: 't24g', rare: 2, like: 0, name: '小径 炭素芯 24mm', d: 24, w: 10, g: 2.3, mx: 1.04, cx: .92, note: '芯に炭素繊維を巻いた小径。軽くて食いつく。' },
+  { id: 't28r', rare: 1, like: 3, name: '中径 丸肩 28mm', d: 28, w: 10, g: 3.1, tr: 'round', mx: .95, cx: .9, note: '角を丸く落とした中径。軽く転がる。' },
+  { id: 't26l', rare: 1, like: 1, name: '小径 軽量 26mm', d: 26, w: 9, g: 2.6, mx: .98, cx: .95, note: '側面を薄くした小径。4本で2g軽い。' },
 ];
 // ホイールの型と材質。g は1本の増減、k は固さ(着地の衝撃をどれだけ逃がすか)
 export const RIMS = [
@@ -176,6 +185,9 @@ export const RIMS = [
   { id: 'bkn', rare: 2, like: 8, name: '網目 黒ニッケル', g: -.2, k: .96, mat: 'bkn', note: '黒く光る網目。少し軽い。' },
   { id: 'cub', rare: 2, like: 5, name: '八本 銅メッキ', g: -.1, k: 1.02, mat: 'cub', note: '赤みのある金属の色。性能は付属より少し上。' },
   { id: 'bti', rare: 2, like: 0, name: '十二本 青焼きチタン', g: -.3, k: 1.12, mat: 'bti', note: '焼いて青くした細い骨。固くて軽い。' },
+  { id: 'pch', rare: 1, like: 6, name: '五本星 桃メッキ', g: 0, k: 1.01, mat: 'chrome', note: '塗った色がメッキの下から透ける。' },
+  { id: 'wdg', rare: 1, like: 1, name: '十本フィン 白', g: -.4, k: 1, mat: 'cfrp', note: '細い骨を炭素入りの樹脂で固めたもの。軽いまま、ゆがまない。' },
+  { id: 'rosg', rare: 2, like: 8, name: '網目 桃金', g: -.1, k: 1, mat: 'cub', note: '桃色がかった金の網目。' },
 ];
 export const COMPOUNDS = [
   { id: 'soft', name: 'ソフト', mu: 1.25, crr: 0.034, k: 2600, rebound: 0.5, col: '#e8b43a', note: 'よく食いつく。コーナーで自分が抵抗になる。' },
@@ -192,6 +204,8 @@ export const COMPOUNDS = [
   { id: 'xlf', name: '超低摩擦 樹脂', mu: 0.42, crr: 0.012, k: 7000, rebound: 0.46, col: '#e8f0e0', note: 'ほぼ樹脂。止まった所からは、なかなか進まない。' },
   { id: 'spx', rare: 2, like: 8, name: '競技スポンジ', mu: 1.18, crr: 0.027, k: 1900, rebound: 0.85, col: '#e8762c', note: 'スポンジの着地のよさで、転がりはノーマルなみ。' },
   { id: 'gel', rare: 2, like: 2, name: '二層ゲル', mu: 0.84, crr: 0.015, k: 3200, rebound: 0.8, col: '#3ec1c9', note: '外は固く、中がやわらかい。軽く転がり、跳ねない。' },
+  { id: 'mint', rare: 1, like: 1, name: 'しっとり浅緑', mu: 1.08, crr: 0.026, k: 3300, rebound: 0.46, col: '#8fd0a8', note: '転がりはノーマルのまま、少しだけ食いつく。' },
+  { id: 'sakura', rare: 1, like: 5, name: '桜色セミハード', mu: 0.9, crr: 0.021, k: 4000, rebound: 0.44, col: '#f2b6c8', note: 'セミハードより、わずかに軽く転がる。' },
 ];
 export const ROLLERS = [
   { id: 'p11', name: '11mm プラ', d: 11, mu: 0.24, crr: 0.115, g: 0.5, k: 7000, col: '#d7261e', note: '付属品。軽いが軸受けがなく回りが渋い。' },
@@ -226,6 +240,10 @@ export const ROLLERS = [
   { id: 'ak17', rare: 2, like: 15, name: '17mm 炭素繊維', d: 17, mu: 0.27, crr: 0.021, g: 1.9, k: 11500, col: '#26282d', note: '輪が炭素繊維。17mmなのに11mmアルミなみに軽い。' },
   { id: 'ah13', rare: 3, like: 13, name: '13mm 二段 青焼きチタン', d: 13, mu: 0.33, crr: 0.02, g: 1.9, k: 12000, col: '#4a6fd0', note: '上下二か所で当たり、よく押さえて、よく回る。' },
   { id: 'as11', rare: 2, like: 12, name: '11mm 純銀', d: 11, mu: 0.24, crr: 0.022, g: 3.2, k: 11000, col: '#f2f4f7', note: '小さくて重い銀の輪。低い所の重りをかねる。' },
+  { id: 'pg13', rare: 1, like: 1, name: '13mm 光る樹脂', d: 13, mu: 0.15, crr: 0.062, g: 0.7, k: 7200, col: '#b8f04a', note: '縁が明るい黄緑の樹脂。付属の13mmより少し回る。' },
+  { id: 'ag13', rare: 1, like: 4, name: '13mm 緑アルミ', d: 13, mu: 0.27, crr: 0.024, g: 2.5, k: 11000, col: '#2fae7a', note: '回転部を詰め直した13mm。' },
+  { id: 'aw17', rare: 1, like: 15, name: '17mm 白アルミ', d: 17, mu: 0.27, crr: 0.022, g: 3.0, k: 11000, col: '#e9ebee', note: '肉抜きした17mm。' },
+  { id: 'abk19', rare: 2, like: 23, name: '19mm 黒アルミ 深溝', d: 19, mu: 0.27, crr: 0.018, g: 3.1, k: 11200, col: '#2a2c31', note: '深い溝で軽くした19mm。' },
 ];
 export const BRAKES = [
   { id: 'none', name: 'なし', mu: 0, g: 0, col: '#ffffff', note: '坂で減速しない。' },
@@ -241,6 +259,7 @@ export const BRAKES = [
   { id: 'cop', name: '銅板', mu: 0.24, g: 2.6, col: '#b8693a', look: 'plain', note: 'すべる金属板。低い所の重りをかねる。' },
   { id: 'fel', name: 'フェルト', mu: 0.46, g: 0.6, col: '#d8cfb8', look: 'plain', note: 'いちばん軽い。効きは中くらい。' },
   { id: 'cfb', rare: 2, like: 2, name: '炭素フェルト', mu: 0.5, g: 0.4, col: '#2b2d32', look: 'plain', note: '赤と同じくらい効いて、半分以下の重さ。' },
+  { id: 'slk', rare: 1, like: 5, name: '絹の板', mu: 0.42, g: 0.6, col: '#e6d2f0', look: 'plain', note: '青とほぼ同じ効きで、軽い。' },
 ];
 export const DAMPERS = [
   { id: 'none', name: 'なし', g: 0, note: '軽い。' },
@@ -262,6 +281,8 @@ export const DAMPERS = [
   { id: 'cf12', rare: 2, like: 9, name: '炭素筒 タングステン芯 12g', g: 12, st: 16, c: 3.4, mat: 'cft', note: '炭素の筒に重い芯。動きが軽く、首振りなみに効く。' },
   { id: 'bb11', rare: 2, like: 6, name: '鋼球入り 透明筒 11g', g: 11, st: 14, c: 3.9, mat: 'ball', note: '中の鋼の球がぶつかり合って、勢いを熱に変える。' },
   { id: 'dw16', rare: 3, like: 3, name: '二段重り 青焼きチタン 16g', g: 16, st: 18, c: 3.8, ks: 6, mat: 'duo', note: '上下の重りが時間差で叩く。跳ね返りをいちばん消す。' },
+  { id: 'cu11', rare: 1, like: 6, name: '銅 11g', g: 11, c: 2.9, mat: 'cop', note: '赤い銅の円柱。六角11gより、少し早く落ち着く。' },
+  { id: 'ti13', rare: 2, like: 9, name: 'チタン六角 13g', g: 13, st: 15, c: 3.6, mat: 'hex', note: '六角に削ったチタン。背が低くて、よく効く。' },
 ];
 // 前後の腕に重ねる補強板。g は前後2枚の重さ、k は壁に当たったときの固さ
 export const STAYS = [
@@ -281,6 +302,7 @@ export const STAYS = [
   { id: 'cfg', rare: 2, like: 2, name: '炭素繊維板 金糸入り', g: 1.9, k: 1.38, note: '金の糸を編みこんだ板。軽くて固い。' },
   { id: 'cff', rare: 3, like: 7, name: '鍛造カーボン板', g: 1.4, k: 1.6, note: '炭素のかけらを固めて打ち出した板。いちばん固くて軽い。' },
   { id: 'dur', rare: 2, like: 3, name: 'ジュラルミン板 青', g: 3.4, k: 1.55, note: '飛行機と同じ金属。青い色を染みこませてある。' },
+  { id: 'gfb', rare: 1, like: 1, name: 'ガラス繊維板 若草', g: 3.0, k: 1.18, note: '目を細かく織った板。少し軽くて、少し固い。' },
 ];
 // シャーシを成形する樹脂。m は重さの倍率、e は駆動の効率の増減(ねじれないほどギヤのかみ合いがずれない)
 export const RESINS = [
@@ -309,6 +331,8 @@ export const RESINS = [
   { id: 'cup', rare: 2, like: 5, name: '銅メッキ仕上げ', m: 1.0, e: .016, col: ['#c47a4a', '#1c1d20'], met: 1, rough: .2, note: 'カーボン強化の上に銅メッキ。固さは黒と同じ。' },
   { id: 'cfn', rare: 2, like: 5, name: 'カーボン強化 群青', m: 1.0, e: .016, col: ['#142c7a', '#1a1b1e'], rough: .5, note: '黒と同じ固さで、少し軽い。' },
   { id: 'icp', rare: 2, like: 6, name: '透明ポリカ 氷', m: 1.0, e: .004, col: ['#bfe9f6', '#e8f8ff'], op: .38, glow: .12, note: '氷のように透ける。透明なのに、やわらかくない。' },
+  { id: 'sak', rare: 1, like: 6, name: '透明ポリカ 桜', m: 1.02, e: 0, col: ['#f2a0bc', '#f8dce6'], op: .5, note: '桜色に透ける。ふつうの透明より、ゆがみにくい。' },
+  { id: 'yak', rare: 2, like: 5, name: 'カーボン強化 青黒', m: 1.01, e: .016, col: ['#1c2a38', '#c9ccd0'], rough: .4, note: '黒と同じ固さで、少し軽い。' },
 ];
 // 車軸。g は前後2本の増減、l は回転の抵抗の倍率
 export const SHAFTS = [
@@ -323,6 +347,7 @@ export const SHAFTS = [
   { id: 'bti', rare: 2, like: 3, name: 'ベータチタン 中空', g: -1.4, l: .84, col: '#6f7fd0', note: '軽さも、回りの軽さも、いちばん。' },
   { id: 'dlc', rare: 2, like: 4, name: '炭素膜つき鋼', g: -.2, l: .85, col: '#14161a', note: 'ダイヤモンドに近い膜。すべりがよく、傷もつかない。' },
   { id: 'cnt', rare: 3, like: 5, name: '炭素管 金属芯', g: -1.7, l: .82, col: '#2c2f3a', note: '炭素の管に細い金属の芯。いちばん軽くて、よく回る。' },
+  { id: 'gsh', rare: 1, like: 6, name: '金メッキ 中空', g: -.5, l: .88, col: '#e8c25a', note: '金メッキの軸の、中を抜いたもの。' },
 ];
 export const AXLES = [
   { id: 'pl', name: '樹脂', g: 0, l: 1, col: '#e9e6da', note: '付属の軸受け。' },
@@ -333,6 +358,7 @@ export const AXLES = [
   { id: 'cer', name: 'セラミック玉ベアリング', g: 1.1, l: .6, col: '#eef0f2', note: '玉が焼き物。抵抗がいちばん小さい。' },
   { id: 'mgl', rare: 3, like: 5, name: '磁気軸受け', g: .3, l: .44, col: '#2c3e8c', note: '磁石で軸を浮かせる。抵抗がほとんどない。' },
   { id: 'sic', rare: 2, like: 5, name: '青焼き物ベアリング', g: .8, l: .52, col: '#2f56b8', note: '輪も玉も焼き物。さびず、油もいらない。' },
+  { id: 'bbk', rare: 1, like: 2, name: '黒い玉軸受け', g: 1.0, l: .68, col: '#2c2f36', note: '脱脂して、うすい油を引き直した軸受け。' },
 ];
 // 二段目・側面のローラー。0 は付けない。あとは ROLLERS と同じ並び(番号は1つずれる)
 export const EXTRA = [{ id: 'none', name: 'なし', g: 0, note: '付けない。' }, ...ROLLERS];

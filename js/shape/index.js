@@ -223,5 +223,29 @@ export const META = {
    4.6
   ],
   "name": -99
+ },
+ "soujin": {
+  "num": [
+   24,
+   5
+  ],
+  "name": -99,
+  "bare": 1
+ },
+ "guren": {
+  "num": [
+   44,
+   5.4
+  ],
+  "name": -99,
+  "bare": 1
+ },
+ "jinrai": {
+  "num": [
+   50,
+   4.6
+  ],
+  "name": -99,
+  "bare": 1
  }
 };

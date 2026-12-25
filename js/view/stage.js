@@ -1,4 +1,5 @@
 // 描画の土台。車庫とレースの2つの場面を1つのキャンバスで切り替える
+import { drop as dropOf } from '../sim/drop.js';
 import * as THREE from '../../vendor/three.module.min.js';
 import { buildCar, disposeCar } from './carmesh.js';
 import { display } from './partmesh.js';
@@ -6,6 +7,7 @@ import { loadBody, hasBody } from './bodies.js';
 import { buildVenue } from './venue.js';
 import { Trail } from './trail.js';
 import { checker, tower, LIFT } from './lab.js';
+import { Shop } from './shop.js';
 import { Desk } from './desk.js';
 import { Bench } from './bench.js';
 import { dress } from './dress.js';
@@ -23,6 +25,8 @@ export const CAMS = ['中継', '追走', '車載', '俯瞰', '俯瞰で追う'];
 
 const MM = new THREE.Matrix4(), blob = {}; let dark; const shade = () => dark ??= (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 96; const g = c.getContext('2d'); g.filter = 'blur(7px)'; g.fillStyle = 'rgba(0,0,0,.62)'; g.fillRect(16, 26, 96, 44); g.fillStyle = 'rgba(0,0,0,.5)'; for (const x of [32, 88]) for (const y of [16, 66]) g.fillRect(x - 9, y, 20, 14); const t = new THREE.CanvasTexture(c); t.userData.keep = 1; return t; })();
 const tofu = s => { const g = new THREE.Group(), m = new THREE.MeshPhysicalMaterial({ color: '#f8f4e6', roughness: .35, clearcoat: .6 }), a = new THREE.Mesh(new THREE.BoxGeometry(.036, .021, .03), m), b = new THREE.Mesh(new THREE.BoxGeometry(.044, .003, .038), new THREE.MeshStandardMaterial({ color: '#c9a271' })), y = .046 - s.cg[1] * .001; a.position.set(0, y + .013, 0); b.position.set(0, y, 0); g.add(a, b); return g; };
+// 落下の途中で、床に当たった時刻と強さ
+const thuds = d => { const L = []; let was = true, p = d.F[0]; for (const f of d.F) { const on = f[8] < .35; if (on && !was) L.push([f[0], Math.min(1, Math.max(.08, (p[2] - f[2]) / .008 / 1.1))]); was = on; p = f; } if (!L.length) L.push([d.hit, .8]); return L; };
 export class Stage {
   constructor(canvas) {
     this.cv = canvas; this.small = Math.min(innerWidth, innerHeight) < 600;
@@ -31,7 +35,7 @@ export class Stage {
     this.cam = new THREE.PerspectiveCamera(32, 1, .01, 60); this.envs = {}; this.mode = ''; this.camMode = 0; this.slow = 0;
     this.garage = new THREE.Scene(); this.garage.background = new THREE.Color('#2a1a0e'); this.garage.fog = new THREE.Fog('#2a1a0e', 1, 3.2);
     // 机と灯りは、いつも画面の正面を向く。指で回すと、車だけが回って見える
-    this.rig = new THREE.Group(); { const l = this.sun = new THREE.DirectionalLight('#fff0d8', 3), c = l.shadow.camera, R = .43; l.position.set(-.34, .86, .42); l.castShadow = true; l.shadow.autoUpdate = false; c.left = c.bottom = -R; c.right = c.top = R; c.near = .1; c.far = 2.4; l.target.position.set(0, 0, -.09); l.shadow.mapSize.setScalar(this.small ? 1536 : 2560); l.shadow.bias = -.0004; l.shadow.normalBias = .0008; this.hemi = new THREE.HemisphereLight('#fff4e2', '#6a4a30', .75); this.rig.add(l, l.target, this.hemi); } this.room = new Atelier(this); this.rig.add(this.room.g); this.garage.add(this.rig); this.yaw = this.ty = .2; this.pitch = this.tp = .3; this.spin = 1;
+    this.rig = new THREE.Group(); { const l = this.sun = new THREE.DirectionalLight('#fff0d8', 3), c = l.shadow.camera, R = .43; l.position.set(-.34, .86, .42); l.castShadow = true; l.shadow.autoUpdate = false; c.left = c.bottom = -R; c.right = c.top = R; c.near = .1; c.far = 2.4; l.target.position.set(0, 0, -.09); l.shadow.mapSize.setScalar(this.small ? 1536 : 2560); l.shadow.bias = -.0004; l.shadow.normalBias = .0008; this.hemi = new THREE.HemisphereLight('#fff4e2', '#6a4a30', .75); this.rig.add(l, l.target, this.hemi); } this.room = new Atelier(this); this.rig.add(this.room.g); this.garage.add(this.rig); this.yaw = this.ty = Math.PI / 4 - .1; this.pitch = this.tp = .3; this.spin = 0;
     this.look = new V3(); this.eye = new V3(); this.goal = new V3(); this.aimAt = new V3(); this.fov = 40;
     const pt = new Map(); let gap = 0; const zoom = k => { this.dirty = true; if (this.mode === 'garage') this.near = Math.max(.55, Math.min(1.5, (this.near || 1) / k)); else this.zoom = Math.max(1, Math.min(6, this.zoom * k)); };
     canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0014)); }, { passive: false });
@@ -39,7 +43,7 @@ export class Stage {
     canvas.addEventListener('pointermove', e => { if (!pt.has(e.pointerId)) return; pt.set(e.pointerId, e); if (pt.size === 2) { const [p, q] = [...pt.values()], d = Math.hypot(p.clientX - q.clientX, p.clientY - q.clientY); if (gap) zoom(d / gap); gap = d; drag = null; } });
     for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, e => { pt.delete(e.pointerId); gap = 0; });
     let drag = null, moved = 0, vx = 0, vy = 0, vt = 0; canvas.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; moved = 0; this.spin = 0; vx = vy = 0; canvas.setPointerCapture(e.pointerId); });
-    canvas.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag[0], dy = e.clientY - drag[1]; drag = [e.clientX, e.clientY]; moved += Math.abs(dx) + Math.abs(dy); if (this.mode === 'desk') { this.dirty = true; this.desk.drag(dx, dy); } else if (this.mode === 'garage') { const n = e.timeStamp, q = Math.max(1, n - vt); vt = n; vx += (dx / q - vx) * .4; vy += (dy / q - vy) * .4; this.turn(dx, dy); } else { this.oy = (this.oy || 0) + dx * .008; this.op = Math.max(-.3, Math.min(.5, (this.op || 0) + dy * .003)); } });
+    canvas.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag[0], dy = e.clientY - drag[1]; drag = [e.clientX, e.clientY]; moved += Math.abs(dx) + Math.abs(dy); if (this.mode === 'desk') { this.dirty = true; this.desk.drag(dx, dy); } else if (this.mode === 'shop') this.shop.drag(dx, dy); else if (this.mode === 'garage') { const n = e.timeStamp, q = Math.max(1, n - vt); vt = n; vx += (dx / q - vx) * .4; vy += (dy / q - vy) * .4; this.turn(dx, dy); } else { this.oy = (this.oy || 0) + dx * .008; this.op = Math.max(-.3, Math.min(.5, (this.op || 0) + dy * .003)); } });
     const up = e => { this.dirty = true; if (this.mode === 'garage' && drag && e.timeStamp - vt < 60) this.turn(vx * 130, vy * 60); if (this.mode === 'desk' && drag) { if (moved < 8) { if (this.desk.free) this.desk.tap?.(e.clientX / this.w * 2 - 1, 1 - e.clientY / this.h * 2); else this.desk.auto(); } else this.desk.release(); } if (this.mode === 'garage' && drag && moved < 8 && e.type === 'pointerup' && this.bench?.act) this.bench.fast = 5; else if (this.mode === 'garage' && drag && moved < 8 && e.type === 'pointerup') this.onTap?.(this.prop(e.clientX, e.clientY) || this.touch(e.clientX, e.clientY)); drag = null; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   }
   get top2() { return this.camMode > 2; }
@@ -83,18 +87,23 @@ export class Stage {
   }
   labBase() { if (!this.car) return; const s = this.car.userData.spec, u = this.car.userData; this.car.position.set(s.cg[0] * .001, s.cg[1] * .001 + (this.labKind === 'meter' ? LIFT * .001 : 0), 0); this.car.quaternion.identity(); u.weights?.forEach(w => { if (w.userData.turn) w.rotation.z = 0; else w.position.y = w.userData.y; }); }
   // 落とす: d は drop() の答え。slow 倍にのばして見せる
-  dropRun(d, was, on) { this.labBase(); const u = this.lab.userData; u.pin.visible = false; u.old.visible = !!was; if (was) u.old.position.y = was; this.play1 = { d, t: -.75, on, slow: 7, hit: 0 }; this.dirty = true; }
+  dropRun(d, slow, was, on) { this.labBase(); const u = this.lab.userData; u.pin.visible = false; u.old.visible = !!was; if (was) u.old.position.y = was; this.play1 = { d, t: -.75, on, slow, hit: 0, n: 0, air: 0, hits: thuds(d) }; this.dirty = true; }
+  // 作業台に着いたとき、車をそっと置く。3cm 上から、本当の速さで落ちて小さく弾む
+  letFall() { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; const go = () => { if (!this.car) return void requestAnimationFrame(go); const s = this.car.userData.spec, d = dropOf(s, 30, 1, .9); this.fall = { d, s, t: 0, hits: thuds(d) }; this.dirty = true; }; go(); }
+  fallStep(dt) { const P = this.fall, c = this.car; if (P.s !== c?.userData.spec) return void (this.fall = null); P.t += dt; const F = P.d.F, i = Math.min(F.length - 1, P.t / .008), a = F[i | 0], b = F[Math.min(F.length - 1, (i | 0) + 1)], k = i % 1, f = a.map((v, j) => v + (b[j] - v) * k); c.position.set(P.s.cg[0] * .001 + f[1], f[2], f[3]); c.quaternion.set(f[4], f[5], f[6], f[7]).normalize(); while (P.hits.length && P.t >= P.hits[0][0]) this.snd?.('set', P.hits.shift()[1]); this.dirty = this.sun.shadow.needsUpdate = true; if (P.t > .85) { this.fall = null; c.position.set(P.s.cg[0] * .001, P.s.cg[1] * .001, 0); c.quaternion.identity(); } }
   meterRun(m, on) { this.labBase(); this.play1 = { m, t: 0, on, top: 0 }; this.dirty = true; }
   labStep(dt) {
     const P = this.play1, car = this.car; if (!P || !car || !this.lab) return; this.dirty = this.sun.shadow.needsUpdate = true; const u = car.userData, s = u.spec, L = this.lab.userData;
     if (P.d) { const F = P.d.F, f0 = F[0]; P.t += dt; let f = f0, up = 0; if (P.t < 0) { up = Math.max(0, 1 - (P.t + .75) / .6); up = up * up * (3 - 2 * up); } const q = Math.max(0, P.t) / P.slow, i = Math.min(F.length - 1, q / .008), a = F[i | 0], b = F[Math.min(F.length - 1, (i | 0) + 1)], k = i % 1; f = a.map((v, j) => v + (b[j] - v) * k);
       car.position.set(s.cg[0] * .001 + f[1], f[2] + (s.cg[1] * .001 - f0[2]) * up, f[3]); car.quaternion.set(f[4], f[5], f[6], f[7]).normalize(); if (up) car.quaternion.slerp(new THREE.Quaternion(), up); u.weights.forEach((w, j) => { const z = (f[9 + j] || 0) * (1 - up); if (w.userData.turn) w.rotation.z = z * 1000 * w.userData.turn; else w.position.y = w.userData.y + z * 1000; });
-      if (!P.hit && q >= P.d.hit && P.t > 0) { P.hit = 1; this.snd?.('land'); } P.on?.(q, f[8]); if (q > P.d.hit + .02 && f[8] > (P.max || 0)) P.max = f[8]; if (P.max) { L.pin.visible = true; L.pin.position.y = Math.min(P.d.top, Math.max(P.max, P.d.top * Math.min(1, (q - P.d.hit) / .12))); }
+      while (P.hits.length && P.t > 0 && q >= P.hits[0][0]) this.snd?.('land', P.hits.shift()[1]); P.on?.(q, f[8]); if (q > P.d.hit + .02 && f[8] > (P.max || 0)) P.max = f[8]; if (P.max) { L.pin.visible = true; L.pin.position.y = Math.min(P.d.top, Math.max(P.max, P.d.top * Math.min(1, (q - P.d.hit) / .12))); }
       if (q > P.d.hit + P.d.settle + .25 || q >= F.at(-1)[0]) { this.play1 = null; P.on?.(-1); this.labBase(); } }
     else { const m = P.m; P.t += dt; const end = 5, t = Math.min(P.t, end), l = m.L[Math.min(m.L.length - 1, t / .02 | 0)], off = P.t > end ? Math.exp(-(P.t - end) * 3) : 1, v = l[1] * off; P.top = Math.max(P.top, v); const w = l[2] / 60 * 2 * Math.PI * off; for (const q of u.wheels) q.rotation.z -= Math.min(w, 47) * dt; for (const q of L.rolls) q.rotation.z += Math.min(w * 2.6, 60) * dt; car.position.y = (s.cg[1] + LIFT) * .001 + (Math.random() - .5) * .00035 * Math.min(1, v / 18); L.draw(v, P.top, l, m.L, t); P.on?.(t, v, l); if (P.t > end + 1.1) { this.play1 = null; L.draw(0, P.top, m.L.at(-1), m.L, end); this.labBase(); P.on?.(-1, P.top); } }
   }
   // 机の場面(開封・工具箱)へ切り替える
   toDesk() { this.desk ??= new Desk(this); this.mode = 'desk'; this.dirty = true; return this.desk; }
+  // 模型店の中
+  toShop(k, snap) { if (!this.shop) snap = true; this.shop ??= new Shop(this); this.mode = 'shop'; this.shop.go(k, snap); }
   // 立体を2次元の絵(箱絵や側面の図)に写し込む。背景は、いまそこに描いてある絵
   stamp(g, obj, x, y, w, h, { eye, at, fov, key, bg }) {
     const s = new THREE.Scene(), k = g.getTransform().a, [X, Y, W, H] = [x, y, w, h].map(v => Math.round(v * k)); let t = null; if (bg) s.background = new THREE.Color(bg); else { const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(g.canvas, X, Y, W, H, 0, 0, W, H); t = s.background = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; }
@@ -125,6 +134,8 @@ export class Stage {
   }
   showCar(spec) { this.mode = 'garage'; this.want = spec; this.dirty = true; if (!hasBody(spec.parts.body.id)) loadBody(spec.parts.body.id).then(() => { const now = this.want || this.held || this.car?.userData.spec; if (this.mode === 'garage' && now?.parts.body === spec.parts.body) this.showCar(now); }); }
   putCar() { const spec = this.want; this.want = null; this.sun.shadow.needsUpdate = true; if (this.car) disposeCar(this.car); this.car = buildCar(spec); this.car.position.y = spec.cg[1] * .001; this.car.position.x = spec.cg[0] * .001; this.garage.add(this.car); if (this.lab) this.labBase(); this.garage.environment = this.env('studio'); this.garage.environmentIntensity = .6; }
+  // はじめの画面が出ているあいだに、作業台の絵の具(シェーダー)を用意しておく
+  async warm() { if (this.want) this.putCar(); this.cam.updateMatrixWorld(); try { await Promise.race([this.r.compileAsync(this.garage, this.cam), new Promise(r => setTimeout(r, 6000))]); } catch { } this.dirty = true; }
   openRace(track, race, course) {
     this.closeRace(); const S = this.scene = new THREE.Scene(), v = course.venue || 'gym'; this.track = track; this.race = race; this.mode = 'race';
     S.background = new THREE.Color(VENUES[v].sky);  S.environmentIntensity = v === 'night' ? .7 : .55; S.fog = new THREE.Fog(VENUES[v].sky, 13, 34);
@@ -196,7 +207,7 @@ export class Stage {
   async thumb(spec, w = 300, h = 190) {
     await loadBody(spec.parts.body.id);
     const s = new THREE.Scene(); s.environment = this.env('studio'); s.environmentIntensity = .6; s.add(new THREE.HemisphereLight('#fff', '#999', 1.2)); const l = new THREE.DirectionalLight('#fff', 2.2); l.position.set(.2, .5, .3); s.add(l); const c = buildCar(spec, false, 2); c.position.set(spec.cg[0] * .001, spec.cg[1] * .001, 0); s.add(c);
-    const cam = new THREE.PerspectiveCamera(20, w / h, .01, 5); cam.position.set(.3, .2, .3); cam.lookAt(0, .02, 0); const u = await this.capture(s, cam, w, h); disposeCar(c); return u.toDataURL('image/webp', .85);
+    const cam = new THREE.PerspectiveCamera(20, w / h, .01, 5); cam.position.set(.3, .2, .3); cam.lookAt(0, .02, 0); const u = await this.capture(s, cam, w, h); disposeCar(c); return new Promise((ok, ng) => u.toBlob(b => b ? ok(b) : ng(Error('写真')), 'image/webp', .85));
   }
   chassisShot(p) { // 車輪だけ付けた素のシャーシ
     const i = TABLES.chassis.indexOf(p), a = assemble(sanitize({ ...DEFAULT, chassis: i, tire: p.kit && p.gh < 3 ? 1 : 4, fr: 0, rr: 0 })), c = buildCar(a, true); return c;
@@ -224,12 +235,13 @@ export class Stage {
     const k = cut && kind !== 'go' ? 1 : 1 - Math.exp(-dt * 5); this.eye.lerp(this.goal, k); this.look.lerp(this.aimAt, k); this.fov = cut && kind !== 'go' ? fov : this.fov + (fov - this.fov) * k; C.position.copy(this.eye); C.lookAt(this.look); C.fov = this.fov; C.updateProjectionMatrix(); this.snap = this.top2; if (kind === 'go' && !this.top2) { this.tv.kind = 'low'; this.tv.age = 0; this.tv.dur = 2.4; }
   }
   // raw: 前のコマからの実際の間隔(ミリ秒)。止まっている画面は描かない
-  render(dt, raw = 0) { if (this.mode === 'race') this.sky?.step(dt, this.cam);
+  render(dt, raw = 0) { if (this.mode !== 'shop') this.cam.near = .01; if (this.mode === 'race') this.sky?.step(dt, this.cam);
     if (raw) this.pace(raw); // 解像度を変えると画面が消えるので、描く前に決める
     if (this.mode === 'desk') { const mv = this.desk.update(Math.min(dt, .05)); if (!mv && !this.dirty) return void (this.ms.length = 0); this.dirty = false; this.r.render(this.desk.scene, this.cam); }
+    else if (this.mode === 'shop') { const mv = this.shop.update(Math.min(dt, .15)); if (!mv && !this.dirty) return void (this.ms.length = 0); this.dirty = false; this.r.render(this.shop.scene, this.cam); }
     else if (this.mode === 'garage') {
       const g = this.goalAim; if (g) { const A = this.aimed ??= { ...g }, q = this.bench.wide ? 1 - Math.exp(-dt * 7) : 1; let d = 0; for (const n in g) { d += Math.abs(g[n] - A[n]); A[n] += (g[n] - A[n]) * q; } if (d > .3) this.dirty = true; else { Object.assign(A, g); this.goalAim = null; } }
-      const B = this.bench, on = B && (B.open || B.busy); if (this.want) { if (on) { B.load(this.want); this.held = this.want; this.want = null; this.dirty = true; } else this.putCar(); } if (!this.car && !on) return; if (this.play1) this.labStep(Math.min(dt, .05));
+      const B = this.bench, on = B && (B.open || B.busy); if (this.want) { if (on) { B.load(this.want); this.held = this.want; this.want = null; this.dirty = true; } else this.putCar(); } if (!this.car && !on) return; if (this.play1) this.labStep(Math.min(dt, .05)); if (this.fall) this.fallStep(Math.min(dt, .033));
       if (B) { if (on && B.update(dt)) this.dirty = this.sun.shadow.needsUpdate = true; const now = B.open || B.busy; if (!now && B.g.visible) { B.g.visible = false; B.fast = 1; if (this.show) { this.show = false; this.rev = 1.1; } if (this.held) { this.want = this.held; this.held = null; this.putCar(); } this.dirty = this.sun.shadow.needsUpdate = true; } if (now !== B.g.visible) { B.g.visible = now; this.sun.shadow.needsUpdate = true; } if (this.car) this.car.visible = !B.g.visible; const w = B.open || B.act ? 1 : 0; if (B.wide !== w) { B.wide = Math.abs(w - B.wide) < .004 ? w : B.wide + (w - B.wide) * (1 - Math.exp(-dt * 6)); this.dirty = true; } } if (this.spin > 0) { this.ty += dt * this.spin * .8; this.spin -= dt * .75; } const ey = this.ty - this.yaw, ep = this.tp - this.pitch; if (Math.abs(ey) + Math.abs(ep) > 4e-4) { const k = 1 - Math.exp(-dt * 20); this.yaw += ey * k; this.pitch += ep * k; } else if (!this.dirty && !this.rev) return void (this.ms.length = 0); this.dirty = false; if (this.rigAt !== this.yaw) { this.rigAt = this.yaw; this.rig.rotation.y = Math.PI / 2 - this.yaw; if (!this.small || (this.odd = !this.odd) || Math.abs(ey) < .01) this.sun.shadow.needsUpdate = true; }
       if (this.rev && this.car?.visible) { this.rev -= dt; const k = this.rev > .5 ? Math.min(1, (1.1 - this.rev) * 5) : Math.max(0, this.rev * 2); if (this.rev > 0) this.dirty = true; else this.rev = 0; for (const q of this.car.userData.wheels) q.rotation.z -= dt * 55 * k; this.car.position.y = this.car.userData.spec.cg[1] * .001 + (this.rev ? Math.random() * .0005 * k : 0); if (!this.revved) { this.revved = 1; this.snd?.('spin'); } if (!this.rev) this.revved = 0; }
       this.room.spread(B?.wide || 0); const [vw, vh] = this.vis || [1, 1], a = vw / vh, D = (.43 * Math.max(1, 1.22 / a) + .02) * (this.near || 1), C = this.cam, k = B?.wide || 0, A = this.aimed ??= { x: 0, z: 0, w: 400, h: 300 }, th = Math.tan(13 * Math.PI / 180), DW = Math.max(A.h / 2 * (.35 + .65 * Math.sin(this.pitch)) / th, A.w / 2 / th / a) * .00108 * (this.near || 1), R0 = D + (DW - D) * k; C.fov = 26; C.up.set(0, 1, 0); C.position.set(Math.cos(this.yaw) * Math.cos(this.pitch) * R0 + A.x * .001 * k, Math.sin(this.pitch) * R0 + .034 * (1 - k), Math.sin(this.yaw) * Math.cos(this.pitch) * R0 + A.z * .001 * k); C.lookAt(A.x * .001 * k, .034 * (1 - k), A.z * .001 * k); C.updateProjectionMatrix(); C.updateMatrixWorld(); this.r.render(this.garage, C); this.onDraw?.();

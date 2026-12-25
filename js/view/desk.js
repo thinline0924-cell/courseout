@@ -18,7 +18,7 @@ export class Desk {
   // カプセルを引く(gacha.js)
   openCaps(list, cfg, on) { openCaps(this, list, cfg, on); }
   // 部屋の明るさ。0: いつもの机、1: 暗くした店先
-  mood(k, set) { if (set) { this.haze = this.scene.background.clone(); return; } const h = this.haze; if (!h) return; this.scene.background.copy(h).lerp(new THREE.Color('#08070b'), k); this.scene.fog.color.copy(this.scene.background); this.scene.environmentIntensity = .62 - .34 * k; this.hemi.intensity = .9 - .72 * k; this.sun.intensity = 2 - .5 * k; if (this.top) this.top.children.forEach(q => { if (q.material.color) { q.userData.c ??= q.material.color.clone(); q.material.color.copy(q.userData.c).multiplyScalar(1 - .7 * k); } }); if (!k) this.haze = null; }
+  mood(k, set, l = k) { if (set) { this.haze = this.scene.background.clone(); return; } const h = this.haze; if (!h) return; this.scene.background.copy(h).lerp(new THREE.Color('#08070b'), k); this.scene.fog.color.copy(this.scene.background); this.scene.environmentIntensity = .62 - .34 * l; this.hemi.intensity = .9 - .72 * l; this.sun.intensity = 2 - .5 * l; if (this.top) this.top.children.forEach(q => { if (q.material.color) { q.userData.c ??= q.material.color.clone(); q.material.color.copy(q.userData.c).multiplyScalar(1 - .86 * k); } }); if (!k) this.haze = null; }
   clear() { this.mood(0); this.skip = null; this.multi = false; this.idle = 0; this.jolt = 0; disposeCar(this.root); this.scene.add(this.root); this.root.clear(); this.anim = []; this.step = -1; this.p = 0; this.goal = null; this.yaw = this.pit = 0; this.free = false; this.spin = null; this.kind = ''; this.tick = null; this.tap = null; }
   // 時間で動かす: f(0→1)
   run(d, dur, f, end) { this.anim.push({ t: -d, dur, f, end }); }

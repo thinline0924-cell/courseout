@@ -5,7 +5,7 @@ import { sin, cos } from './num.js';
 export const TILT = [['水平', 0, 0], ['前から', -9, 0], ['後ろから', 9, 0], ['横から', 0, 11]], HIGH = [30, 60, 100];
 let flat = null;
 // 台はコースの床より硬いので、タイヤの跳ね返りは強めに出る。手を離した勢いで、重りは支柱の少し上から落ちる
-const HARD = .3, LAG = .007;
+const HARD = .25, LAG = .007;
 // spec: 車、mm: 床から車輪までの高さ、k: 落とし方。コマは 1/125 秒ごと
 export function drop(spec, mm = 60, k = 0, max = 2.4) {
   flat ??= buildTrack('SSLLSSLL', 1); const c = new Car({ ...spec, zt: spec.zt * HARD }, flat, 0, 1), [, p, r] = TILT[k], rad = Math.PI / 360, a = p * rad, b = r * rad; c.held = false; c.power = false; for (const d of c.damp) d.z = Math.min(d.st, LAG);

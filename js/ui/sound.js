@@ -9,10 +9,25 @@ const MAT = {
   course: { m: [[176, .06, .8], [312, .05, 1], [585, .034, .8], [1180, .018, .5], [2240, .01, .3]], n: [1300, .012, 1] }, // コースの板。中が空洞で低く響く
   metal: { m: [[2930, .07, .6], [4170, .1, 1], [5960, .07, .7], [8230, .04, .4]], n: [6400, .003, .7] },
   desk: { m: [[96, .05, 1], [168, .04, .8], [285, .02, .4]], n: [420, .014, .8] }, // 机と、下のマット
+  sheet: { m: [[214, .045, .5], [388, .06, .9], [702, .05, .7], [1310, .034, .5], [2460, .02, .3], [4080, .01, .16]], n: [2300, .007, .7] }, // 工具箱の鋼板。薄く、少しだけ鳴る
+  key: { m: [[860, .007, .8], [1720, .006, .7], [3180, .004, .5]], n: [2500, .003, 1] }, // 押しボタンの底づき
+  card: { m: [[330, .012, .35], [610, .008, .25]], n: [3800, .012, .9] }, // 厚紙
+  coin: { m: [[3480, .11, .5], [5230, .16, .9], [7410, .1, .7], [9620, .05, .35]], n: [7000, .002, .5] },
   rubber: { m: [[142, .03, .9], [236, .022, .6]], n: [760, .016, .9] },
 };
 // 音の組み立て。[材料, 何秒後, 大きさ, 高さの倍率]。'~' は擦れる雑音 [~, 始まり, 長さ, Hz, 終わりのHz, 大きさ]、'^' はきしみ(同じ並び)
 const FX = {
+  // 画面の押し心地。押し込む音と戻る音を、別々に置く
+  key: [['key', 0, .62, .95], ['key', .046, .26, 1.22]], // ふつうの押しボタン
+  push: [['desk', 0, .5, 1.5], ['key', 0, .8, .72], ['sheet', .003, .28, 1.05], ['key', .07, .34, .98], ['metal', .072, .035, .8]], // 大きなスイッチ
+  drawer: [['~', 0, .075, 620, 1500, .13], ['key', 0, .34, .8], ['sheet', .07, .5, .92], ['desk', .072, .34, 1.3]], // 引き出し
+  tab: [['~', 0, .035, 3000, 5200, .1], ['card', .026, .8, 1.05]], // 見出しの札をめくる
+  paper: [['~', 0, .09, 2600, 5400, .13], ['card', .078, .5, .9]],
+  shut: [['~', 0, .06, 4200, 2000, .09], ['card', .05, .5, .8], ['sheet', .056, .18, .8]],
+  set: [['desk', 0, .9, 1.05], ['rubber', 0, .8, 1.1], ['shell', .004, .5, 1.05], ['chip', .012, .3, .95], ['metal', .006, .05, .8]], // 車を机に置く
+  start: [['desk', 0, .9, .9], ['key', 0, .9, .6], ['sheet', .004, .5, .8], ['key', .09, .5, .9], ['^', .1, .34, 60, 210, .07], ['~', .1, .34, 500, 1500, .05]], // 電源を入れる
+  coin: [['coin', 0, .3, 1], ['coin', .055, .24, 1.13], ['card', .01, .3, 1], ['coin', .13, .1, .94]],
+  stamp: [['desk', 0, 1.1, .95], ['card', 0, .9, .7], ['rubber', .002, .7, .9], ['key', .1, .2, .8]],
   // 走行
   wall: [['course', 0, .8, 1.25], ['chip', 0, .55, .9], ['shell', .003, .4, 1.1], ['metal', 0, .1, .9]],
   seam: [['course', 0, .7, 1.55], ['chip', 0, .22, .7]],
@@ -55,7 +70,7 @@ const FX = {
   bag: Array.from({ length: 30 }, (_, i) => ['~', i * .02 + Math.sin(i * 7) * .008 + .008, .014 + (i * 7 % 5) * .004, 4600 + Math.sin(i * 4.3) * 1500, 5600, .16 + Math.sin(i * 2.9) * .1]),
 };
 // 小さな部品の音は、そのままでは走行音より弱いので持ち上げる
-const LV = { pick: 1.5, snap: 1.8, axle: 1.9, roller: 2, plate: 1.7, body: 1.15, shaft: 1.2, damp: 1.3, put: .9, sponge: .8 };
+const LV = { key: .85, push: 1.05, drawer: .95, tab: .9, paper: .85, shut: .8, coin: .8, pick: 1.5, snap: 1.8, axle: 1.9, roller: 2, plate: 1.7, body: 1.15, shaft: 1.2, damp: 1.3, put: .9, sponge: .8 };
 const SLOT = { fr: 'roller', rr: 'roller', fu: 'roller', ru: 'roller', ms: 'roller', fb: 'sponge', rb: 'sponge', stay: 'plate', euro: 'plate', flap: 'plate', stab: 'snap', chassis: 'plate' };
 export const fitSound = slot => SLOT[slot] || (FX[slot] ? slot : 'snap');
 
@@ -74,7 +89,7 @@ export class Sound {
   constructor() { this.on = true; this.cars = []; this.bank = {}; }
   boot() {
     if (this.ac) { if (this.ac.state !== 'running') this.ac.resume?.(); return; } try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } this.wire(this.ac);
-    const L = Object.keys(FX), next = () => { const n = L.shift(); if (!n) return; this.wave(n); setTimeout(next, 90); }; setTimeout(next, 400); // 手が空いたときに、少しずつ焼いておく
+    for (const k of ['key', 'drawer', 'push', 'tab']) this.wave(k); const L = Object.keys(FX), next = () => { const n = L.shift(); if (!n) return; this.wave(n); setTimeout(next, 90); }; setTimeout(next, 400); // 手が空いたときに、少しずつ焼いておく
   }
   wire(a) {
     this.ac = a; const c = a.createDynamicsCompressor(); c.threshold.value = -16; c.knee.value = 10; c.ratio.value = 5; c.attack.value = .003; c.release.value = .14; this.mix = a.createGain(); this.mix.gain.value = .9; this.out = a.createGain(); this.out.gain.value = this.on ? .85 : 0; this.mix.connect(c).connect(this.out).connect(a.destination);
@@ -115,7 +130,9 @@ export class Sound {
   wave(n) { const b = this.bank[n]; if (b) return b; const a = this.ac, d = synth(a.sampleRate, FX[n]), u = a.createBuffer(1, d.length, a.sampleRate); u.getChannelData(0).set(d); return this.bank[n] = u; }
   play(n, g = 1, rate = 1, to = this.mix, at = 0) { const a = this.ac; if (!a || !FX[n]) return; const s = a.createBufferSource(), k = a.createGain(); s.buffer = this.wave(n); s.playbackRate.value = rate; k.gain.value = g; s.connect(k).connect(to); if (to === this.mix) { const r = a.createGain(); r.gain.value = .45; k.connect(r).connect(this.room); } s.start(a.currentTime + at); }
   // 組み立てや開封の音
-  fx(n) { if (n === 'spin') return this.spin(); this.play(n, .85 * (LV[n] || 1), .95 + Math.random() * .1); }
+  // 押した物に合った音を鳴らす。押した結果の音(部品がはまる音など)がすぐ鳴るときは、そちらに譲る
+  tap(b) { const a = b.dataset.a || '', L = b.classList, n = L.contains('dr') || L.contains('race1') ? 'drawer' : L.contains('go') || L.contains('spin') ? 'push' : b.closest('#nav,.gtabs,.tabs,.stab') ? 'tab' : /^(shut|leave|quit|labclose|back)$/.test(a) ? 'shut' : L.contains('crs') || b.closest('.hints,.chals,.list,summary') || a === 'regopen' ? 'paper' : 'key'; this.pend = n; queueMicrotask(() => { if (this.pend) { this.play(n, .85 * (LV[n] || 1), .98 + Math.random() * .04); this.pend = null; } }); }
+  fx(n, g = 1) { this.pend = null; if (n === 'spin') return this.spin(); this.play(n, .85 * g * (LV[n] || 1), .95 + Math.random() * .1); }
   // 組み上がった車のスイッチを一瞬入れて、回るのを確かめる
   spin(rev = 235, len = .62) {
     const a = this.ac; if (!a) return; const t = a.currentTime, m = a.createOscillator(), w = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain(), h = a.createGain(); m.setPeriodicWave(this.wMotor); w.setPeriodicWave(this.wGear); f.type = 'lowpass'; f.frequency.value = 2100; m.connect(f).connect(g); w.connect(h).connect(g); h.gain.value = .5; g.connect(this.mix); g.connect(this.room);

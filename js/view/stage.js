@@ -143,6 +143,11 @@ export class Stage {
   env(v) { return this.envs[v] ??= envMap(this.r, v); }
   // 描いてためてある影と映り込みは、画面の裏に回っている間に端末が捨てることがある。戻ってきたら作り直す
   worlds() { return [this.garage, this.desk?.scene, this.shop?.scene, this.town?.scene, this.booth?.scene, this.scene].filter(Boolean); }
+  // スマホのメモリは少ないので、離れた場所の形と絵は描画側から降ろす。元は残るので、戻れば送り直される
+  rest() {
+    const S = this.mode === 'race' ? this.scene : this.mode === 'garage' ? this.garage : this[this.mode]?.scene, P = this.seen; if (!S || S === P) return; this.seen = S; if (!P || !this.small || !this.worlds().includes(P)) return;
+    P.traverse(o => { if (!o.isMesh && !o.isPoints && !o.isSprite && !o.isLine) return; o.geometry?.dispose(); for (const m of [].concat(o.material)) for (const t of Object.values(m)) if (t?.isTexture && !t.isRenderTargetTexture) t.dispose(); });
+  }
   relight() { for (const S of this.worlds()) S.traverse(o => { if (o.isLight && o.castShadow) o.shadow.needsUpdate = true; }); this.dirty = true; }
   revive() { this.lost = false; const old = this.envs, L = Object.keys(old); this.envs = {}; const to = new Map(L.map(v => [old[v], this.env(v)])); for (const S of this.worlds()) if (S.environment) S.environment = to.get(S.environment) || (S === this.scene ? this.env(this.venueId) : S.environment); this.relight(); }
   // 見せる範囲(シートに隠れない部分)に合わせる
@@ -172,7 +177,7 @@ export class Stage {
     this.pins = race.cars.map(c => { const p = new THREE.Mesh(new THREE.ConeGeometry(.02, .045, 4), new THREE.MeshBasicMaterial({ color: LANE_COLORS[c.lane], toneMapped: false, depthTest: false, transparent: true })); p.rotation.x = Math.PI; p.renderOrder = 9; p.visible = false; S.add(p); return p; });
     this.snap = true; this.focus = 0; this.follow = null; this.oy = this.op = 0; this.hold = false; this.was = 0; this.top = 1; this.ms.length = 0; return this.r.compileAsync(S, this.cam).catch(() => { });
   }
-  closeRace() { if (!this.scene) return; this.scene.traverse(o => { if (o.isMesh) { if (!o.geometry.userData.keep) o.geometry.dispose(); for (const m of [].concat(o.material)) { if (m.map && !m.map.userData.keep) m.map.dispose(); } if (o.dispose) o.dispose(); } if (o.isLight && o.shadow?.map) o.shadow.map.dispose(); }); this.fx?.free(); this.trail?.free(); this.trail = null; this.fx = this.set = this.tv = this.sky = null; this.scene = null; this.cars = null; this.race = null; this.wasOver = undefined; this.inset = {}; }
+  closeRace() { if (!this.scene) return; this.scene.traverse(o => { if (o.isMesh) { if (!o.geometry.userData.keep) o.geometry.dispose(); for (const m of [].concat(o.material)) for (const t of Object.values(m)) if (t?.isTexture && !t.isRenderTargetTexture && !t.userData.keep) t.dispose(); if (o.dispose) o.dispose(); } if (o.isLight && o.shadow?.map) o.shadow.map.dispose(); }); this.fx?.free(); this.trail?.free(); this.trail = null; this.fx = this.set = this.tv = this.sky = null; this.scene = null; this.cars = null; this.race = null; this.wasOver = undefined; this.inset = {}; }
   // 自分の車の後ろに光を引く
   tail(kind, i) { this.trail?.free(); this.trail = kind && this.race?.cars[i] ? new Trail(this.scene, kind) : null; this.trailCar = i; }
   syncCars(dt) {
@@ -255,7 +260,7 @@ export class Stage {
     const k = cut && kind !== 'go' ? 1 : 1 - Math.exp(-dt * 5); this.eye.lerp(this.goal, k); this.look.lerp(this.aimAt, k); this.fov = cut && kind !== 'go' ? fov : this.fov + (fov - this.fov) * k; C.position.copy(this.eye); C.lookAt(this.look); C.fov = this.fov; C.updateProjectionMatrix(); this.snap = this.top2; if (kind === 'go' && !this.top2) { this.tv.kind = 'low'; this.tv.age = 0; this.tv.dur = 2.4; }
   }
   // raw: 前のコマからの実際の間隔(ミリ秒)。止まっている画面は描かない
-  render(dt, raw = 0) { if (this.mode !== 'shop') { this.cam.near = .01; this.cam.far = 60; } if (this.mode === 'race') this.sky?.step(dt, this.cam);
+  render(dt, raw = 0) { if (this.mode !== 'shop') { this.cam.near = .01; this.cam.far = 60; } if (this.mode === 'race') this.sky?.step(dt, this.cam); this.rest();
     if (raw) this.pace(raw); // 解像度を変えると画面が消えるので、描く前に決める
     if (this.mode === 'desk') { const mv = this.desk.update(Math.min(dt, .05)); if (!mv && !this.dirty) return void (this.ms.length = 0); this.dirty = false; const h = stance(this.desk.scene); if (h !== this.deskH) { this.deskH = h; this.desk.sun.shadow.needsUpdate = true; } this.r.render(this.desk.scene, this.cam); }
     else if (this.mode === 'shop') { const mv = this.shop.update(Math.min(dt, .15)); if (!mv && !this.dirty) return void (this.ms.length = 0); this.dirty = false; this.r.render(this.shop.scene, this.cam); }

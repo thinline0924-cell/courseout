@@ -568,7 +568,7 @@ async function restore(t) { const d = await fromCode(t || ''); if (!d) return to
 function useSave(d) { shut(); reset(); try { take(d); } catch { return toast('このセーブデータは読めませんでした'); } if (!st.cars[st.cur]) st.cur = st.cars.findIndex(Boolean); firstCells(st); for (const c of st.cars) if (c) grantCar(st.got, c); save.now(); volume(); show('home'); toast('セーブデータを戻しました'); }
 // ブラウザが「アプリとして入れる」を用意できたときだけ、ボタンを出す
 const inApp = () => navigator.standalone || matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches; let askApp = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); askApp = e; });
-let app = null; let ready = false; document.addEventListener('visibilitychange', () => { snd.sleep(document.hidden); if (!document.hidden) setTimeout(() => { if (stage?.lost && !document.hidden) { save.now(); location.reload(); } }, 4000); }); // 描画が戻ってこない端末では、読み込み直す
+let app = null; let ready = false; const rescue = () => setTimeout(() => { if (stage?.lost && !document.hidden) { save.now(); location.reload(); } }, 4000); document.addEventListener('visibilitychange', () => { snd.sleep(document.hidden); if (!document.hidden) rescue(); }); // 描画が戻ってこない端末では、読み込み直す
 function begin() { if (!ready || view !== 'title') return; snd.boot(); snd.fx('start'); keepSave(); main.classList.add('bye'); view = 'leaving'; setTimeout(() => show('home'), 200); }
 const volume = () => { const f = k => STEP[st[k] ?? (st.mute ? 0 : 2)]; snd.music.level(f('vbgm')); snd.level(f('vse')); };
 async function boot() {
@@ -577,7 +577,7 @@ async function boot() {
   await new Promise(r => setTimeout(r, 30));
   try { stage = new Stage($('#stage')); } catch (e) { main.innerHTML = '<p class="tt">この端末では立体表示(WebGL)が使えないため、遊べません。別のブラウザで開いてください。</p>'; return; }
   stage.quality(st.q, st.q === 'auto' ? st.qs : 0); stage.onScale = v => { st.qs = +v.toFixed(3); save(); };
-  stage.onDraw = () => { if (view === 'garage') seatTags(); }; stage.onTap = k => { if (!atCar() || !k || lab) return; snd.boot(); if (k === '@case') return goCase(); if (k === '@kit') return unbox(KITS[car().body]); act.part({ v: k }); save(); }; stage.onSpot = k => { if (view !== 'home') return; snd.boot(); snd.fx('spot'); toSpot(k); };
+  stage.cv.addEventListener('webglcontextlost', rescue); stage.onDraw = () => { if (view === 'garage') seatTags(); }; stage.onTap = k => { if (!atCar() || !k || lab) return; snd.boot(); if (k === '@case') return goCase(); if (k === '@kit') return unbox(KITS[car().body]); act.part({ v: k }); save(); }; stage.onSpot = k => { if (view !== 'home') return; snd.boot(); snd.fx('spot'); toSpot(k); };
   stage.snd = (n, g) => { snd.fx(n, g); if (st.buzz !== 0 && /^(body|motor|bat|gear|tire|rim|plate|damp|snap)$/.test(n)) navigator.vibrate?.(9); }; await loadBody(TABLES.body[car().body].id); flushPaint(); stage.showCar(assemble(car())); room(); await stage.warm(); requestAnimationFrame(frame); ready = true; for (const n of ['ui', 'main', 'town']) snd.music.get(n).catch(() => { });
   addEventListener('hashchange', () => { if (hashCode() && !party && !run) show('net'); }); if (hashCode()) show('net'); else main.innerHTML = titleHtml(true);
   // 日付が変わったら、開いたままの画面も新しくする

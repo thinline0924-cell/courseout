@@ -38,7 +38,9 @@ export function cover(id, lift, k = 1) {
 
 // ---- 塗装。真上から柄を、横からシールを投影する ----
 const LINE = '"Reggae One","Hiragino Kaku Gothic StdN","Yu Gothic",sans-serif', texCache = new Map();
-const T = (key, w, h, draw) => { if (texCache.has(key)) return texCache.get(key); const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData.keep = 1; texCache.set(key, t); return t; };
+// 塗装の絵は1枚8MBある。最近使った分だけ残し、あふれたら捨てる。まだ使っている車があれば、次に描くとき three が送り直す
+const ROOM = Math.min(globalThis.innerWidth ?? 999, globalThis.innerHeight ?? 999) < 600 ? 6 : 16;
+const T = (key, w, h, draw) => { const old = texCache.get(key); if (old) { texCache.delete(key); texCache.set(key, old); return old; } while (texCache.size >= ROOM) { const [k, o] = texCache.entries().next().value; texCache.delete(k); o.userData.keep = 0; o.dispose(); } const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.userData.keep = 1; texCache.set(key, t); return t; };
 export function paintTop(m, name, plain, bare) {
   return T(['t', m.c1, m.c2, m.pat, PATTERNS[m.pat] === 'ビッグナンバー' ? m.num : '', plain ? 1 : 0, m.pat === 7 || m.pat === 22 ? m.c3 : 0, bare ? 1 : 0].join(), 2048, 928, g => {
     g.scale(4, 4); const A = PAINTS[m.c1][0], B2 = PAINTS[m.c2][0], W2 = 512, H = 232, M2 = H / 2, p = plain ? 'なし' : PATTERNS[m.pat]; g.fillStyle = A; g.fillRect(0, 0, W2, H); g.fillStyle = B2;

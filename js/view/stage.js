@@ -6,12 +6,16 @@ import { loadBody, hasBody } from './bodies.js';
 import { buildVenue } from './venue.js';
 import { Desk } from './desk.js';
 import { Bench } from './bench.js';
+import { dress } from './dress.js';
+import { Atelier } from './atelier.js';
+import { Fx } from './fx.js';
+import { Director } from './director.js';
 import { boxArt, kitBox, packMesh } from './boxes.js';
 import { TABLES, DEFAULT, assemble, sanitize } from '../data/parts.js';
-import { trackMesh, startGate, lights, envMap, workbench, VENUES, LANE_COLORS } from './world.js';
+import { trackMesh, startGate, lights, envMap, VENUES, LANE_COLORS } from './world.js';
 
 const V3 = THREE.Vector3, tmp = new V3(), tmp2 = new V3(), tmp3 = new V3(), Q = new THREE.Quaternion();
-export const CAMS = ['俯瞰', '俯瞰で追う', '追走', '中継', '車載'];
+export const CAMS = ['中継', '追走', '車載', '俯瞰', '俯瞰で追う'];
 
 const MM = new THREE.Matrix4(), blob = {}; let dark; const shade = () => dark ??= (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 96; const g = c.getContext('2d'); g.filter = 'blur(7px)'; g.fillStyle = 'rgba(0,0,0,.62)'; g.fillRect(16, 26, 96, 44); g.fillStyle = 'rgba(0,0,0,.5)'; for (const x of [32, 88]) for (const y of [16, 66]) g.fillRect(x - 9, y, 20, 14); const t = new THREE.CanvasTexture(c); t.userData.keep = 1; return t; })();
 export class Stage {
@@ -20,8 +24,10 @@ export class Stage {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.r.debug.checkShaderErrors = /localhost|127\.0/.test(location.hostname) && /[?&]dev/.test(location.search); this.r.shadowMap.enabled = true; this.dirty = true; this.scale = 1; this.quality('auto'); this.r.shadowMap.type = this.small ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; this.r.toneMapping = THREE.NeutralToneMapping; this.r.toneMappingExposure = 1;
     this.cam = new THREE.PerspectiveCamera(32, 1, .01, 60); this.envs = {}; this.mode = ''; this.camMode = 0; this.slow = 0;
-    this.garage = new THREE.Scene(); this.garage.background = new THREE.Color('#1f6b52'); this.garage.add(workbench(), this.lamp = lights(null, null, false)); this.sun = this.lamp.children.find(q => q.isDirectionalLight); this.sun.shadow.autoUpdate = false; this.yaw = this.ty = .2; this.pitch = this.tp = .42; this.spin = 1;
-    this.look = new V3(); this.eye = new V3();
+    this.garage = new THREE.Scene(); this.garage.background = new THREE.Color('#2a1a0e'); this.garage.fog = new THREE.Fog('#2a1a0e', 1, 3.2);
+    // 机と灯りは、いつも画面の正面を向く。指で回すと、車だけが回って見える
+    this.rig = new THREE.Group(); { const l = this.sun = new THREE.DirectionalLight('#fff0d8', 3), c = l.shadow.camera, R = .43; l.position.set(-.34, .86, .42); l.castShadow = true; l.shadow.autoUpdate = false; c.left = c.bottom = -R; c.right = c.top = R; c.near = .1; c.far = 2.4; l.target.position.set(0, 0, -.09); l.shadow.mapSize.setScalar(this.small ? 1536 : 2560); l.shadow.bias = -.0004; l.shadow.normalBias = .0008; this.rig.add(l, l.target, new THREE.HemisphereLight('#fff4e2', '#6a4a30', .75)); } this.room = new Atelier(this); this.rig.add(this.room.g); this.garage.add(this.rig); this.yaw = this.ty = .2; this.pitch = this.tp = .3; this.spin = 1;
+    this.look = new V3(); this.eye = new V3(); this.goal = new V3(); this.aimAt = new V3(); this.fov = 40;
     const pt = new Map(); let gap = 0; const zoom = k => { this.dirty = true; if (this.mode === 'garage') this.near = Math.max(.55, Math.min(1.5, (this.near || 1) / k)); else this.zoom = Math.max(1, Math.min(6, this.zoom * k)); };
     canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0014)); }, { passive: false });
     canvas.addEventListener('pointerdown', e => { pt.set(e.pointerId, e); gap = 0; });
@@ -29,16 +35,21 @@ export class Stage {
     for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, e => { pt.delete(e.pointerId); gap = 0; });
     let drag = null, moved = 0, vx = 0, vy = 0, vt = 0; canvas.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; moved = 0; this.spin = 0; vx = vy = 0; canvas.setPointerCapture(e.pointerId); });
     canvas.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag[0], dy = e.clientY - drag[1]; drag = [e.clientX, e.clientY]; moved += Math.abs(dx) + Math.abs(dy); if (this.mode === 'desk') { this.dirty = true; this.desk.drag(dx, dy); } else if (this.mode === 'garage') { const n = e.timeStamp, q = Math.max(1, n - vt); vt = n; vx += (dx / q - vx) * .4; vy += (dy / q - vy) * .4; this.turn(dx, dy); } else { this.oy = (this.oy || 0) + dx * .008; this.op = Math.max(-.3, Math.min(.5, (this.op || 0) + dy * .003)); } });
-    const up = e => { this.dirty = true; if (this.mode === 'garage' && drag && e.timeStamp - vt < 60) this.turn(vx * 130, vy * 60); if (this.mode === 'desk' && drag) { if (moved < 8) { if (this.desk.free) this.desk.tap?.(e.clientX / this.w * 2 - 1, 1 - e.clientY / this.h * 2); else this.desk.auto(); } else this.desk.release(); } if (this.mode === 'garage' && drag && moved < 8 && e.type === 'pointerup') this.onTap?.(this.touch(e.clientX, e.clientY)); drag = null; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+    const up = e => { this.dirty = true; if (this.mode === 'garage' && drag && e.timeStamp - vt < 60) this.turn(vx * 130, vy * 60); if (this.mode === 'desk' && drag) { if (moved < 8) { if (this.desk.free) this.desk.tap?.(e.clientX / this.w * 2 - 1, 1 - e.clientY / this.h * 2); else this.desk.auto(); } else this.desk.release(); } if (this.mode === 'garage' && drag && moved < 8 && e.type === 'pointerup') this.onTap?.(this.prop(e.clientX, e.clientY) || this.touch(e.clientX, e.clientY)); drag = null; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   }
+  get top2() { return this.camMode > 2; }
   turn(dx, dy) { this.ty += dx * .009; this.tp = Math.max(.08, Math.min(1.35, this.tp + dy * .006)); if (this.bench?.open) { const c = this.front(); this.ty = Math.max(c - .6, Math.min(c + .6, this.ty)); this.tp = Math.max(.62, this.tp); } }
   front() { return Math.PI / 2 + Math.round((this.ty - Math.PI / 2) / (Math.PI * 2)) * Math.PI * 2; }
   // ---- 分解 ----
   bay() { if (!this.bench) { this.bench = new Bench(n => this.snd?.(n)); this.garage.add(this.bench.g); } if (this.car || this.want) this.bench.load(this.want || this.car.userData.spec); return this.bench; }
+  // 机の上の物に触れたか。部品箱なら '@case'、立てかけた箱なら '@kit'
+  prop(x, y) { const [vw, vh] = this.vis || [1, 1], t = this.inset.t || 0, r = new THREE.Raycaster(), b = new THREE.Box3(); if (x > vw || y < t || y > t + vh || this.bench?.open) return null; r.setFromCamera(new THREE.Vector2(x / vw * 2 - 1, 1 - (y - t) / vh * 2), this.view0()); let best = null, bd = 1e9; for (const [k, o] of [['@case', this.room.box], ['@kit', this.room.kb], ['', this.car]]) { if (!o) continue; const p = r.ray.intersectBox(b.setFromObject(o), tmp); if (p) { const d = p.distanceTo(r.ray.origin); if (d < bd) { bd = d; best = k; } } } return best; }
+  // 部品箱の札を付ける画面の位置
+  caseAt() { const o = this.room.box; if (!o || this.bench?.open || !this.vis) return null; const [vw, vh] = this.vis, v = o.localToWorld(tmp.set(-60, 52, 96)); v.project(this.view0()); return v.z > 1 ? null : [(v.x + 1) / 2 * vw, (1 - v.y) / 2 * vh + (this.inset.t || 0)]; }
   touch(x, y) { const [vw, vh] = this.vis || [1, 1], t = this.inset.t || 0; if (x > vw || y < t || y > t + vh) return null; const b = this.bay(); b.g.visible = true; const s = b.hit(x / vw * 2 - 1, 1 - (y - t) / vh * 2, this.view0(), [2 / vw, 2 / vh]); if (!b.open && !b.busy) b.g.visible = false; return s; }
   view0() { const c = this.cam.clone(); c.clearViewOffset(); return c; }
   // 分解をはじめる・もどす。f は Bench の操作
-  work(f) { const b = this.bay(), was = b.open; f(b); if (b.open && !was) { this.back = [this.ty, this.tp]; this.near = 1; this.ty = this.front(); this.tp = 1.12; this.spin = 0; } else if (!b.open && was && this.back) { this.ty = this.front() - Math.PI / 2 + .75; this.tp = .42; } this.dirty = true; }
+  work(f) { const b = this.bay(), was = b.open; f(b); if (b.open && !was) { this.back = [this.ty, this.tp]; this.near = 1; this.ty = this.front(); this.tp = 1.12; this.spin = 0; } else if (!b.open && was && this.back) { this.ty = this.front() - Math.PI / 2 + .75; this.tp = .3; } this.dirty = true; }
   // 机全体を見るか、選んだ部品のまわりに寄るか(せまい画面)
   aim(slot) { const F = this.bench.field, s = slot && this.bench.spot[slot]; this.goalAim = s ? { x: s[0] * .8, z: s[1] * .86 + 6, w: slot === 'body' || slot === 'chassis' ? 200 : 150, h: slot === 'stay' || slot === 'body' ? 150 : 110 } : { x: 0, z: F.z, w: F.w, h: F.h }; this.dirty = true; }
   // 部品の置き場所を画面の座標に
@@ -69,9 +80,9 @@ export class Stage {
   shoot(w, h, s, c) { this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.r.render(s, c); }
   unshoot() { this.r.setPixelRatio(this.dpr); this.r.setSize(this.w || 300, this.h || 200, false); }
   // 店の棚に並べる写真
-  async shelfShot(q, cfg, w = q.kind === 'kit' ? 380 : 220, h = q.kind === 'kit' ? 250 : 380) {
-    const kit = q.kind === 'kit', o = kit ? kitBox(boxArt(this, q)).g : packMesh(q, cfg), s = new THREE.Scene(); s.background = kit ? null : this.peg ??= (() => { const c = document.createElement('canvas'); c.width = 220; c.height = 380; const g = c.getContext('2d'); g.fillStyle = '#c3cbc6'; g.fillRect(0, 0, 220, 380); for (let y = 0; y < 9; y++) for (let x = 0; x < 5; x++) { const X = 22 + x * 44, Y = 21 + y * 42.2; g.fillStyle = '#eef2ef'; g.beginPath(); g.arc(X + 1, Y + 1.4, 4.4, 0, 7); g.fill(); g.fillStyle = '#5d6863'; g.beginPath(); g.arc(X, Y, 4, 0, 7); g.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })(); s.environment = this.env('studio'); s.environmentIntensity = kit ? .8 : .95; s.add(new THREE.HemisphereLight('#fff', '#ccc', kit ? 1.2 : 1.6)); const l = new THREE.DirectionalLight('#fff', kit ? 1.6 : 1.9); l.position.set(-60, 160, 170); s.add(l, o); this.selfShade(l, 130); l.shadow.camera.far = 500; l.shadow.bias = -.002; l.shadow.normalBias = .5;
-    const c = new THREE.PerspectiveCamera(kit ? 13.5 : 15, w / h, 10, 4000); if (kit) { o.rotation.y = -.3; c.position.set(0, 560, 520); c.lookAt(0, 14, 4); } else { o.rotation.y = -.16; c.position.set(0, 0, 640); c.lookAt(0, -36, 0); const hk = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 46, 12).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#e8eaec', metalness: 1, roughness: .2 })); hk.position.set(0, 27.4, 6); hk.castShadow = true; s.add(hk); const wl = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ opacity: .3 })); wl.position.z = -16; wl.receiveShadow = true; s.add(wl); }
+  async shelfShot(q, cfg, w = q.kind === 'kit' ? 600 : 220, h = q.kind === 'kit' ? 430 : 380) {
+    const kit = q.kind === 'kit', o = kit ? kitBox(boxArt(this, q)).g : packMesh(q, cfg), s = new THREE.Scene(); s.background = kit ? null : this.peg ??= (() => { const c = document.createElement('canvas'); c.width = 220; c.height = 380; const g = c.getContext('2d'); g.fillStyle = '#c3cbc6'; g.fillRect(0, 0, 220, 380); for (let y = 0; y < 9; y++) for (let x = 0; x < 5; x++) { const X = 22 + x * 44, Y = 21 + y * 42.2; g.fillStyle = '#eef2ef'; g.beginPath(); g.arc(X + 1, Y + 1.4, 4.4, 0, 7); g.fill(); g.fillStyle = '#5d6863'; g.beginPath(); g.arc(X, Y, 4, 0, 7); g.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })(); s.environment = this.env('studio'); s.environmentIntensity = kit ? .28 : .95; s.add(new THREE.HemisphereLight('#fff', '#ccc', kit ? 2.3 : 1.6)); const l = new THREE.DirectionalLight('#fff', kit ? 1.5 : 1.9); l.position.set(-60, 160, 170); s.add(l, o); this.selfShade(l, 130); l.shadow.camera.far = 500; l.shadow.bias = -.002; l.shadow.normalBias = .5;
+    const c = new THREE.PerspectiveCamera(kit ? 12.6 : 15, w / h, 10, 4000); if (kit) { o.rotation.y = -.13; c.position.set(20, 690, 414); c.lookAt(1, 14, 3); } else { o.rotation.y = -.16; c.position.set(0, 0, 640); c.lookAt(0, -36, 0); const hk = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 46, 12).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#e8eaec', metalness: 1, roughness: .2 })); hk.position.set(0, 27.4, 6); hk.castShadow = true; s.add(hk); const wl = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ opacity: .3 })); wl.position.z = -16; wl.receiveShadow = true; s.add(wl); }
     const u = await this.capture(s, c, w, h); l.shadow.map?.dispose(); disposeCar(o); return u;
   }
   env(v) { return this.envs[v] ??= envMap(this.r, v); }
@@ -87,7 +98,7 @@ export class Stage {
   openRace(track, race, course) {
     this.closeRace(); const S = this.scene = new THREE.Scene(), v = course.venue || 'gym'; this.track = track; this.race = race; this.mode = 'race';
     S.background = new THREE.Color(VENUES[v].sky);  S.environmentIntensity = v === 'night' ? .7 : .55; S.fog = new THREE.Fog(VENUES[v].sky, 13, 34);
-    this.venue = buildVenue(v, track.box, track); this.zoom = 1; this.over = null; S.add(trackMesh(track, v, this.lite || this.small), this.venue, this.lamp2 = lights(v, track.box, this.small || this.lite)); this.gate = startGate(course.name, track.half); S.add(this.gate);
+    this.venue = buildVenue(v, track.box, track); this.zoom = 1; this.over = null; S.add(trackMesh(track, v, this.lite || this.small), this.venue, this.set = dress(track, v, course.name, this.lite || this.small), this.lamp2 = lights(v, track.box, this.small || this.lite)); this.gate = startGate(course.name, track.half); S.add(this.gate); this.fx = new Fx(S, this.lite || this.small); this.tv = new Director(track); this.jolt = 0; this.airs = race.cars.map(() => 0); this.clack = race.cars.map(() => 0);
     // 映り込みは、いま組んだ会場をコースの中から撮ったものを使う
     if (this.lite || this.small) S.environment = this.env(v); else { const b = track.box, p = new THREE.PMREMGenerator(this.r), sh = this.r.shadowMap.enabled; this.refl?.dispose(); S.environment = this.env(v); this.r.shadowMap.enabled = false; this.refl = p.fromScene(S, .015, .05, 40, { position: new V3((b.x0 + b.x1) / 2, .5, (b.z0 + b.z1) / 2) }); this.r.shadowMap.enabled = sh; S.environment = this.refl.texture; p.dispose(); }
     this.cars = race.cars.map(c => { const m = buildCar(c.spec, false, true); m.traverse(q => { q.castShadow = false; }); S.add(m); m.userData.roll = 0; const b = new THREE.Mesh(blob.g ??= new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shade(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); b.geometry.userData.keep = 1; b.scale.set(.178, 1, .118); S.add(b); m.userData.blob = b; return m; });
@@ -97,12 +108,9 @@ export class Stage {
     for (const l of this.lamp2.children) if (l.shadow && l.isDirectionalLight) { l.shadow.autoUpdate = false; l.shadow.needsUpdate = true; }
     // 俯瞰で車を見つけるための目印
     this.pins = race.cars.map(c => { const p = new THREE.Mesh(new THREE.ConeGeometry(.02, .045, 4), new THREE.MeshBasicMaterial({ color: LANE_COLORS[c.lane], toneMapped: false, depthTest: false, transparent: true })); p.rotation.x = Math.PI; p.renderOrder = 9; p.visible = false; S.add(p); return p; });
-    // 中継カメラの置き場所: コース沿いに約 2.2m おき
-    this.spots = []; const n = track.n, k = Math.max(5, Math.round(track.length / 2.2)), bx = track.box, cx = (bx.x0 + bx.x1) / 2, cz = (bx.z0 + bx.z1) / 2;
-    for (let i = 0; i < k; i++) { const c = track.cen[Math.floor(i / k * n)]; let dx = c.x - cx, dz = c.z - cz; const l = Math.hypot(dx, dz) || 1; const out = i % 3 === 1 ? .5 : .68; this.spots.push(new V3(c.x + dx / l * out, .5 + (i % 3) * .16 + c.y, c.z + dz / l * out)); }
-    this.spot = -1; this.spotT = 0; this.snap = true; this.focus = 0; this.follow = null; this.oy = this.op = 0; this.hold = false; this.was = 0; this.top = 1; this.ms.length = 0; return this.r.compileAsync(S, this.cam).catch(() => { });
+    this.snap = true; this.focus = 0; this.follow = null; this.oy = this.op = 0; this.hold = false; this.was = 0; this.top = 1; this.ms.length = 0; return this.r.compileAsync(S, this.cam).catch(() => { });
   }
-  closeRace() { if (!this.scene) return; this.scene.traverse(o => { if (o.isMesh) { if (!o.geometry.userData.keep) o.geometry.dispose(); for (const m of [].concat(o.material)) { if (m.map && !m.map.userData.keep) m.map.dispose(); } if (o.dispose) o.dispose(); } if (o.isLight && o.shadow?.map) o.shadow.map.dispose(); }); this.scene = null; this.cars = null; this.race = null; this.wasOver = undefined; this.inset = {}; }
+  closeRace() { if (!this.scene) return; this.scene.traverse(o => { if (o.isMesh) { if (!o.geometry.userData.keep) o.geometry.dispose(); for (const m of [].concat(o.material)) { if (m.map && !m.map.userData.keep) m.map.dispose(); } if (o.dispose) o.dispose(); } if (o.isLight && o.shadow?.map) o.shadow.map.dispose(); }); this.fx?.free(); this.fx = this.set = this.tv = null; this.scene = null; this.cars = null; this.race = null; this.wasOver = undefined; this.inset = {}; }
   syncCars(dt) {
     this.race.cars.forEach((c, i) => {
       const m = this.cars[i], u = m.userData, a = this.race.acc; m.position.set(c.x[0] + c.v[0] * a, c.x[1] + c.v[1] * a, c.x[2] + c.v[2] * a); // 計算の刻みの端数ぶん先へ送る
@@ -112,30 +120,41 @@ export class Stage {
       { const t = this.track, k = c.ci * 3, U = tmp.set(t.U[k], t.U[k + 1], t.U[k + 2]), h = tmp2.copy(m.position).sub(tmp3.set(t.P[k], t.P[k + 1], t.P[k + 2])).dot(U), b = u.blob, o = c.out || h < -.02; const y = o ? m.position.y : h; if (o) U.set(0, 1, 0); b.position.copy(m.position).addScaledVector(U, .0016 - y); b.material.opacity = .8 * Math.max(0, 1 - Math.max(0, y - .02) / .16); b.visible = b.material.opacity > .02; tmp2.set(c.R[0], c.R[3], c.R[6]).addScaledVector(U, -(c.R[0] * U.x + c.R[3] * U.y + c.R[6] * U.z)); if (tmp2.lengthSq() > .05) { tmp2.normalize(); tmp3.crossVectors(tmp2, U).normalize(); b.quaternion.setFromRotationMatrix(MM.makeBasis(tmp2, U, tmp3)); } }
     });
   }
+  // 走りに合わせて出る物: 壁に当たった火花、着地のほこり、風の筋
+  play(dt, target) {
+    const F = this.fx, t = this.track, over = this.top2; if (!F) return;
+    this.race.cars.forEach((c, i) => { if (c.parked) return; const X = this.cars[i].position, k = c.ci * 3, me = i === target; this.clack[i] -= dt;
+      if (c.hit > .55 && this.clack[i] <= 0) { this.clack[i] = .1; const L = tmp2.set(t.L[k], t.L[k + 1], t.L[k + 2]), s = Math.sign(tmp3.set(X.x - t.P[k], 0, X.z - t.P[k + 2]).dot(L)) || 1; if (!over) F.spark(tmp3.copy(X).addScaledVector(L, s * .052).addScaledVector(tmp.set(t.T[k], 0, t.T[k + 2]), .05), L.multiplyScalar(-s * .7), Math.min(9, 2 + c.hit * 4 | 0)); if (me) this.jolt = Math.min(1, this.jolt + c.hit * .22); }
+      if (c.air) this.airs[i] += dt; else { if (this.airs[i] > .07 && !over) { F.puff(tmp3.set(X.x, X.y - .012, X.z), Math.min(12, 4 + this.airs[i] * 40 | 0), .45); if (me) this.jolt = Math.min(1.2, this.jolt + this.airs[i] * 3); } this.airs[i] = 0; }
+      if (c.out && c.speed > .6 && Math.random() < dt * 26) { F.puff(tmp3.set(X.x, .01, X.z), 1, .5); if (X.y < .06) F.spark(tmp3.set(X.x, .012, X.z), tmp2.set(-c.v[0], 0, -c.v[2]).multiplyScalar(.3), 2); }
+      if (me && !over && c.speed > 2.2 && !c.out) { const n = (c.speed - 1.6) * dt * 26, D = tmp2.set(t.T[k], t.T[k + 1], t.T[k + 2]); for (let q = 0; q < n; q++) if (q + 1 <= n || Math.random() < n - q) { const e = (Math.random() > .5 ? 1 : -1) * (.09 + Math.random() * .3), f = .1 + Math.random() * .7; F.wind(tmp3.set(X.x + D.x * f + t.L[k] * e, X.y + .02 + Math.random() * .2, X.z + D.z * f + t.L[k + 2] * e), D, .06 + c.speed * .022, .1 + Math.random() * .22); } } });
+    F.step(dt);
+  }
   camera(dt, target) {
     const C = this.cam, c = this.race.cars[target], X = tmp.copy(this.cars[target].position), R = c.R; let fov = 32; const portrait = C.aspect < .9;
     const fwd = tmp2.set(R[0], 0, R[6]); if (fwd.lengthSq() < .01) fwd.set(1, 0, 0); fwd.normalize();
     if (!this.dir || this.snap) this.dir = fwd.clone(); this.dir.lerp(fwd, 1 - Math.exp(-dt * 5)).normalize();
-    const sel = this.camMode, mode = c.out && sel > 1 ? 9 : [3, 4, 1, 0, 2][sel]; let eye, look, rate = 12; const over = sel < 2;
+    const sel = this.camMode, mode = c.out && sel < 3 ? 9 : [0, 1, 2, 3, 4][sel]; let eye, look, rate = 12, lr = 45; const over = sel > 2; if (this.set) this.set.userData.hi.visible = !over;
     if (over !== this.wasOver) { this.wasOver = over; this.inset = over && this.hudInset ? this.hudInset : {}; this.fit(); }
     this.pins.forEach((p, i) => { const q = this.race.cars[i]; p.visible = over && !q.parked; if (!p.visible) return; const d = this.eye.distanceTo(tmp3.set(q.x[0], q.x[1], q.x[2])); p.scale.setScalar(d * (portrait ? .5 : .36)); p.position.set(q.x[0], q.x[1] + .05 + d * (portrait ? .012 : .009), q.x[2]); });
-    if (mode === 1) { const a = this.oy || 0, dx = this.dir.x * Math.cos(a) - this.dir.z * Math.sin(a), dz = this.dir.x * Math.sin(a) + this.dir.z * Math.cos(a), D = portrait ? .72 : .56; eye = new V3(X.x - dx * D, X.y + .3 + (this.op || 0), X.z - dz * D); if (!a && !c.out) { // 走ってきたレーンの上にカメラを置く。真後ろだとコーナーで壁の裏に入る
+    if (mode === 1) { const a = this.oy || 0, dx = this.dir.x * Math.cos(a) - this.dir.z * Math.sin(a), dz = this.dir.x * Math.sin(a) + this.dir.z * Math.cos(a), D = portrait ? .5 : .38, hh = portrait ? .17 : .14; eye = new V3(X.x - dx * D, X.y + hh + (this.op || 0), X.z - dz * D); if (!a && !c.out) { // 走ってきたレーンの上にカメラを置く。真後ろだとコーナーで壁の裏に入る
         const t = this.race.track; let i = c.ci, flat = true; for (let n = 0; n < D / .01 && t.prev[i] !== i; n++) { i = t.prev[i]; if (t.U[i * 3 + 1] < .8) flat = false; }
-        if (flat) eye.set(t.P[i * 3], Math.max(t.P[i * 3 + 1], X.y - .02) + .3 + (this.op || 0), t.P[i * 3 + 2]); else eye.y += .25; }
-      look = new V3(X.x + this.dir.x * .18, X.y + .02, X.z + this.dir.z * .18); fov = 48; rate = 40; }
+        if (flat) eye.set(t.P[i * 3], Math.max(t.P[i * 3 + 1], X.y - .02) + hh + (this.op || 0), t.P[i * 3 + 2]); else eye.y += .25; }
+      look = new V3(X.x + this.dir.x * .2, X.y + .015, X.z + this.dir.z * .2); fov = 56 + Math.min(12, c.speed * 1.9); rate = 40; }
     else if (mode === 2) { eye = new V3(X.x + R[1] * .055 - R[0] * .06, X.y + R[4] * .055 - R[3] * .06, X.z + R[7] * .055 - R[6] * .06); look = eye.clone().add(new V3(R[0], R[3] - .06, R[6])); fov = 74; rate = 60; C.up.set(R[1], R[4], R[7]); }
     else if (mode === 3) { // コースの脇に立って見下ろす。引き具合は全体がちょうど収まるように計算
       const el = Math.max(.5, Math.min(1.45, .98 + (this.op || 0) * 1.6)), a = this.oy || 0; fov = 36; rate = 9;
       const key = [el.toFixed(2), a.toFixed(2), C.aspect.toFixed(2)].join(); if (this.over?.key !== key) this.over = { key, ...this.frameAll(el, a, fov, this.over?.turn) };
       const O = this.over, z = 1 / this.zoom, k = 1 - z; look = new V3(O.c.x * z + X.x * k, X.y * k, O.c.z * z + X.z * k); eye = look.clone().addScaledVector(O.dir, O.d * z);
     } else if (mode === 4) { const a = this.oy || 0, el = Math.max(.5, Math.min(1.5, 1.02 + (this.op || 0) * 1.6)), D = (portrait ? 2.5 : 1.9) / this.zoom; look = new V3(X.x + this.dir.x * .2, X.y, X.z + this.dir.z * .2); eye = look.clone().add(new V3(Math.sin(a) * Math.cos(el) * D, Math.sin(el) * D, Math.cos(a) * Math.cos(el) * D)); fov = 36; rate = 14; }
-    else if (mode === 9) { this.crash ??= { p: new V3(X.x - this.dir.x * .55, X.y + .3, X.z - this.dir.z * .55) }; eye = this.crash.p; look = X.clone(); fov = 40; }
-    else { this.spotT -= dt; let bi = this.spot, bd = 1e9; const ahead = new V3(X.x + this.dir.x * .5, X.y, X.z + this.dir.z * .5); this.spots.forEach((s, i) => { const d = s.distanceTo(ahead); if (d < bd) { bd = d; bi = i; } }); if (bi !== this.spot && (this.spotT <= 0 || this.spot < 0) && (this.spot < 0 || this.spots[this.spot].distanceTo(X) > 1.5)) { this.spot = bi; this.spotT = .9; this.snap = true; } eye = this.spots[this.spot]; look = X.clone(); const d = eye.distanceTo(X); fov = Math.max(20, Math.min(56, 2 * Math.atan((portrait ? .52 : .36) / d) * 180 / Math.PI)); }
+    else if (mode === 9) { // 飛び出した車を、低い所から追う
+      this.crash ??= { p: new V3(X.x - this.dir.x * .42, Math.max(.09, X.y + .1), X.z - this.dir.z * .42), t: 0 }; const q = this.crash; q.t += dt; const d = q.p.distanceTo(X); if (d > .75) q.p.lerp(X, 1 - Math.exp(-dt * (d - .75) * 5)); q.p.y += (.12 + Math.min(.16, q.t * .05) - q.p.y) * (1 - Math.exp(-dt * 2)); eye = q.p; look = X.clone(); fov = 46; rate = 14; lr = 14; }
+    else { const s = this.tv.frame(dt, this.race, target, portrait, X, fwd, this.snap); if (s.cut) this.snap = true; ({ eye, look, fov, rate, lr } = s); if (this.oy && this.tv.kind === 'low') { const a = this.oy, x = eye.x - X.x, z = eye.z - X.z; eye.x = X.x + x * Math.cos(a) - z * Math.sin(a); eye.z = X.z + x * Math.sin(a) + z * Math.cos(a); eye.y += .04; } }
     if (mode !== 9) this.crash = null; if (mode !== 2) C.up.set(0, 1, 0);
     if (mode !== this.lastMode) { this.snap = true; this.lastMode = mode; }
-    const k = this.snap ? 1 : 1 - Math.exp(-dt * rate), kl = this.snap ? 1 : 1 - Math.exp(-dt * (mode === 9 ? 8 : 45)); this.eye.lerp(eye, k); this.look.lerp(look, kl); if (this.eye.y < .03) this.eye.y = .03;
+    const k = this.snap ? 1 : 1 - Math.exp(-dt * rate), kl = this.snap ? 1 : 1 - Math.exp(-dt * lr); this.eye.lerp(eye, k); this.look.lerp(look, kl); if (this.eye.y < .03) this.eye.y = .03;
     this.fov = this.snap ? fov : this.fov + (fov - this.fov) * (1 - Math.exp(-dt * 6)); this.snap = false;
-    this.cull(); C.position.copy(this.eye); C.lookAt(this.look); if (C.fov !== this.fov) { C.fov = this.fov; C.updateProjectionMatrix(); }
+    this.cull(); C.position.copy(this.eye); C.lookAt(this.look); if (!over) { this.jolt *= Math.exp(-dt * 7); const w = this.wob = (this.wob || 0) + dt * 34, a = this.jolt * .013 + (mode === 1 || mode === 0 && this.tv.kind === 'low' ? c.speed * .00042 : 0); C.rotateX(Math.sin(w * 1.7) * a); C.rotateY(Math.sin(w * 1.13 + 2) * a); if (mode < 2) { const t2 = this.track, u = c.ci * 3, m = Math.min(1, dt * 5), nx = t2.next[c.ci] * 3, bend = (t2.T[u] * t2.T[nx + 2] - t2.T[u + 2] * t2.T[nx]) * 100; this.lean = (this.lean || 0) + ((mode === 1 || this.tv.kind === 'low' ? bend * -.045 : 0) - (this.lean || 0)) * m; C.rotateZ(this.lean); } } if (C.fov !== this.fov) { C.fov = this.fov; C.updateProjectionMatrix(); }
   }
   // 部品棚や表に出す小さな写真
   static key(spec) { return [spec.cfg.body, spec.cfg.c1, spec.cfg.c2, spec.cfg.c3, spec.cfg.pat, spec.cfg.fin, spec.cfg.num, spec.cfg.tire, spec.cfg.comp, spec.cfg.fr, spec.cfg.rr, spec.cfg.fu, spec.cfg.ru, spec.cfg.ms, spec.cfg.stab, spec.cfg.flap, spec.cfg.euro, spec.cfg.chassis, spec.cfg.rim, spec.cfg.stay, spec.cfg.resin].join(); }
@@ -160,9 +179,15 @@ export class Stage {
     const A = need(a), B = need(a + Math.PI / 2); turn ??= B.d < A.d * .93; return { ...(turn ? B : A), turn };
   }
   // カメラより手前の壁や棚は描かない
-  cull() { const h = this.camMode < 2, d = this.eye, o = this.venue.position, b = this.track.box; for (const q of this.venue.children) { if (q.userData.top) { q.visible = !h; continue; } const at = q.userData.at, x = at ? at[0] : q.position.x, z = at ? at[1] : q.position.z; if (Math.abs(x) + Math.abs(z) < .01) continue; const ex = d.x - o.x, ez = d.z - o.z, near = (ex * x + ez * z) / (Math.hypot(ex, ez) || 1); q.visible = !(h && near > Math.min(b.x1 - b.x0, b.z1 - b.z0) / 2 + .7); } }
-  // スタート前: ゲートを斜め前から
-  grid(t) { const C = this.cam, a = Math.sin(t * .25) * .25 + (C.aspect < .9 ? 2.35 : 2.2), D = C.aspect < .9 ? 1.35 : 1.08; C.up.set(0, 1, 0); if (this.pins) for (const p of this.pins) p.visible = false; C.position.set(.34 + -Math.cos(a) * D, .4, Math.sin(a) * D * .8); C.lookAt(.34, .05, 0); C.fov = 40; C.updateProjectionMatrix(); this.snap = true; }
+  cull() { const h = this.top2, d = this.eye, o = this.venue.position, b = this.track.box; for (const q of this.venue.children) { if (q.userData.top) { q.visible = !h; continue; } const at = q.userData.at, x = at ? at[0] : q.position.x, z = at ? at[1] : q.position.z; if (Math.abs(x) + Math.abs(z) < .01) continue; const ex = d.x - o.x, ez = d.z - o.z, near = (ex * x + ez * z) / (Math.hypot(ex, ez) || 1); q.visible = !(h && near > Math.min(b.x1 - b.x0, b.z1 - b.z0) / 2 + .7); } }
+  // スタート前。待っているあいだは自分の車と並びを交互に、信号が動きだしたら車の後ろから灯りを見る
+  grid(t, go, me = 0, dt = .016) {
+    const C = this.cam, p = C.aspect < .9, X = this.cars[Math.max(0, me)].position, kind = go ? 'go' : t % 11 < 6.4 ? 'me' : 'all', cut = this.gk !== kind + me; this.gk = kind + me; let fov = 40; if (this.inset !== (this.gridInset || {}) && !this.wasOver) { this.inset = this.gridInset || {}; this.fit(); } C.up.set(0, 1, 0); for (const q of this.pins) q.visible = false; if (this.set) this.set.userData.hi.visible = true; for (const q of this.venue.children) q.visible = true;
+    if (kind === 'go') { this.goal.set(X.x - (p ? .5 : .4), X.y + (p ? .2 : .155), X.z + (p ? 0 : .02)); this.aimAt.set(X.x + .3, X.y + (p ? .09 : .07), X.z * .75); fov = p ? 62 : 56; }
+    else if (kind === 'me') { const u = t % 11 / 6.4, a = -.5 + u, d = p ? .4 : .27; this.goal.set(X.x + Math.cos(a) * d, X.y + (p ? .17 : .125) - u * .02, X.z + Math.sin(a) * d * .55); this.aimAt.set(X.x + .004, X.y - .004, X.z); fov = 36; }
+    else { const a = Math.sin((t % 11 - 6.4) * .3) * .3, d = p ? .95 : .72; this.goal.set(X.x + d * Math.cos(a), .24, d * .75 * Math.sin(a) + .1); this.aimAt.set(X.x + .03, .03, 0); fov = p ? 50 : 40; }
+    const k = cut && kind !== 'go' ? 1 : 1 - Math.exp(-dt * 5); this.eye.lerp(this.goal, k); this.look.lerp(this.aimAt, k); this.fov = cut && kind !== 'go' ? fov : this.fov + (fov - this.fov) * k; C.position.copy(this.eye); C.lookAt(this.look); C.fov = this.fov; C.updateProjectionMatrix(); this.snap = this.top2; if (kind === 'go' && !this.top2) { this.tv.kind = 'low'; this.tv.age = 0; this.tv.dur = 2.4; }
+  }
   // raw: 前のコマからの実際の間隔(ミリ秒)。止まっている画面は描かない
   render(dt, raw = 0) {
     if (raw) this.pace(raw); // 解像度を変えると画面が消えるので、描く前に決める
@@ -170,8 +195,8 @@ export class Stage {
     else if (this.mode === 'garage') {
       const g = this.goalAim; if (g) { const A = this.aimed ??= { ...g }, q = this.bench.wide ? 1 - Math.exp(-dt * 7) : 1; let d = 0; for (const n in g) { d += Math.abs(g[n] - A[n]); A[n] += (g[n] - A[n]) * q; } if (d > .3) this.dirty = true; else { Object.assign(A, g); this.goalAim = null; } }
       const B = this.bench, on = B && (B.open || B.busy); if (this.want) { if (on) { B.load(this.want); this.held = this.want; this.want = null; this.dirty = true; } else this.putCar(); } if (!this.car && !on) return;
-      if (B) { if (on && B.update(dt)) this.dirty = this.sun.shadow.needsUpdate = true; const now = B.open || B.busy; if (!now && B.g.visible) { B.g.visible = false; if (this.held) { this.want = this.held; this.held = null; this.putCar(); } this.dirty = this.sun.shadow.needsUpdate = true; } if (now !== B.g.visible) { B.g.visible = now; this.sun.shadow.needsUpdate = true; } if (this.car) this.car.visible = !B.g.visible; const w = B.open ? 1 : 0; if (B.wide !== w) { B.wide = Math.abs(w - B.wide) < .004 ? w : B.wide + (w - B.wide) * (1 - Math.exp(-dt * 6)); this.dirty = true; } } if (this.spin > 0) { this.ty += dt * this.spin * .8; this.spin -= dt * .75; } const ey = this.ty - this.yaw, ep = this.tp - this.pitch; if (Math.abs(ey) + Math.abs(ep) > 4e-4) { const k = 1 - Math.exp(-dt * 20); this.yaw += ey * k; this.pitch += ep * k; } else if (!this.dirty) return void (this.ms.length = 0); this.dirty = false;
-      const [vw, vh] = this.vis || [1, 1], a = vw / vh, D = (.41 * Math.max(1, 1.28 / a) + .02) * (this.near || 1), C = this.cam, k = B?.wide || 0, A = this.aimed ??= { x: 0, z: 0, w: 400, h: 300 }, th = Math.tan(13 * Math.PI / 180), DW = Math.max(A.h / 2 * (.35 + .65 * Math.sin(this.pitch)) / th, A.w / 2 / th / a) * .00108 * (this.near || 1), R0 = D + (DW - D) * k; C.fov = 26; C.up.set(0, 1, 0); C.position.set(Math.cos(this.yaw) * Math.cos(this.pitch) * R0 + A.x * .001 * k, Math.sin(this.pitch) * R0 + .02 * (1 - k), Math.sin(this.yaw) * Math.cos(this.pitch) * R0 + A.z * .001 * k); C.lookAt(A.x * .001 * k, .018 * (1 - k), A.z * .001 * k); C.updateProjectionMatrix(); C.updateMatrixWorld(); this.r.render(this.garage, C); this.onDraw?.();
+      if (B) { if (on && B.update(dt)) this.dirty = this.sun.shadow.needsUpdate = true; const now = B.open || B.busy; if (!now && B.g.visible) { B.g.visible = false; if (this.held) { this.want = this.held; this.held = null; this.putCar(); } this.dirty = this.sun.shadow.needsUpdate = true; } if (now !== B.g.visible) { B.g.visible = now; this.sun.shadow.needsUpdate = true; } if (this.car) this.car.visible = !B.g.visible; const w = B.open ? 1 : 0; if (B.wide !== w) { B.wide = Math.abs(w - B.wide) < .004 ? w : B.wide + (w - B.wide) * (1 - Math.exp(-dt * 6)); this.dirty = true; } } if (this.spin > 0) { this.ty += dt * this.spin * .8; this.spin -= dt * .75; } const ey = this.ty - this.yaw, ep = this.tp - this.pitch; if (Math.abs(ey) + Math.abs(ep) > 4e-4) { const k = 1 - Math.exp(-dt * 20); this.yaw += ey * k; this.pitch += ep * k; } else if (!this.dirty) return void (this.ms.length = 0); this.dirty = false; if (this.rigAt !== this.yaw) { this.rigAt = this.yaw; this.rig.rotation.y = Math.PI / 2 - this.yaw; if (!this.small || (this.odd = !this.odd) || Math.abs(ey) < .01) this.sun.shadow.needsUpdate = true; }
+      this.room.spread(B?.wide || 0); const [vw, vh] = this.vis || [1, 1], a = vw / vh, D = (.43 * Math.max(1, 1.22 / a) + .02) * (this.near || 1), C = this.cam, k = B?.wide || 0, A = this.aimed ??= { x: 0, z: 0, w: 400, h: 300 }, th = Math.tan(13 * Math.PI / 180), DW = Math.max(A.h / 2 * (.35 + .65 * Math.sin(this.pitch)) / th, A.w / 2 / th / a) * .00108 * (this.near || 1), R0 = D + (DW - D) * k; C.fov = 26; C.up.set(0, 1, 0); C.position.set(Math.cos(this.yaw) * Math.cos(this.pitch) * R0 + A.x * .001 * k, Math.sin(this.pitch) * R0 + .034 * (1 - k), Math.sin(this.yaw) * Math.cos(this.pitch) * R0 + A.z * .001 * k); C.lookAt(A.x * .001 * k, .034 * (1 - k), A.z * .001 * k); C.updateProjectionMatrix(); C.updateMatrixWorld(); this.r.render(this.garage, C); this.onDraw?.();
     } else if (this.scene) this.r.render(this.scene, this.cam);
   }
 }

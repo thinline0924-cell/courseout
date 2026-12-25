@@ -1,14 +1,14 @@
 // 作業机の場面。箱を開ける・袋を破る・工具箱を開く。指で引いた量がそのまま開き具合になる
 import * as THREE from '../../vendor/three.module.min.js';
-import { workbench } from './world.js';
+import { bench0 } from './atelier.js';
 import { boxArt, kitBox, boxTape, kitContents, packMesh, toolCase, contents, BOX } from './boxes.js';
 import { disposeCar } from './carmesh.js';
 
 const V = THREE.Vector3, ez = t => t * t * (3 - 2 * t), out = t => 1 - (1 - t) ** 3, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
 export class Desk {
   constructor(stage) {
-    this.S = stage; const s = this.scene = new THREE.Scene(); s.background = new THREE.Color('#1a5a45'); s.environment = stage.env('studio'); s.environmentIntensity = .62; s.fog = new THREE.Fog('#1a5a45', 1.5, 3.4);
-    s.add(workbench(), new THREE.HemisphereLight('#ffffff', '#4a7a68', .8)); const l = new THREE.DirectionalLight('#fff4e2', 2); l.position.set(.35, .8, .45); l.castShadow = true; const c = l.shadow.camera; c.left = c.bottom = -.36; c.right = c.top = .36; c.near = .1; c.far = 2; l.shadow.mapSize.setScalar(stage.small ? 1024 : 2048); l.shadow.bias = -.0004; l.shadow.normalBias = .0008; s.add(l);
+    this.S = stage; const s = this.scene = new THREE.Scene(); s.background = new THREE.Color('#2a1a0e'); s.environment = stage.env('studio'); s.environmentIntensity = .62; s.fog = new THREE.Fog('#2a1a0e', 1.2, 3.2);
+    const top = bench0(); top.scale.setScalar(.001); s.add(top, new THREE.HemisphereLight('#fff6e6', '#6a4a30', .9)); const l = new THREE.DirectionalLight('#fff4e2', 2); l.position.set(.35, .8, .45); l.castShadow = true; const c = l.shadow.camera; c.left = c.bottom = -.36; c.right = c.top = .36; c.near = .1; c.far = 2; l.shadow.mapSize.setScalar(stage.small ? 1024 : 2048); l.shadow.bias = -.0004; l.shadow.normalBias = .0008; s.add(l);
     this.root = new THREE.Group(); this.root.scale.setScalar(.001); s.add(this.root); this.eye = new V(); this.look = new V(); this.yaw = 0; this.pit = 0; this.anim = []; this.cam = { at: [0, 0, 0], dir: [0, 1, 1], w: 200, h: 200 };
   }
   clear() { disposeCar(this.root); this.scene.add(this.root); this.root.clear(); this.anim = []; this.step = -1; this.p = 0; this.goal = null; this.yaw = this.pit = 0; this.free = false; this.spin = null; this.kind = ''; this.tick = null; this.tap = null; }
@@ -51,7 +51,7 @@ export class Desk {
   }
   // ---- 工具箱 ----
   showCase(have, cars, on, quick) {
-    this.clear(); this.kind = 'case'; this.on = on; const c = this.box = toolCase(have, cars); this.root.add(c); this.load = c.userData.load; this.wait = 0; const wide = () => this.view({ at: [0, 84, -10], dir: [0, .72, .82], w: 344, h: 300 }); this.home = wide; this.view({ at: [0, 46, 0], dir: [.25, .5, .85], w: 330, h: 210 }, true); this.focus = null;
+    this.clear(); this.kind = 'case'; this.on = on; const c = this.box = toolCase(have, cars); this.root.add(c); this.load = c.userData.load; this.wait = 0; const wide = () => this.view({ at: [0, 84, -6], dir: [0, 1, .78], w: 336, h: 300 }); this.home = wide; this.view({ at: [0, 46, 0], dir: [.25, .5, .85], w: 330, h: 210 }, true); this.focus = null;
     this.steps = [{ hint: '留め具をはずして開く', way: [0, -1], snd: 'latch', f: p => c.userData.pose(p), end: () => { wide(); this.free = true; this.on.done(); } }]; if (quick) { c.userData.pose(1); wide(); this.snap = true; this.step = 1; this.free = true; this.on.done(); } else this.next();
     // 皿のどこを押したか
     this.tap = (x, y) => { if (!this.free) return; const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(x, y), this.S.cam); let best = null; for (const q of c.userData.cells) { const b = new THREE.Box3(), w = q.C.getWorldPosition(new V()), hw = q.w / 2000, hd = q.d / 2000; b.set(new V(w.x - hw, w.y - .004, w.z - hd), new V(w.x + hw, w.y + .03, w.z + hd)); const p = r.ray.intersectBox(b, new V()); if (p) { const d = p.distanceTo(r.ray.origin); if (!best || d < best.d) best = { d, slot: q.slot }; } } if (best) this.on.cell(best.slot); };

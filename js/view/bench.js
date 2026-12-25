@@ -3,7 +3,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { PAINTS } from '../data/parts.js';
 import { shell, hasBody } from './bodies.js';
 import { fitSound } from '../ui/sound.js';
-import { metal, group, mesh, chassisMesh, wheel, roller, screw, sponge, weight, pole, stayPlate, shaftMesh, bearing, bake, fitMotor, fitBats, fitGears, axleAt, slab, carbonMat, stabHead, flapMesh, euroMesh } from './partmesh.js';
+import { metal, group, mesh, chassisMesh, wheel, roller, screw, sponge, weight, pole, damperSize, damperPlate, stayPlate, shaftMesh, bearing, bake, fitMotor, fitBats, fitGears, axleAt, slab, carbonMat, stabHead, flapMesh, euroMesh } from './partmesh.js';
 
 const V = THREE.Vector3, Q = THREE.Quaternion, cl = v => v < 0 ? 0 : v > 1 ? 1 : v, ez = t => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
 // ばらす順。組むときは逆
@@ -48,8 +48,9 @@ export class Bench {
     else if (slot === 'fb' && P.fb.mu) put(sponge(P.fb, 46), d.pf, m.gap + 1.7, 0, [30, 0, 0]);
     else if (slot === 'rb' && P.rb.mu) put(sponge(P.rb, 46), d.pr, m.gap + 1.7, 0, [-30, 0, 0]);
     else if (slot === 'damp' && P.damp.g) {
-      const R = (P.damp.mat === 'brass' || P.damp.mat === 'dark' ? 3 : 4) + P.damp.g * .16, dy = d.r + 12, at = m.dpos === 0 ? [[d.rx + 4, dy + 6, 0]] : m.dpos === 1 ? [[0, dy - 4, 46], [0, dy - 4, -46]] : [[d.fx - 10, dy, 0]], w = m.dpos === 1 ? 7 : 11;
-      for (const [x, y, z] of at) { put(weight(R, w, P.damp.mat), x, y, z, [0, 40, 0], none, 0, Math.sign(z) * 14, 14); put(pole(), x, y + 2, z, [0, 46, 0], new Q().setFromAxisAngle(new V(1, 0, 0), Math.PI / 2), 18, Math.sign(z) * 14 * .6, 14); } if (m.dpos === 1) put(mesh(slab(8, 102, 1.8, 3.5), carbonMat()), 0, dy - 17, 0, [0, 40, 0], none, -20, 0);
+      const [R, w] = damperSize(P.damp);
+      for (const [x, y, z] of s.wts) { put(weight(R, w, P.damp.mat), x, y, z, [0, 40, 0], none, 0, Math.sign(z) * 14, 14); put(pole(32), x, y + 8, z, [0, 46, 0], new Q().setFromAxisAngle(new V(1, 0, 0), Math.PI / 2), 18, Math.sign(z) * 14 * .6, 14); }
+      { const q = damperPlate(s.wts, m.dpos, d), { x, y } = q.position; q.position.set(0, 0, 0); put(q, x, y, 0, [0, 40, 0], none, -20, 0); }
     }
     return L;
   }

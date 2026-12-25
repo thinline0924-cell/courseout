@@ -5,7 +5,7 @@ export const RIVALS = [
   [["kazu","142GC3-1J6TNG-J0C4KH"],["iin","0C2G30-QC9TN4-RH4BP8"]],
   [["kazu","248Q4A-327ANM-J0C461"],["yoko","281RR9-1CNTMH-WKHDTC"]],
   [["yoko","191GAH-0E5AMN-WKHDDW"],["gen","0GSGPT-JG0TNS-9G81V8"]],
-  [["iin","1CSN6T-QN9AMC-RH4BM0"],["kazu","15VG6G-JQ1ANC-J0C4RA"]],
+  [["iin","1CSN6T-QN5AMC-RH4B8Z"],["kazu","15VG6G-JQ1TNC-J0C46A"]],
   [["gen","0G0GN1-157TNS-9G8193"],["tetsu","13AM29-JAQANP-G4TRWE"]],
   [["kazu","251M0K-462TMM-J0C4G3"],["tencho","0A2GA9-KJQTNS-J3NZSG"]],
   [["yoko","081M0H-3P9TMH-WKHD52"],["futago","10H1J9-6CPTNC-93CPXD"]],
@@ -14,7 +14,7 @@ export const RIVALS = [
   [["gen","2H2MH1-447TN5-9G810Q"],["tencho","0AJH13-6Z3TNS-J3NZ4J"]],
   [["iin","2CGMMG-KY9TNM-RH4BMR"],["futago","00AGM1-2GAAN8-93CPA4"]],
   [["tetsu","230NG3-171TNA-G4TRAP"],["champ","2K1NV3-2WAAND-5V73KR"]],
-  [["futago","008QM2-50JTNM-93CPV9"],["tencho","1B8N82-2KAANS-J3NZG3"]],
+  [["futago","008QM2-50JTNM-93CPV9"],["tencho","1B8N82-2K6ANS-J3NZ52"]],
   [["iin","1CJHB2-5WPANR-RH4BRB"],["champ","2K34R3-755AN5-5V73X4"]],
   [["tencho","0B0RWV-43QAN9-J3NZT5"],["champ","1KJ1P9-M17TN5-5V73H7"]],
 ];

@@ -1,4 +1,5 @@
-// 音はすべてその場で合成する。
+// 音の窓口。曲と操作音は録音した物(music.js)、それ以外は、すべてその場で合成する。
+import { Music } from './music.js';
 // 走行音は、モーターの整流子・ギヤ・路面を別々に鳴らし、高さも大きさも計算中の回転数や荷重から決める。
 // ぶつかる音や組み立ての音は、材料ごとの響き(減衰する正弦波の束)と雑音を重ねて、最初に鳴らすときに波形へ焼いておく。
 
@@ -87,20 +88,24 @@ function synth(sr, L) {
 }
 
 export class Sound {
-  constructor() { this.on = true; this.cars = []; this.bank = {}; }
+  constructor() { this.vol = .62; this.cars = []; this.bank = {}; this.music = new Music(); this.nth = 0; }
   boot() {
-    if (this.ac) { if (this.ac.state !== 'running') this.ac.resume?.(); return; } try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } this.wire(this.ac);
+    if (this.ac) { if (this.ac.state !== 'running') this.ac.resume?.(); return; } try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } this.wire(this.ac); this.music.to = this.out; this.music.wire(this.ac);
     for (const k of ['key', 'drawer', 'push', 'tab']) this.wave(k); const L = Object.keys(FX), next = () => { const n = L.shift(); if (!n) return; this.wave(n); setTimeout(next, 90); }; setTimeout(next, 400); // 手が空いたときに、少しずつ焼いておく
   }
   wire(a) {
-    this.ac = a; const c = a.createDynamicsCompressor(); c.threshold.value = -16; c.knee.value = 10; c.ratio.value = 5; c.attack.value = .003; c.release.value = .14; this.mix = a.createGain(); this.mix.gain.value = .9; this.out = a.createGain(); this.out.gain.value = this.on ? .85 : 0; this.mix.connect(c).connect(this.out).connect(a.destination);
+    this.ac = a; const c = a.createDynamicsCompressor(); c.threshold.value = -16; c.knee.value = 10; c.ratio.value = 5; c.attack.value = .003; c.release.value = .14; this.mix = a.createGain(); this.mix.gain.value = .9; this.out = a.createGain(); this.out.gain.value = this.gain(); this.mix.connect(c).connect(this.out).connect(a.destination);
     const n = this.noise = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // ルームの響き。短い残響をひとつだけ作り、みんなで使う
     const len = a.sampleRate * .8 | 0, r = a.createBuffer(2, len, a.sampleRate); for (let k = 0; k < 2; k++) { const e = r.getChannelData(k); let y = 0; for (let i = 0; i < len; i++) { y += (Math.random() * 2 - 1 - y) * .42; e[i] = y * Math.exp(-i / (a.sampleRate * .16)); } } this.room = a.createGain(); this.room.gain.value = .16; const v = a.createConvolver(); v.buffer = r; this.room.connect(v).connect(this.mix);
     // 三極モーターは1回転で6回、火花が切り替わる。ギヤは8枚歯の小さい方がかみ合う
     const wave = h => { const R = new Float32Array(33), I = new Float32Array(33); for (const k in h) { const p = k * 2.4; R[k] = Math.cos(p) * h[k]; I[k] = Math.sin(p) * h[k]; } return a.createPeriodicWave(R, I); }; this.wMotor = wave({ 1: .5, 2: .22, 3: .5, 6: 1, 9: .22, 12: .5, 18: .24, 24: .12, 30: .06 }); this.wGear = wave({ 1: 1, 2: .42, 3: .24, 4: .08 });
   }
-  toggle() { this.on = !this.on; if (this.out) this.out.gain.value = this.on ? .85 : 0; return this.on; }
+  gain() { return this.vol * 1.25; }
+  level(v) { this.vol = v; if (this.out) this.out.gain.setTargetAtTime(this.gain(), this.ac.currentTime, .03); }
+  // 画面を離れたら止め、戻ったら続きから
+  sleep(off) { const a = this.ac; if (!a) return; if (off) a.suspend?.(); else a.resume?.(); }
+  ui(n, g = 1) { if (!this.ac) return; const k = n === 'tap' ? 'tap' + (this.nth = (this.nth + 1) % 3) : n; if (!this.music.tick(k, this.out, g, .985 + Math.random() * .03)) this.play({ ok: 'push', go: 'start', back: 'shut', open: 'paper', tab: 'tab' }[n] || 'key', .8); }
   start(n) {
     this.stop(); const a = this.ac; if (!a) return; const G = (v = 0) => { const g = a.createGain(); g.gain.value = v; return g; }, B = (t, f, q) => { const b = a.createBiquadFilter(); b.type = t; b.frequency.value = f; b.Q.value = q; return b; };
     for (let i = 0; i < n; i++) {
@@ -132,13 +137,22 @@ export class Sound {
   play(n, g = 1, rate = 1, to = this.mix, at = 0) { const a = this.ac; if (!a || !FX[n]) return; const s = a.createBufferSource(), k = a.createGain(); s.buffer = this.wave(n); s.playbackRate.value = rate; k.gain.value = g; s.connect(k).connect(to); if (to === this.mix) { const r = a.createGain(); r.gain.value = .45; k.connect(r).connect(this.room); } s.start(a.currentTime + at); }
   // 組み立てや開封の音
   // 押した物に合った音を鳴らす。押した結果の音(パーツがはまる音など)がすぐ鳴るときは、そちらに譲る
-  tap(b) { const a = b.dataset.a || '', L = b.classList, n = L.contains('dr') || L.contains('race1') ? 'drawer' : L.contains('go') || L.contains('spin') ? 'push' : b.closest('#nav,.gtabs,.tabs,.stab') ? 'tab' : /^(shut|leave|quit|labclose|back)$/.test(a) ? 'shut' : L.contains('crs') || b.closest('.hints,.chals,.list,summary') || a === 'regopen' ? 'paper' : 'key'; this.pend = n; queueMicrotask(() => { if (this.pend) { this.play(n, .85 * (LV[n] || 1), .98 + Math.random() * .04); this.pend = null; } }); }
-  fx(n, g = 1) { this.pend = null; if (n === 'spin') return this.spin(); this.play(n, .85 * g * (LV[n] || 1), .95 + Math.random() * .1); }
+  tap(b) {
+    const a = b.dataset.a || '', L = b.classList, n = /^(cup|dayrun|gprun|vsgo|again|netstart|tourrun|booth|ready|usego|recrun|labgo)$/.test(a) || L.contains('race1') ? 'go' : a === 'spot' ? 'spot' : /^(shut|leave|quit|labclose|back|undo|unpaint|boothskip|pickback)$/.test(a) || a === 'go' && b.dataset.v === 'home' ? 'back' : a === 'locked' ? 'no' : L.contains('go') || L.contains('spin') ? 'ok' : b.closest('#nav,.gtabs,.tabs,.stab') ? 'tab' : /^(more|cellsheet|savesheet|regopen|install|part|open)$/.test(a) || L.contains('crs') || b.closest('.hints,.chals,.list,summary') ? 'open' : /^(setvol|qual|cmp|brush|turncar|dial)$/.test(a) ? 'tog' : 'tap';
+    this.pend = n; queueMicrotask(() => { if (this.pend) { this.ui(n); this.pend = null; } });
+  }
+  fx(n, g = 1) { this.pend = null; if (n === 'spin') return this.spin(); if (/^(tap|ok|go|back|no|open|tab|tog|spot)$/.test(n)) return this.ui(n, g); if (n === 'start') return this.ui('go', g); this.play(n, .85 * g * (LV[n] || 1), .95 + Math.random() * .1); }
   // 組み上がった車のスイッチを一瞬入れて、回るのを確かめる
   spin(rev = 235, len = .62) {
     const a = this.ac; if (!a) return; const t = a.currentTime, m = a.createOscillator(), w = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain(), h = a.createGain(); m.setPeriodicWave(this.wMotor); w.setPeriodicWave(this.wGear); f.type = 'lowpass'; f.frequency.value = 2100; m.connect(f).connect(g); w.connect(h).connect(g); h.gain.value = .5; g.connect(this.mix); g.connect(this.room);
     for (const [o, k] of [[m, 1], [w, 8]]) { o.frequency.setValueAtTime(12 * k, t); o.frequency.setTargetAtTime(rev * k, t, len > 1 ? .3 : .09); o.frequency.setTargetAtTime(10 * k, t + len, len > 1 ? .3 : .16); o.start(t); o.stop(t + len + 1.4); } g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .05); g.gain.setTargetAtTime(0, t + len, len > 1 ? .4 : .15); this.play('snap', .4, 1.2);
   }
+  // 街を走る自分の車。x は画面の左右(-1..1)、k は大きさ
+  toy(x, k) {
+    const a = this.ac; if (!a) return; let q = this.car1; if (!q) { if (!k) return; q = this.car1 = { m: a.createOscillator(), w: a.createOscillator(), h: a.createGain(), f: a.createBiquadFilter(), g: a.createGain(), p: a.createStereoPanner?.() || a.createGain() }; q.m.setPeriodicWave(this.wMotor); q.w.setPeriodicWave(this.wGear); q.m.frequency.value = 148; q.w.frequency.value = 1184; q.h.gain.value = .3; q.f.type = 'lowpass'; q.f.frequency.value = 1500; q.g.gain.value = 0; q.m.connect(q.f); q.w.connect(q.h).connect(q.f); q.f.connect(q.g).connect(q.p).connect(this.out); q.m.start(); q.w.start(); }
+    const t = a.currentTime; if (k !== q.k) { q.k = k; q.g.gain.setTargetAtTime(k * .02, t, .2); } if (!k) return; if (q.p.pan) q.p.pan.setTargetAtTime(Math.max(-.8, Math.min(.8, x)), t, .08);
+  }
+  train() { const q = this.music.tick('train', this.music.amb || this.out, .55); this.tr = q; }
   go() { for (const f of [659, 880, 1319]) this.beep(f, .5); }
   bell() { for (const i of [0, .17, .34]) setTimeout(() => this.beep(1568, .09), i * 1000); }
   beep(f, d = .16) { const a = this.ac; if (!a) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime; o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(.06, t); g.gain.setValueAtTime(.06, t + d); g.gain.linearRampToValueAtTime(0, t + d + .02); o.connect(g).connect(this.mix); o.start(); o.stop(t + d + .03); }

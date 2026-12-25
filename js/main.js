@@ -1,3 +1,4 @@
+import { SHEETS } from './data/photos.js';
 import { buildTrack, inspect, autoClose, randomCourse, PIECES } from './sim/track.js';
 import { Race, SETTLE } from './sim/race.js';
 import { TABLES, DIALS, DEFAULT, PAINTS, PATTERNS, DYES, FINISH, assemble, sanitize, encode, decode, misfit } from './data/parts.js';
@@ -72,7 +73,9 @@ const LABEL = Object.fromEntries(ROWS);
 const grams = p => () => p.g ? `${p.g}g` : '', roll = p => () => p.d ? `${p.g}g<br>回転抵抗 ${p.crr}` : '', cost = (k, i) => { const y = priceOf(k, i); return y ? `<b class="yen">${yen(y)}</b>` : ''; };
 const figure = (k, p) => ({ body: () => `${p.g}g`, chassis: () => `軸間${p.wb}mm<br>${p.kit}g`, motor: () => { const q = TABLES.chassis[car().chassis].pos === 'mid' && p.two || [p.n, p.lt]; return `${(q[0] / 1000).toFixed(1)}千回転<br>${q[1].toFixed(1)}mN·m`; }, gear: () => `${p.r} : 1`, bat: () => `${p.v.toFixed(2)}V<br>内部抵抗 ${p.ri}Ω`, tire: () => `${p.g}g ×4`, comp: () => `摩擦 ${p.mu.toFixed(2)}`, rim: () => `1本 ${p.g > 0 ? '+' : ''}${p.g}g<br>固さ ${p.k.toFixed(2)}倍`, stay: () => p.g ? `${p.g}g<br>固さ ${p.k.toFixed(2)}倍` : '', resin: () => `重さ ${p.m.toFixed(2)}倍<br>駆動効率 ${p.e > 0 ? '+' : ''}${(p.e * 100).toFixed(1)}%`, shaft: () => `${p.g > 0 ? '+' : ''}${p.g}g<br>抵抗 ${p.l.toFixed(2)}倍`, axle: () => `${p.g > 0 ? '+' : ''}${p.g}g<br>抵抗 ${p.l.toFixed(2)}倍`, fr: roll(p), rr: roll(p), fu: roll(p), ru: roll(p), ms: roll(p), stab: grams(p), flap: grams(p), euro: grams(p), fb: () => p.mu ? `摩擦 ${p.mu}` : '', rb: () => p.mu ? `摩擦 ${p.mu}` : '', damp: () => p.g ? `${p.g}g` : '', }[k]?.() ?? '');
 // 部品の写真は tools/photos.cjs で先に撮ってある。車の写真だけ、色が変わるのでその場で撮る
-const ph = (n, w, h) => `<img alt="" decoding="async" loading="lazy" width="${w}" height="${h}" src="photo/p/${n.replace(/:/g, '.')}.webp">`;
+const CELL = {}; for (const g in SHEETS) { const [w, h, c, r, l] = SHEETS[g]; l.split(' ').forEach((k, i) => { CELL[g + (g[1] === '.' ? '.' : '-') + k] = `background:url(photo/s/${g}.webp) ${c > 1 ? i % c / (c - 1) * 100 : 0}% ${r > 1 ? (i / c | 0) / (r - 1) * 100 : 0}%/${c * 100}% ${r * 100}%" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'/%3E`; }); }
+// 小さい写真は種類ごとの1枚(tools/sheets.py)から切り出し、大きい写真は1枚ずつ読む
+const ph = (n, w, h) => { n = n.replace(/:/g, '.'); return CELL[n] ? `<img alt="" class="sp" width="${w}" height="${h}" style="${CELL[n]}">` : `<img alt="" decoding="async" loading="lazy" width="${w}" height="${h}" src="photo/p/${n}.webp">`; };
 const FILE = { fr: 'roller', rr: 'roller', fu: 'roller', ru: 'roller', ms: 'roller', fb: 'brake', rb: 'brake' }, photo = (k, p) => ph(`${FILE[k] || k}-${p.id}`, 76, 55);
 const SHOT = '7/', shots = new Map(), wants = new Map(), snapCar = m => { const s = assemble(m), k = Stage.key(s), u = shots.get(k); if (u) return `<img alt="" src="${u}">`; wants.set(k, s); return `<img alt="" data-car="${k}">`; };
 const pic = (k, p, i) => k === 'body' ? snapCar({ ...car(), body: i }) : !p.g && /^(fb|rb|damp|stay|fu|ru|ms|stab|flap|euro)$/.test(k) ? partSvg(k, p) : photo(k, p);

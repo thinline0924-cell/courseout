@@ -48,6 +48,7 @@ npx serve .
 | `js/sim/tune.js`、`js/data/fits.js` | 規定に合わせた相手の車。`fits.js` は `tools/fits.mjs` が書き出したもの |
 | `js/data/shop.js` | 箱と袋の中身、どの部品がどこに入っているか |
 | `js/data/prize.js`、`cells.js` | カプセルと賞金と飾り、電池の残り |
+| `js/data/photos.js`、`photo/s/`、`tools/p/` | 小さい写真を種類ごとに1枚へ並べた物と、その元(`python3 tools/sheets.py`) |
 | `js/data/money.js` | 手入れ用品、掘り出し物、車庫の広さ、選手権 |
 | `js/data/daily.js`、`goals.js` | 今日の挑戦と、その目標(`goals.js` は `tools/goals.mjs` が書き出したもの) |
 | `js/sim/drop.js`、`meter.js` | 落下試験と速度計 |

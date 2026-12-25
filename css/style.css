@@ -309,3 +309,5 @@ button:active{filter:brightness(.94)}
 @media(max-width:820px) and (orientation:landscape){.ttl{max-width:calc(100% - 178px);overflow:hidden}.ttl *{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 @media(max-width:900px){.gps{grid-template-columns:1fr}.gpx>img{max-height:200px}.till span{white-space:nowrap;padding:8px 9px;gap:5px}}
 .rooms{grid-template-columns:1fr 1fr 1.2fr}
+
+.tool.cmp{gap:0}.foot.bth{display:flex}.cmp button{min-height:44px;padding:0 16px;background:#fff;color:var(--ink);font:700 15px/1 var(--h)}.cmp button+button{border-left:1px solid var(--line)}.cmp .on{background:var(--dark);color:#fff}.where i{display:inline-block;width:14px;height:14px;margin:0 7px -2px 0;border:1px solid var(--line)}.foot.bth .go{flex:1}.foot.bth .go:disabled{background:#e3e6e7;color:var(--ink2)}

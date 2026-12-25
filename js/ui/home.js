@@ -7,7 +7,8 @@ import { SPOTS } from '../view/town.js';
 // 題字。書体を使わず、太い線で組んだ文字
 const L = { コ: 'M8 20H84V92M4 82H94', ー: 'M4 50H96', ス: 'M10 18H78L64 48L6 92M50 56L92 94', ア: 'M4 18H92L64 48M46 36V58L18 95', ウ: 'M50 2V20M14 46V20H86V42L70 72L34 95', ト: 'M34 2V97M34 38L88 62', 上: 'M46 4V86M46 42H86M2 86H98', 等: 'M22 1L6 22M16 11H48M66 1L52 22M62 11H96M50 24V54M16 36H84M2 54H98M68 54V93H50M8 70H92M26 74L38 88' };
 const word = (s, x, y, k, w, col) => [...s].map((c, i) => `<path transform="translate(${x + i * k * 1.13} ${y}) scale(${k / 100})" d="${L[c]}" fill="none" stroke="${col}" stroke-width="${c === '等' ? w * .68 : w}" stroke-linejoin="miter" stroke-miterlimit="3"/>`).join('');
-const LOGO = `<svg viewBox="0 0 712 300" role="img" aria-label="コースアウト上等">${word('コースアウト', 10, 6, 104, 21, '#17191c')}${word('上等', 347, 122, 164, 20, '#cf2020')}</svg>`;
+const MARK = [word('コースアウト', 14, 10, 103, 21, 'currentColor'), word('上等', 340, 126, 164, 20, 'currentColor')], EDGE = [[9, 0], [6, 6], [0, 9], [-6, 6], [-9, 0], [-6, -6], [0, -9], [6, -6]].map(([x, y]) => `<use href="#mk" x="${x}" y="${y}"/>`).join('');
+const LOGO = `<svg viewBox="0 0 712 306" role="img" aria-label="コースアウト上等"><defs><g id="mk">${MARK.join('')}</g></defs><g color="#14171a">${EDGE}</g><g color="#ffffff">${MARK[0]}</g><g color="#ff3b2f">${MARK[1]}</g></svg>`;
 export const titleHtml = ok => `<div class="tt" data-a="begin"><h1 class="logo">${LOGO}</h1><button class="press ${ok ? 'ok' : ''}" data-a="begin">${ok ? 'スタート' : '読み込み中'}</button></div>`;
 export const purse = st => `<div class="purse"><button data-a="shoptab" data-v="deco"><small>賞金</small><b>${yen(st.yen)}</b></button><button data-a="shoptab" data-v="caps"><small>チケット</small><b>${st.tix}</b></button></div>`;
 // 電池の残り。押すと、取り替える紙が開く

@@ -27,6 +27,16 @@ U['no'] = room(mix(.4, (0, thud(118), .5, 0), (0, wood(56, .2, .5), .5, 0), (.09
 U['open'] = room(mix(.4, (0, sweep(.16, 900, 4600, .6), .2, -.15), (.09, tok(640), .34, .1), (.095, wood(82, .3, .7), .18, .1)), .14)
 U['tog'] = room(mix(.25, (0, tok(880, .7), .44, 0), (.05, tok(1180, .6), .30, 0), (0, thud(170), .2, 0)), .1)
 U['spot'] = room(mix(1.2, (0, tok(600), .4, 0), (.01, bar(82, 1.), .34, -.1), (.09, bar(87, 1.), .34, .1), (.05, sweep(.6, 380, 3400, .55), .22, 0)), .3, .5)
+# 買い物。引き出しが開き、小さな鈴が2つ。高い金属音は出さない
+def ring(k, d=1.1): f = P(k); return mode(d, [(f, .34, 1), (f * 1.003, .30, .5), (f * 2.01, .14, .22), (f * 2.76, .06, .10)]) + nz(d, 1500, 5000, .002) * .05
+U['buy'] = room(mix(1.2, (0, tok(470), .5, 0), (0, thud(104), .5, 0), (.05, tok(700, .8), .22, .1), (.075, ring(83), .30, -.2), (.155, ring(88), .40, .2), (.165, bar(76, .8), .12, 0)), .26, .45)
+# 袋を手に取る。やわらかいフィルムの、低くこもった擦れ
+def film(d, n, seed, lo=500, hi=2600):
+    r = np.random.default_rng(seed); t = T_(d); e = sum(np.exp(-((t - c) / w) ** 2) * g for c, w, g in zip(r.uniform(.12, .88, n) * d, r.uniform(.03, .07, n), r.uniform(.4, 1, n))); return lp(bp(r.normal(0, 1, len(t)), lo, hi), 2600) * e * np.sin(np.pi * t / d) ** .5
+U['bag'] = room(mix(.55, (0, film(.5, 5, 5), .5, -.15), (.03, film(.45, 4, 8, 900, 3400), .2, .2), (0, thud(140), .12, 0)), .1)
+# 封を切る。1本につながった、すっと上がる音
+t = T_(.42); tear = lp(bp(np.random.default_rng(6).normal(0, 1, len(t)), 700, 6000), 1500, 5200, .16, .9) * np.minimum(1, t / .03) * np.minimum(1, (.42 - t) / .1) * (1 + .22 * np.sin(2 * np.pi * np.cumsum(70 + 60 * t / .42) / SR))
+U['rip'] = room(mix(.6, (0, tear, .5, -.1), (.36, tok(520, .7), .25, .1)), .12)
 # 電車。車輪が継ぎ目を越える、2つずつの音
 D = 11.; t = T_(D); e = np.exp(-((t - 5.5) / 2.2) ** 2); hum = sum(np.sin(2 * np.pi * f * t + 3 * np.sin(t * .7)) * a for f, a in ((92, .5), (138, .3), (277, .12), (415, .06))); y = (bp(rg.normal(0, 1, len(t)), 90, 900) * .55 + bp(rg.normal(0, 1, len(t)), 1500, 5000) * .10 + hum * .10) * e; L = [(0, y, .5, 0)]
 for c in range(6):
@@ -34,7 +44,7 @@ for c in range(6):
 for i in range(18): L.append((.1 + i * .42, mode(.4, [(716, .13, 1), (1432, .06, .3), (2210, .04, .25)]), .055 * min(1, i / 3, (18 - i) / 4), .5))
 U['train'] = room(mix(D, *L), .3, .7)
 # 頭の目印(.1秒)から数えた位置を書いておくと、圧縮で先頭がずれても合わせられる
-lv = dict(tap0=-23, tap1=-23, tap2=-23, tab=-23, ok=-20, go=-17.5, back=-21, no=-21, open=-23, tog=-23, spot=-20, train=-21); O = [np.zeros((2, int(.5 * SR)))]; O[0][:, int(.1 * SR):int(.1 * SR) + 24] = .9; pos, M = .4, {}
+lv = dict(tap0=-23, tap1=-23, tap2=-23, tab=-23, ok=-20, go=-17.5, back=-21, no=-21, open=-23, tog=-23, spot=-20, buy=-19, bag=-31, rip=-26, train=-21); O = [np.zeros((2, int(.5 * SR)))]; O[0][:, int(.1 * SR):int(.1 * SR) + 24] = .9; pos, M = .4, {}
 for k, x in U.items(): w = np.sqrt(np.convolve((x ** 2).mean(0), np.ones(2205) / 2205, 'same').max()); x = limit(x * 10 ** (lv[k] / 20) / w * 2.2, .8); f = int(.02 * SR); x[:, -f:] *= np.linspace(1, 0, f); M[k] = [round(pos, 4), round(x.shape[1] / SR, 3)]; O.append(x); O.append(np.zeros((2, int(.06 * SR)))); pos += x.shape[1] / SR + int(.06 * SR) / SR
 if __name__ == '__main__':
     save(np.concatenate(O, 1), 'ui', 128); open(os.path.join(OUT, '../js/data/ui-sound.js'), 'w').write('// tools/music/sfx.py が書く。[目印からの秒, 長さ]\nexport const UI = ' + json.dumps(M) + ';\n'); print(M)

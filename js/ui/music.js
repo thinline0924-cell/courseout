@@ -1,6 +1,6 @@
 // 音楽と、録音した操作音・環境音。曲は tools/music で作った輪で、頭に .1 秒の余白がある
 import { UI } from '../data/ui-sound.js';
-const PRE = .1, LEN = { main: 32 * 240 / 108, home: 40 * 180 / 112, race: 48 * 240 / 172, net: 32 * 240 / 126, shop: 32 * 240 / 138, town: 48 };
+const PRE = .1, LEN = { main: 32 * 240 / 108, home: 40 * 180 / 112, race: 48 * 240 / 172, run: 48 * 240 / 158, net: 32 * 240 / 126, shop: 32 * 240 / 138, town: 48 };
 export const STEP = [0, .3, .62, 1]; // オフ・小・中・大
 export class Music {
   constructor() { this.file = {}; this.buf = new Map(); this.pos = {}; this.want = ''; this.vol = .62; this.soft = false; this.ambOn = false; }
@@ -10,6 +10,8 @@ export class Music {
     if (this.buf.has(n)) { const b = this.buf.get(n); this.buf.delete(n); this.buf.set(n, b); return b; } const d = await this.get(n), b = await new Promise((ok, ng) => this.ac.decodeAudioData(d.slice(0), ok, ng)); this.buf.set(n, b);
     const L = [...this.buf.keys()].filter(k => LEN[k] && k !== 'town' && k !== this.now?.n && k !== n); while (L.length > 1) this.buf.delete(L.shift()); return b; // 広げた曲は大きいので、使っていない物は1つだけ残す
   }
+  // 前もって広げておき、すぐ鳴らせるようにする
+  ready(n) { (this.ac ? this.load(n) : this.get(n)).catch(() => { }); }
   wire(a) {
     this.ac = a; const G = v => { const g = a.createGain(); g.gain.value = v; return g; }; this.out = G(this.vol); this.dip = G(1); this.lp = a.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.Q.value = .5; this.lp.frequency.value = 2e4; this.dip.connect(this.lp).connect(this.out).connect(a.destination); this.amb = G(0);
     this.load('ui').then(b => { const d = b.getChannelData(0); let i = 0; while (i < d.length && d[i] < .4) i++; this.uiAt = i < b.sampleRate ? i / b.sampleRate : .1; this.ui = b; }).catch(() => { }); if (this.want) this.swap(); if (this.ambOn) this.city(true);

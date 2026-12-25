@@ -1,6 +1,6 @@
 # オンライン。電子音だけの曲
 from eng import *
-from scipy.signal import lfilter
+from synth import *
 s = Song(126, 32, seed=9)
 C = {'F#m': (30, [57, 61, 64, 68]), 'D': (38, [57, 61, 64, 66]), 'A': (33, [57, 59, 61, 64]), 'E': (28, [56, 59, 64, 66]), 'Bm': (35, [57, 59, 62, 66]), 'C#m': (37, [56, 59, 61, 64])}
 P = 'F#m D A E F#m D Bm C#m'.split(); names = P * 2 + 'D E C#m F#m D E F#m C#m'.split() + P; form = [[C[x]] for x in names]
@@ -8,17 +8,7 @@ g = lambda t: [[(int(a), int(d), n) for a, d, n in (q.split(',') for q in b.spli
 M = g('0,3,C#5 3,3,E5 6,4,F#5 12,2,E5 14,2,C#5|0,3,A4 3,3,C#5 6,6,E5 14,2,D5|0,3,C#5 3,3,B4 6,4,A4 12,4,E5|0,8,B4 10,2,G#4 12,4,B4|0,3,C#5 3,3,E5 6,4,F#5 12,2,G#5 14,2,A5|0,3,F#5 3,3,E5 6,6,C#5 14,2,D5|0,6,D5 6,2,C#5 8,4,B4 12,4,F#5|0,8,E5 10,2,G#4 12,4,B4')
 M2 = g('0,3,F#5 3,3,A5 6,4,C#6 12,2,B5 14,2,A5|0,3,F#5 3,3,E5 6,6,A5 14,2,B5|0,3,C#6 3,3,B5 6,4,A5 12,4,E5|0,8,B5 8,4,G#5 12,4,E5|0,3,F#5 3,3,A5 6,4,C#6 12,2,E6 14,2,C#6|0,3,A5 3,3,F#5 6,6,E5 14,2,F#5|0,6,D6 6,2,C#6 8,4,B5 12,4,A5|0,8,G#5 8,4,E5 12,4,G#5')
 lint('M', M, 4, form); lint('M2', M2, 4, form)
-rg = np.random.default_rng(4); K, B_, S_, A_, D_, H_ = (Loop(s) for _ in range(6)); beat = 60 / 126
-def tone(n): return np.arange(n) / SR
-def kick(): t = tone(int(.34 * SR)); f = 47 + 170 * np.exp(-t / .016) + 60 * np.exp(-t / .055); return np.tanh(1.7 * np.sin(2 * np.pi * np.cumsum(f) / SR)) * np.exp(-np.maximum(0, t - .06) / .085) * np.minimum(1, (.34 - t) / .02) + rg.normal(0, .25, len(t)) * np.exp(-t / .002)
-def noise(d, lo, hi, tau): n = int(d * SR); return sosfilt(butter(2, [lo, hi], 'band', fs=SR, output='sos'), rg.normal(0, 1, (2, n)), axis=1) * np.exp(-tone(n) / tau)
-def clap(): x = noise(.32, 900, 6500, .07); t = tone(x.shape[1]); e = sum(np.where((t >= a) & (t < a + .012), np.exp(-(t - a) / .004), 0) for a in (0, .011, .022)) + (t > .03) * np.exp(-(t - .03) / .055); return x * e / np.exp(-t / .07) * np.exp(-t / .2)
-def ssaw(k, d, det=.13, v=7, r=.05):
-    n = int((d + r * 5) * SR); o = np.zeros((2, n)); t = np.arange(n)
-    for i in range(v): c = (i / (v - 1) * 2 - 1) if v > 1 else 0; h = hz(k) * 2 ** (c * det / 12) / SR; x = saw(t * h + rg.random(), h); o += np.stack([x * (1 - .8 * c), x * (1 + .8 * c)])
-    return o * adsr(n, .006, .3, .75, r, d) / v
-def bass(k, d, open_): n = int((d + .06) * SR); h = hz(k) / SR; t = np.arange(n); x = saw(t * h, h) * .6 + (saw(t * h * 1.004 + .2, h) - saw(t * h * 1.004 + .7, h)) * .35; return np.tanh(lp(x, 900 + 2600 * open_, 180, .06, 1.8) * 1.6) * .7 * adsr(n, .003, .15, .6, .015, d) + np.sin(2 * np.pi * t * h) * .5 * adsr(n, .004, .3, .8, .015, d)
-def blip(k, d, c): n = int((d + .25) * SR); h = hz(k) / SR; t = np.arange(n); m = np.sin(2 * np.pi * t * h * 2) * 1.6 * np.exp(-t / SR / .05); x = np.sin(2 * np.pi * t * h + m) + .35 * saw(t * h, h); return lp(x, c, 700, .09, 1.1) * adsr(n, .002, .1, .3, .06, d)
+K, B_, S_, A_, D_, H_ = (Loop(s) for _ in range(6)); beat = 60 / 126
 k0, c0, h0, h1, rd = kick(), clap(), noise(.06, 7500, 15000, .014), noise(.3, 6500, 15000, .075), noise(.2, 4000, 12000, .03); kicks = []
 for b, [(r, v)] in enumerate(form):
     t, sec, k = b * 4, b // 8, b % 8; full = sec in (1, 3)

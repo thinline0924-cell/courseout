@@ -13,7 +13,6 @@ const MAT = {
   sheet: { m: [[214, .045, .5], [388, .06, .9], [702, .05, .7], [1310, .034, .5], [2460, .02, .3], [4080, .01, .16]], n: [2300, .007, .7] }, // 工具箱の鋼板。薄く、少しだけ鳴る
   key: { m: [[860, .007, .8], [1720, .006, .7], [3180, .004, .5]], n: [2500, .003, 1] }, // 押しボタンの底づき
   card: { m: [[330, .012, .35], [610, .008, .25]], n: [3800, .012, .9] }, // 厚紙
-  coin: { m: [[3480, .11, .5], [5230, .16, .9], [7410, .1, .7], [9620, .05, .35]], n: [7000, .002, .5] },
   rubber: { m: [[142, .03, .9], [236, .022, .6]], n: [760, .016, .9] },
 };
 // 音の組み立て。[材料, 何秒後, 大きさ, 高さの倍率]。'~' は擦れる雑音 [~, 始まり, 長さ, Hz, 終わりのHz, 大きさ]、'^' はきしみ(同じ並び)
@@ -27,7 +26,6 @@ const FX = {
   shut: [['~', 0, .06, 4200, 2000, .09], ['card', .05, .5, .8], ['sheet', .056, .18, .8]],
   set: [['desk', 0, .9, 1.05], ['rubber', 0, .8, 1.1], ['shell', .004, .5, 1.05], ['chip', .012, .3, .95], ['metal', .006, .05, .8]], // 車を机に置く
   start: [['desk', 0, .9, .9], ['key', 0, .9, .6], ['sheet', .004, .5, .8], ['key', .09, .5, .9], ['^', .1, .34, 60, 210, .07], ['~', .1, .34, 500, 1500, .05]], // 電源を入れる
-  coin: [['coin', 0, .3, 1], ['coin', .055, .24, 1.13], ['card', .01, .3, 1], ['coin', .13, .1, .94]],
   stamp: [['desk', 0, 1.1, .95], ['card', 0, .9, .7], ['rubber', .002, .7, .9], ['key', .1, .2, .8]],
   // 走行
   wall: [['course', 0, .8, 1.25], ['chip', 0, .55, .9], ['shell', .003, .4, 1.1], ['metal', 0, .1, .9]],
@@ -68,11 +66,9 @@ const FX = {
   staple: [['metal', 0, .3, 1.1], ['chip', 0, .5, 1.2], ['metal', .09, .24, 1.25], ['chip', .09, .5, 1.3], ['~', .13, .3, 1500, 1000, .2]],
   latch: [['chip', 0, 1, .8], ['shell', .004, .7, .8], ['chip', .055, .9, .7], ['course', .06, .5, 1.2], ['~', .1, .4, 600, 420, .11]],
   box: [['~', 0, .5, 480, 330, .24], ['~', .02, .45, 1500, 1200, .12], ['desk', .02, .3, 1.5]],
-  rip: Array.from({ length: 24 }, (_, i) => ['~', i * .017, .022, 3300 + Math.sin(i * 5.1) * 900, 5200, .34 + Math.sin(i * 3.7) * .16]),
-  bag: Array.from({ length: 30 }, (_, i) => ['~', i * .02 + Math.sin(i * 7) * .008 + .008, .014 + (i * 7 % 5) * .004, 4600 + Math.sin(i * 4.3) * 1500, 5600, .16 + Math.sin(i * 2.9) * .1]),
 };
 // 小さなパーツの音は、そのままでは走行音より弱いので持ち上げる
-const LV = { key: .85, push: 1.05, drawer: .95, tab: .9, paper: .85, shut: .8, coin: .8, pick: 1.5, snap: 1.8, axle: 1.9, roller: 2, plate: 1.7, body: 1.15, shaft: 1.2, damp: 1.3, put: .9, sponge: .8 };
+const LV = { key: .85, push: 1.05, drawer: .95, tab: .9, paper: .85, shut: .8, pick: 1.5, snap: 1.8, axle: 1.9, roller: 2, plate: 1.7, body: 1.15, shaft: 1.2, damp: 1.3, put: .9, sponge: .8 };
 const SLOT = { fr: 'roller', rr: 'roller', fu: 'roller', ru: 'roller', ms: 'roller', fb: 'sponge', rb: 'sponge', stay: 'plate', euro: 'plate', flap: 'plate', stab: 'snap', chassis: 'plate' };
 export const fitSound = slot => SLOT[slot] || (FX[slot] ? slot : 'snap');
 
@@ -94,7 +90,8 @@ export class Sound {
     for (const k of ['key', 'drawer', 'push', 'tab']) this.wave(k); const L = Object.keys(FX), next = () => { const n = L.shift(); if (!n) return; this.wave(n); setTimeout(next, 90); }; setTimeout(next, 400); // 手が空いたときに、少しずつ焼いておく
   }
   wire(a) {
-    this.ac = a; const c = a.createDynamicsCompressor(); c.threshold.value = -16; c.knee.value = 10; c.ratio.value = 5; c.attack.value = .003; c.release.value = .14; this.mix = a.createGain(); this.mix.gain.value = .9; this.out = a.createGain(); this.out.gain.value = this.gain(); this.mix.connect(c).connect(this.out).connect(a.destination);
+    this.ac = a; const c = a.createDynamicsCompressor(); c.threshold.value = -16; c.knee.value = 10; c.ratio.value = 5; c.attack.value = .003; c.release.value = .14; this.mix = a.createGain(); this.mix.gain.value = .9; this.out = a.createGain(); this.out.gain.value = this.gain(); // 重なっても割れないように、山の先だけを丸める
+    const w = a.createWaveShaper(), k = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 3, v = Math.abs(x); k[i] = Math.sign(x) * (v < .6 ? v : .6 + .32 * Math.tanh((v - .6) / .32)); } w.curve = k; w.oversample = '2x'; const pre = a.createGain(); pre.gain.value = 1 / 3; this.mix.connect(c).connect(pre).connect(w).connect(this.out).connect(a.destination);
     const n = this.noise = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // ルームの響き。短い残響をひとつだけ作り、みんなで使う
     const len = a.sampleRate * .8 | 0, r = a.createBuffer(2, len, a.sampleRate); for (let k = 0; k < 2; k++) { const e = r.getChannelData(k); let y = 0; for (let i = 0; i < len; i++) { y += (Math.random() * 2 - 1 - y) * .42; e[i] = y * Math.exp(-i / (a.sampleRate * .16)); } } this.room = a.createGain(); this.room.gain.value = .16; const v = a.createConvolver(); v.buffer = r; this.room.connect(v).connect(this.mix);
@@ -109,7 +106,7 @@ export class Sound {
   start(n) {
     this.stop(); const a = this.ac; if (!a) return; const G = (v = 0) => { const g = a.createGain(); g.gain.value = v; return g; }, B = (t, f, q) => { const b = a.createBiquadFilter(); b.type = t; b.frequency.value = f; b.Q.value = q; return b; };
     for (let i = 0; i < n; i++) {
-      const m = a.createOscillator(), w = a.createOscillator(), l = a.createOscillator(), s = a.createBufferSource(), bus = G(1.7), pan = a.createStereoPanner?.() || G(1), q = { m, w, l, s, bus, pan, mf: B('lowpass', 900, .9), mg: G(), wg: G(), lg: G(), lo: B('bandpass', 260, 1.1), lg2: G(), hi: B('bandpass', 1800, .8), hg: G(), hit: 0, det: (i * 37 % 11 - 5) * .0026, on: false };
+      const m = a.createOscillator(), w = a.createOscillator(), l = a.createOscillator(), s = a.createBufferSource(), bus = G(1.15), pan = a.createStereoPanner?.() || G(1), q = { m, w, l, s, bus, pan, mf: B('lowpass', 900, .9), mg: G(), wg: G(), lg: G(), lo: B('bandpass', 260, 1.1), lg2: G(), hi: B('bandpass', 1800, .8), hg: G(), hit: 0, det: (i * 37 % 11 - 5) * .0026, on: false };
       m.setPeriodicWave(this.wMotor); w.setPeriodicWave(this.wGear); s.buffer = this.noise; s.loop = true; m.connect(q.mf).connect(q.mg).connect(bus); w.connect(q.wg).connect(bus); l.connect(q.lg).connect(q.wg.gain); s.connect(q.lo).connect(q.lg2).connect(bus); s.connect(q.hi).connect(q.hg).connect(bus); bus.connect(pan); pan.connect(this.mix); pan.connect(this.room); m.start(); w.start(); l.start(); s.start(0, i * .31); this.cars.push(q);
     }
     for (const k of ['wall', 'seam', 'land', 'tumble', 'crash']) this.wave(k);
@@ -133,7 +130,7 @@ export class Sound {
       if (c.out && !q.out) { q.out = 1; q.hit = t; this.play('crash', Math.max(.35, v) * 1.05, 1, q.pan); }
     });
   }
-  wave(n) { const b = this.bank[n]; if (b) return b; const a = this.ac, d = synth(a.sampleRate, FX[n]), u = a.createBuffer(1, d.length, a.sampleRate); u.getChannelData(0).set(d); return this.bank[n] = u; }
+  wave(n) { const b = this.bank[n]; if (b) return b; const a = this.ac, d = synth(a.sampleRate, FX[n]); let top = 0; for (const x of d) top = Math.max(top, Math.abs(x)); if (top > .95) for (let i = 0; i < d.length; i++) d[i] *= .95 / top; const u = a.createBuffer(1, d.length, a.sampleRate); u.getChannelData(0).set(d); return this.bank[n] = u; }
   play(n, g = 1, rate = 1, to = this.mix, at = 0) { const a = this.ac; if (!a || !FX[n]) return; const s = a.createBufferSource(), k = a.createGain(); s.buffer = this.wave(n); s.playbackRate.value = rate; k.gain.value = g; s.connect(k).connect(to); if (to === this.mix) { const r = a.createGain(); r.gain.value = .45; k.connect(r).connect(this.room); } s.start(a.currentTime + at); }
   // 組み立てや開封の音
   // 押した物に合った音を鳴らす。押した結果の音(パーツがはまる音など)がすぐ鳴るときは、そちらに譲る
@@ -141,7 +138,7 @@ export class Sound {
     const a = b.dataset.a || '', L = b.classList, n = /^(cup|dayrun|gprun|vsgo|again|netstart|tourrun|booth|ready|usego|recrun|labgo)$/.test(a) || L.contains('race1') ? 'go' : a === 'spot' ? 'spot' : /^(shut|leave|quit|labclose|back|undo|unpaint|boothskip|pickback)$/.test(a) || a === 'go' && b.dataset.v === 'home' ? 'back' : a === 'locked' ? 'no' : L.contains('go') || L.contains('spin') ? 'ok' : b.closest('#nav,.gtabs,.tabs,.stab') ? 'tab' : /^(more|cellsheet|savesheet|regopen|install|part|open)$/.test(a) || L.contains('crs') || b.closest('.hints,.chals,.list,summary') ? 'open' : /^(setvol|qual|cmp|brush|turncar|dial)$/.test(a) ? 'tog' : 'tap';
     this.pend = n; queueMicrotask(() => { if (this.pend) { this.ui(n); this.pend = null; } });
   }
-  fx(n, g = 1) { this.pend = null; if (n === 'spin') return this.spin(); if (/^(tap|ok|go|back|no|open|tab|tog|spot)$/.test(n)) return this.ui(n, g); if (n === 'start') return this.ui('go', g); this.play(n, .85 * g * (LV[n] || 1), .95 + Math.random() * .1); }
+  fx(n, g = 1) { this.pend = null; if (n === 'spin') return this.spin(); if (/^(tap|ok|go|back|no|open|tab|tog|spot)$/.test(n)) return this.ui(n, g); if (n === 'start') return this.ui('go', g); if (n === 'coin' || n === 'bag' || n === 'rip') { if (!this.music.tick(n === 'coin' ? 'buy' : n, this.out, g)) this.play(n === 'rip' ? 'whoosh' : 'key', .5 * g); return; } this.play(n, .85 * g * (LV[n] || 1), .95 + Math.random() * .1); }
   // 組み上がった車のスイッチを一瞬入れて、回るのを確かめる
   spin(rev = 235, len = .62) {
     const a = this.ac; if (!a) return; const t = a.currentTime, m = a.createOscillator(), w = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain(), h = a.createGain(); m.setPeriodicWave(this.wMotor); w.setPeriodicWave(this.wGear); f.type = 'lowpass'; f.frequency.value = 2100; m.connect(f).connect(g); w.connect(h).connect(g); h.gain.value = .5; g.connect(this.mix); g.connect(this.room);

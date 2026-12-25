@@ -1,20 +1,120 @@
-// 音はすべて合成。モーターの高さは実際の回転数で決まる
+// 音はすべてその場で合成する。
+// 走行音は、モーターの整流子・歯車・路面を別々に鳴らし、高さも大きさも計算中の回転数や荷重から決める。
+// ぶつかる音や組み立ての音は、材料ごとの響き(減衰する正弦波の束)と雑音を重ねて、最初に鳴らすときに波形へ焼いておく。
+
+// 材料の響き。m: [周波数Hz, 減衰の速さ秒, 大きさ] n: 雑音 [中心Hz, 減衰秒, 大きさ]
+const MAT = {
+  chip: { m: [[1270, .016, .5], [2140, .012, .9], [3420, .008, .6]], n: [3200, .004, 1.1] }, // 小さな樹脂部品
+  shell: { m: [[520, .034, .7], [940, .026, 1], [1690, .017, .7], [2710, .01, .4]], n: [1900, .011, .9] }, // 薄いボディやシャーシ
+  course: { m: [[176, .06, .8], [312, .05, 1], [585, .034, .8], [1180, .018, .5], [2240, .01, .3]], n: [1300, .012, 1] }, // コースの板。中が空洞で低く響く
+  metal: { m: [[2930, .07, .6], [4170, .1, 1], [5960, .07, .7], [8230, .04, .4]], n: [6400, .003, .7] },
+  desk: { m: [[96, .05, 1], [168, .04, .8], [285, .02, .4]], n: [420, .014, .8] }, // 机と、下のマット
+  rubber: { m: [[142, .03, .9], [236, .022, .6]], n: [760, .016, .9] },
+};
+// 音の組み立て。[材料, 何秒後, 大きさ, 高さの倍率]。'~' は擦れる雑音 [~, 始まり, 長さ, Hz, 終わりのHz, 大きさ]、'^' はきしみ(同じ並び)
+const FX = {
+  // 走行
+  wall: [['course', 0, .8, 1.25], ['chip', 0, .55, .9], ['shell', .003, .4, 1.1], ['metal', 0, .1, .9]],
+  seam: [['course', 0, .7, 1.55], ['chip', 0, .22, .7]],
+  land: [['course', 0, 1, .8], ['desk', 0, 1, 1], ['shell', .005, .7, .9], ['chip', .03, .45, .9], ['chip', .058, .3, 1.1], ['metal', .008, .09, .8]],
+  tumble: [['shell', 0, .9, 1], ['desk', 0, .9, 1.2], ['chip', .012, .6, .8], ['metal', .004, .16, .8], ['chip', .05, .25, 1.1]],
+  crash: [['course', 0, 1.2, .9], ['shell', 0, 1, .8], ['desk', 0, 1, .9], ['metal', .004, .3, .7], ['~', 0, .22, 2600, 900, .4], ['chip', .07, .5, 1], ['shell', .11, .5, 1.2], ['chip', .16, .35, .8]],
+  // 組み立て
+  pick: [['chip', 0, .5, .85], ['shell', .012, .22, 1.3]],
+  put: [['desk', 0, .9, 1], ['chip', .002, .22, .8]],
+  snap: [['chip', 0, .8, 1], ['chip', .02, .65, .8]],
+  body: [['~', 0, .1, 900, 1600, .14], ['shell', .1, .9, 1], ['desk', .1, .6, 1.1], ['chip', .112, .9, .9], ['shell', .168, .5, 1.2], ['chip', .176, .9, 1.12]],
+  motor: [['~', 0, .13, 2700, 1900, .2], ['metal', .13, .18, .62], ['shell', .13, .8, .82], ['desk', .13, .7, 1], ['chip', .146, 1, .85]],
+  bat: [['~', 0, .09, 2200, 1500, .16], ['metal', .08, .14, .8], ['shell', .095, .6, .9], ['desk', .095, .9, .9], ['metal', .112, .2, .5], ['metal', .14, .09, .56]],
+  gear: [0, 1, 2, 3, 4, 5].map(i => ['chip', i * .026, .26 + i * .03, 1.35 - i * .03]).concat([['chip', .19, 1, .95], ['shell', .192, .35, 1.3]]),
+  tire: [['^', 0, .17, 430, 300, .3], ['~', 0, .16, 900, 600, .16], ['rubber', .17, 1.1, 1], ['chip', .172, .25, .7]],
+  rim: [['~', 0, .1, 1500, 1100, .16], ['chip', .1, .95, .75], ['desk', .1, .5, 1.3], ['shell', .102, .4, 1.2]],
+  shaft: [['~', 0, .2, 4200, 6400, .16], ['metal', .2, .26, 1], ['chip', .202, .5, .9]],
+  axle: [['metal', 0, .22, 1.25], ['chip', .008, .5, 1.2]],
+  roller: [['metal', 0, .14, 1.1], ['chip', .004, .75, .9], ['shell', .01, .3, 1.3]],
+  screw: Array.from({ length: 9 }, (_, i) => ['^', i * .044, .03, 560 + i * 34, 700 + i * 40, .15 + i * .008]).concat(Array.from({ length: 9 }, (_, i) => ['chip', i * .044, .1, 1.3]), [['^', .4, .07, 1050, 1420, .3], ['chip', .47, .5, .8]]),
+  plate: [['shell', 0, .85, 1.5], ['metal', 0, .1, .6], ['desk', 0, .4, 1.4], ['chip', .018, .4, 1]],
+  sponge: [['~', 0, .1, 700, 500, .2], ['rubber', .08, .7, 1.2]],
+  damp: [['metal', 0, .42, .43], ['desk', 0, .9, 1], ['metal', .055, .14, .47], ['chip', .06, .3, .8]],
+  dial: [['chip', 0, .4, 1.25]],
+  spray: [['~', 0, .42, 6800, 5600, .26], ['~', 0, .36, 3400, 3000, .1]],
+  // 箱と袋
+  whoosh: [['~', 0, .4, 700, 1900, .3]],
+  staple: [['metal', 0, .3, 1.1], ['chip', 0, .5, 1.2], ['metal', .09, .24, 1.25], ['chip', .09, .5, 1.3], ['~', .13, .3, 1500, 1000, .2]],
+  latch: [['chip', 0, 1, .8], ['shell', .004, .7, .8], ['chip', .055, .9, .7], ['course', .06, .5, 1.2], ['~', .1, .4, 600, 420, .11]],
+  box: [['~', 0, .5, 480, 330, .24], ['~', .02, .45, 1500, 1200, .12], ['desk', .02, .3, 1.5]],
+  rip: Array.from({ length: 24 }, (_, i) => ['~', i * .017, .022, 3300 + Math.sin(i * 5.1) * 900, 5200, .34 + Math.sin(i * 3.7) * .16]),
+  bag: Array.from({ length: 30 }, (_, i) => ['~', i * .02 + Math.sin(i * 7) * .008 + .008, .014 + (i * 7 % 5) * .004, 4600 + Math.sin(i * 4.3) * 1500, 5600, .16 + Math.sin(i * 2.9) * .1]),
+};
+// 小さな部品の音は、そのままでは走行音より弱いので持ち上げる
+const LV = { pick: 1.5, snap: 1.8, axle: 1.9, roller: 2, plate: 1.7, body: 1.15, shaft: 1.2, damp: 1.3, put: .9, sponge: .8 };
+const SLOT = { fr: 'roller', rr: 'roller', fu: 'roller', ru: 'roller', ms: 'roller', fb: 'sponge', rb: 'sponge', stay: 'plate', euro: 'plate', flap: 'plate', stab: 'snap', chassis: 'plate' };
+export const fitSound = slot => SLOT[slot] || (FX[slot] ? slot : 'snap');
+
+function synth(sr, L) {
+  let end = .02; for (const q of L) end = Math.max(end, MAT[q[0]] ? q[1] + .42 : q[1] + q[2] + .03); const N = Math.ceil(end * sr), o = new Float32Array(N), T = 2 * Math.PI / sr;
+  // 帯域を通した雑音。2次の共振で作る
+  const band = (i0, n, f0, f1, Q, env) => { let y1 = 0, y2 = 0; for (let i = 0; i < n && i0 + i < N; i++) { const f = f0 + (f1 - f0) * i / n, r = Math.exp(-T * f / Q / 2), y = (Math.random() * 2 - 1) * (1 - r) * 2.2 + 2 * r * Math.cos(T * f) * y1 - r * r * y2; y2 = y1; y1 = y; o[i0 + i] += y * env(i); } };
+  for (const q of L) {
+    const i0 = Math.max(0, q[1] * sr | 0), M = MAT[q[0]];
+    if (M) { const [, , g, p] = q; for (const [f, d, a] of M.m) { const w = T * f * p * (1 + (Math.random() - .5) * .02), D = d * sr, n = Math.min(N - i0, D * 7 | 0); for (let i = 0; i < n; i++) o[i0 + i] += Math.sin(w * i * (1 + .03 * Math.exp(-i / (sr * .004)))) * Math.exp(-i / D) * Math.min(1, i / (sr * .0004)) * a * g * .3; } const [f, d, a] = M.n, D = d * sr; band(i0, D * 6 | 0, f * p, f * p, 1.1, i => Math.exp(-i / D) * a * g * .8); }
+    else { const [k, , d, f0, f1, g] = q, n = d * sr | 0, sh = i => Math.min(1, i / (n * .18)) * Math.min(1, (n - i) / (n * .35)); if (k === '~') band(i0, n, f0, f1, 1.6, i => sh(i) * g); else { let ph = 0; for (let i = 0; i < n && i0 + i < N; i++) { ph += (f0 + (f1 - f0) * i / n) * (1 + (Math.random() - .5) * .3) / sr; const s = ph % 1; o[i0 + i] += ((s < .2 ? s * 5 : 1 - (s - .2) * 1.25) * 2 - 1) * sh(i) * g * .5; } } }
+  } return o;
+}
+
 export class Sound {
-  constructor() { this.on = true; this.cars = []; this.amb = []; }
-  boot() { if (this.ac) { this.ac.resume?.(); return; } try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } const a = this.ac; this.out = a.createGain(); this.out.gain.value = this.on ? .5 : 0; this.out.connect(a.destination); const b = this.noise = a.createBuffer(1, a.sampleRate, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-  toggle() { this.on = !this.on; if (this.out) this.out.gain.value = this.on ? .5 : 0; return this.on; }
-  start(n) { this.stop(); const a = this.ac; if (!a) return; for (let i = 0; i < n; i++) { const o = a.createOscillator(), o2 = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain(), s = a.createBufferSource(), sf = a.createBiquadFilter(), sg = a.createGain(); o.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; g.gain.value = sg.gain.value = 0; s.buffer = this.noise; s.loop = true; sf.type = 'bandpass'; sf.Q.value = .8; o.connect(f); o2.connect(f); f.connect(g).connect(this.out); s.connect(sf).connect(sg).connect(this.out); o.start(); o2.start(); s.start(); this.cars.push({ o, o2, f, g, s, sf, sg, hit: 0 }); } this.crowd(); }
-  // slow: 時間の進み(1 = ふつう)。近づく車は高く、遠ざかる車は低く聞こえる
-  update(race, eye, slow = 1, dt = .016) { const a = this.ac; if (!a) return; const t = a.currentTime; race.cars.forEach((c, i) => { const q = this.cars[i]; if (!q) return; const d = Math.hypot(c.x[0] - eye.x, c.x[1] - eye.y, c.x[2] - eye.z), v = Math.min(1, .55 / (d + .25)), dv = q.d === undefined ? 0 : (d - q.d) / Math.max(.004, dt); q.d = d; q.dop = (q.dop ?? 1) + ((Math.abs(dv) > 12 ? 1 : 1 / (1 + dv * .035)) - (q.dop ?? 1)) * .25; const rev = c.om * c.spec.gear / 6.283 * q.dop * (.4 + .6 * slow); q.o.frequency.setTargetAtTime(30 + rev * 1.5, t, .02); q.o2.frequency.setTargetAtTime(20 + rev * .75, t, .02); q.f.frequency.setTargetAtTime(300 + rev * 6, t, .03); q.g.gain.setTargetAtTime(c.power && !c.parked ? v * (.035 + c.amp * .008) : 0, t, .04); q.sf.frequency.setTargetAtTime(500 + c.speed * 260, t, .04); q.sg.gain.setTargetAtTime(c.parked ? 0 : v * Math.min(.2, c.speed * (c.air ? .004 : .014) + c.rub * .008 + Math.min(.08, c.scrape * .03)), t, .04); if (c.hit > .5 && t - q.hit > .09) { q.hit = t; this.clack(Math.min(.5, c.hit * .22) * v); } }); }
-  // 観客のざわめき。cheer で盛り上がり、ゆっくり戻る
-  crowd() { const a = this.ac; if (!a) return; const s = a.createBufferSource(), g = this.cg = a.createGain(), t = a.currentTime; s.buffer = this.noise; s.loop = true; s.playbackRate.value = .7; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.022, t + 1.5); for (const [f, q, k] of [[520, 1.4, 1], [1050, 2.2, .7], [2300, 3, .25]]) { const b = a.createBiquadFilter(), m = a.createGain(), l = a.createOscillator(), lg = a.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; m.gain.value = k; l.frequency.value = .3 + Math.random() * 1.7; lg.gain.value = k * .35; l.connect(lg).connect(m.gain); l.start(); s.connect(b).connect(m).connect(g); this.amb.push(l); } g.connect(this.out); s.start(); this.amb.push(s); }
-  cheer(k = 1) { const a = this.ac, g = this.cg; if (!a || !g) return; const t = a.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(.022 + k * .17, t, .12); g.gain.setTargetAtTime(.022, t + .9 + k * .8, .7); }
-  go() { for (const f of [659, 880, 1319]) this.beep(f, .5); this.fx('whoosh'); this.cheer(.9); }
+  constructor() { this.on = true; this.cars = []; this.bank = {}; }
+  boot() {
+    if (this.ac) { if (this.ac.state !== 'running') this.ac.resume?.(); return; } try { this.ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } this.wire(this.ac);
+    const L = Object.keys(FX), next = () => { const n = L.shift(); if (!n) return; this.wave(n); setTimeout(next, 90); }; setTimeout(next, 400); // 手が空いたときに、少しずつ焼いておく
+  }
+  wire(a) {
+    this.ac = a; const c = a.createDynamicsCompressor(); c.threshold.value = -16; c.knee.value = 10; c.ratio.value = 5; c.attack.value = .003; c.release.value = .14; this.mix = a.createGain(); this.mix.gain.value = .9; this.out = a.createGain(); this.out.gain.value = this.on ? .85 : 0; this.mix.connect(c).connect(this.out).connect(a.destination);
+    const n = this.noise = a.createBuffer(1, a.sampleRate * 2, a.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // 部屋の響き。短い残響をひとつだけ作り、みんなで使う
+    const len = a.sampleRate * .8 | 0, r = a.createBuffer(2, len, a.sampleRate); for (let k = 0; k < 2; k++) { const e = r.getChannelData(k); let y = 0; for (let i = 0; i < len; i++) { y += (Math.random() * 2 - 1 - y) * .42; e[i] = y * Math.exp(-i / (a.sampleRate * .16)); } } this.room = a.createGain(); this.room.gain.value = .16; const v = a.createConvolver(); v.buffer = r; this.room.connect(v).connect(this.mix);
+    // 三極モーターは1回転で6回、火花が切り替わる。歯車は8枚歯の小さい方がかみ合う
+    const wave = h => { const R = new Float32Array(33), I = new Float32Array(33); for (const k in h) { const p = k * 2.4; R[k] = Math.cos(p) * h[k]; I[k] = Math.sin(p) * h[k]; } return a.createPeriodicWave(R, I); }; this.wMotor = wave({ 1: .5, 2: .22, 3: .5, 6: 1, 9: .22, 12: .5, 18: .24, 24: .12, 30: .06 }); this.wGear = wave({ 1: 1, 2: .42, 3: .24, 4: .08 });
+  }
+  toggle() { this.on = !this.on; if (this.out) this.out.gain.value = this.on ? .85 : 0; return this.on; }
+  start(n) {
+    this.stop(); const a = this.ac; if (!a) return; const G = (v = 0) => { const g = a.createGain(); g.gain.value = v; return g; }, B = (t, f, q) => { const b = a.createBiquadFilter(); b.type = t; b.frequency.value = f; b.Q.value = q; return b; };
+    for (let i = 0; i < n; i++) {
+      const m = a.createOscillator(), w = a.createOscillator(), l = a.createOscillator(), s = a.createBufferSource(), bus = G(1.7), pan = a.createStereoPanner?.() || G(1), q = { m, w, l, s, bus, pan, mf: B('lowpass', 900, .9), mg: G(), wg: G(), lg: G(), lo: B('bandpass', 260, 1.1), lg2: G(), hi: B('bandpass', 1800, .8), hg: G(), hit: 0, det: (i * 37 % 11 - 5) * .0026, on: false };
+      m.setPeriodicWave(this.wMotor); w.setPeriodicWave(this.wGear); s.buffer = this.noise; s.loop = true; m.connect(q.mf).connect(q.mg).connect(bus); w.connect(q.wg).connect(bus); l.connect(q.lg).connect(q.wg.gain); s.connect(q.lo).connect(q.lg2).connect(bus); s.connect(q.hi).connect(q.hg).connect(bus); bus.connect(pan); pan.connect(this.mix); pan.connect(this.room); m.start(); w.start(); l.start(); s.start(0, i * .31); this.cars.push(q);
+    }
+    for (const k of ['wall', 'seam', 'land', 'tumble', 'crash']) this.wave(k);
+  }
+  // slow: 時間の進み(1 = ふつう)。近づく車は高く、遠ざかる車は低く聞こえる。wait: スイッチを入れて手で押さえている
+  update(race, cam, slow = 1, dt = .016, wait = false) {
+    const a = this.ac; if (!a) return; const t = a.currentTime, eye = cam.position, X = cam.matrixWorld.elements, tr = race.track || race.cars[0]?.tr;
+    race.cars.forEach((c, i) => {
+      const q = this.cars[i]; if (!q) return; const S = c.spec, dx = c.x[0] - eye.x, dy = c.x[1] - eye.y, dz = c.x[2] - eye.z, d = Math.hypot(dx, dy, dz), v = Math.min(1, .5 / (d + .2)), dv = q.d === undefined ? 0 : (d - q.d) / Math.max(.004, dt); q.d = d;
+      q.dop = (q.dop ?? 1) + ((Math.abs(dv) > 12 ? 1 : 1 / (1 + dv * .035)) - (q.dop ?? 1)) * .25; const set = (p, x, k = .03) => p.setTargetAtTime(x, t, k), free = wait && !c.power;
+      if (q.pan.pan) set(q.pan.pan, Math.max(-.8, Math.min(.8, (dx * X[0] + dy * X[1] + dz * X[2]) / (d + .3))), .05);
+      // スイッチを入れた直後は、空回りで一気に吹け上がる
+      q.spool = free ? (q.spool || 0) + (1 - (q.spool || 0)) * Math.min(1, dt * 5) : 0; const om = free ? q.spool * S.vmax * 1.06 / S.r : c.om, live = !c.parked && (c.power || free), k = q.dop * (.4 + .6 * slow) * (1 + q.det), wheel = om / 6.283, rev = wheel * S.gear, load = free ? .5 : Math.min(3, c.amp || 0), n = Math.min(1, rev / 260);
+      set(q.m.frequency, 8 + rev * k, .02); set(q.w.frequency, 20 + rev * 8 * k, .02); set(q.l.frequency, Math.max(1, wheel * k), .04); set(q.mf.frequency, 380 + rev * 7 + load * 420); set(q.mg.gain, live ? v * (.045 + .075 * n + load * .035) : 0, .035); const wg = c.parked ? 0 : v * n * (c.power || free ? .05 : .03) * (c.air ? 1.25 : 1); set(q.wg.gain, wg, .035); set(q.lg.gain, wg * .32, .04);
+      const sp = c.parked ? 0 : c.speed, grass = tr?.surf?.[c.ci] && !c.out, touch = c.air ? .12 : 1, scr = Math.min(.16, (c.scrape || 0) * .05), rub = Math.min(.1, (c.rub || 0) * .012); set(q.lo.frequency, 190 + sp * 46); set(q.lg2.gain, v * touch * Math.min(.34, sp * (grass ? .06 : .045))); set(q.hi.frequency, 1100 + sp * 330 + (scr > .03 ? 900 : 0)); set(q.hg.gain, sp ? v * (touch * Math.min(.2, sp * (grass ? .008 : .02)) + scr + rub) : 0);
+      // つなぎ目。前輪と後輪で2回鳴る
+      const p = tr?.pid?.[c.ci]; if (p !== q.p) { if (q.p !== undefined && !c.out && !c.air && sp > .8 && v > .12) { const g = v * Math.min(.5, .12 + sp * .05); this.play('seam', g, 1, q.pan); this.play('seam', g * .8, .94, q.pan, .08 / sp / Math.max(.3, slow)); } q.p = p; }
+      // 当たった瞬間だけを拾う。車の hit は少しずつ減るので、増えたときが新しい衝突
+      const h = c.hit || 0; if (h > .45 && h > (q.h || 0) * 1.06 + .05 && t - q.hit > .055) { q.hit = t; const g = v * Math.min(1, .18 + h * .3); this.play(c.out ? 'tumble' : 'wall', g, .9 + Math.random() * .22 - Math.min(.12, h * .03), q.pan); } q.h = h;
+      if (c.air) q.fly = Math.max(q.fly || 0, c.airT); else { if (q.fly > .06 && !c.out) { this.play('land', v * Math.min(1.1, .3 + q.fly * 2.6), 1.08 - Math.min(.2, q.fly * .5), q.pan); q.hit = t; } q.fly = 0; }
+      if (c.out && !q.out) { q.out = 1; q.hit = t; this.play('crash', Math.max(.35, v) * 1.05, 1, q.pan); }
+    });
+  }
+  wave(n) { const b = this.bank[n]; if (b) return b; const a = this.ac, d = synth(a.sampleRate, FX[n]), u = a.createBuffer(1, d.length, a.sampleRate); u.getChannelData(0).set(d); return this.bank[n] = u; }
+  play(n, g = 1, rate = 1, to = this.mix, at = 0) { const a = this.ac; if (!a || !FX[n]) return; const s = a.createBufferSource(), k = a.createGain(); s.buffer = this.wave(n); s.playbackRate.value = rate; k.gain.value = g; s.connect(k).connect(to); if (to === this.mix) { const r = a.createGain(); r.gain.value = .45; k.connect(r).connect(this.room); } s.start(a.currentTime + at); }
+  // 組み立てや開封の音
+  fx(n) { if (n === 'spin') return this.spin(); this.play(n, .85 * (LV[n] || 1), .95 + Math.random() * .1); }
+  // 組み上がった車のスイッチを一瞬入れて、回るのを確かめる
+  spin(rev = 235) {
+    const a = this.ac; if (!a) return; const t = a.currentTime, m = a.createOscillator(), w = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain(), h = a.createGain(); m.setPeriodicWave(this.wMotor); w.setPeriodicWave(this.wGear); f.type = 'lowpass'; f.frequency.value = 2100; m.connect(f).connect(g); w.connect(h).connect(g); h.gain.value = .5; g.connect(this.mix); g.connect(this.room);
+    for (const [o, k] of [[m, 1], [w, 8]]) { o.frequency.setValueAtTime(12 * k, t); o.frequency.setTargetAtTime(rev * k, t, .09); o.frequency.setTargetAtTime(10 * k, t + .62, .16); o.start(t); o.stop(t + 1.3); } g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .05); g.gain.setTargetAtTime(0, t + .62, .15); this.play('snap', .4, 1.2);
+  }
+  go() { for (const f of [659, 880, 1319]) this.beep(f, .5); }
   bell() { for (const i of [0, .17, .34]) setTimeout(() => this.beep(1568, .09), i * 1000); }
-  clack(g) { const a = this.ac, s = a.createBufferSource(), f = a.createBiquadFilter(), k = a.createGain(), t = a.currentTime; s.buffer = this.noise; f.type = 'bandpass'; f.frequency.value = 900 + Math.random() * 900; f.Q.value = 2; k.gain.setValueAtTime(g, t); k.gain.exponentialRampToValueAtTime(.001, t + .07); s.connect(f).connect(k).connect(this.out); s.start(t, Math.random() * .8, .08); }
-  // 開封の音。[帯域Hz, 長さ秒, 粒の数, 大きさ] の雑音を重ねる
-  fx(n) { const a = this.ac; if (!a || !this.noise) return; const t0 = a.currentTime, b = (f, d, k, g, at = 0, slide = 1) => { for (let i = 0; i < k; i++) { const s = a.createBufferSource(), q = a.createBiquadFilter(), v = a.createGain(), t = t0 + at + i / k * d, l = d / k * 1.6; s.buffer = this.noise; q.type = 'bandpass'; q.Q.value = .9; q.frequency.setValueAtTime(f * (.8 + Math.random() * .5), t); q.frequency.linearRampToValueAtTime(f * slide, t + l); v.gain.setValueAtTime(.0001, t); v.gain.linearRampToValueAtTime(g * (.5 + Math.random() * .5), t + l * .2); v.gain.exponentialRampToValueAtTime(.0005, t + l); s.connect(q).connect(v).connect(this.out); s.start(t, Math.random() * .7, l + .02); } };
-    ({ whoosh: () => b(700, .5, 7, .25, 0, 2.6), rip: () => b(3800, .42, 26, .5, 0, 1.4), box: () => { b(420, .5, 5, .5, 0, .7); b(1600, .5, 9, .12); }, bag: () => b(5200, .6, 34, .22), staple: () => { b(2600, .05, 1, .7); b(3000, .05, 1, .6, .09); b(1100, .4, 8, .22, .12); }, pick: () => { b(1500, .05, 1, .3); b(700, .06, 1, .3, .02); }, put: () => b(260, .1, 1, .9), snap: () => { b(3200, .025, 1, .55); b(1300, .04, 1, .5, .018); }, latch: () => { b(2200, .03, 1, .9); b(900, .05, 1, .7, .05); b(500, .5, 6, .2, .1); } })[n]?.(); }
-  beep(f, d = .16) { const a = this.ac; if (!a) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime; o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(.09, t); g.gain.setValueAtTime(.09, t + d); g.gain.linearRampToValueAtTime(0, t + d + .02); o.connect(g).connect(this.out); o.start(); o.stop(t + d + .03); }
-  stop() { for (const q of this.cars) for (const k of ['o', 'o2', 's']) try { q[k].stop(); } catch { } for (const q of this.amb) try { q.stop(); } catch { } this.cars = []; this.amb = []; this.cg = null; }
+  beep(f, d = .16) { const a = this.ac; if (!a) return; const o = a.createOscillator(), g = a.createGain(), t = a.currentTime; o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(.06, t); g.gain.setValueAtTime(.06, t + d); g.gain.linearRampToValueAtTime(0, t + d + .02); o.connect(g).connect(this.mix); o.start(); o.stop(t + d + .03); }
+  stop() { for (const q of this.cars) { for (const k of ['m', 'w', 'l', 's']) try { q[k].stop(); } catch { } q.pan.disconnect(); } this.cars = []; }
 }

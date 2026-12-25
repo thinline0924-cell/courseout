@@ -2,6 +2,7 @@
 import * as THREE from '../../vendor/three.module.min.js';
 import { PAINTS } from '../data/parts.js';
 import { shell, hasBody } from './bodies.js';
+import { fitSound } from '../ui/sound.js';
 import { metal, group, mesh, chassisMesh, wheel, roller, screw, sponge, weight, pole, stayPlate, shaftMesh, bearing, bake, fitMotor, fitBats, fitGears, axleAt, slab, carbonMat, stabHead, flapMesh, euroMesh } from './partmesh.js';
 
 const V = THREE.Vector3, Q = THREE.Quaternion, cl = v => v < 0 ? 0 : v > 1 ? 1 : v, ez = t => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
@@ -14,10 +15,13 @@ export const SPOT = { body: [-78, -118, -74], tire: [44, -118, -74], rim: [116, 
 export const FIELD = { w: 486, h: 326, z: 6 };
 // 縦長の画面のときの並べ方
 const TALL = { body: [-72, -194, -150], tire: [42, -194, -156], rim: [112, -194, -156], rr: [-126, -122, -96], fr: [126, -122, -96], ru: [-126, -72, -48], fu: [126, -72, -48], rb: [-126, -18, 12], fb: [126, -18, 12], damp: [-126, 44, 74], stab: [126, 42, 66], ms: [-62, 58, 82], euro: [24, 62, 84], stay: [130, 134, 188], motor: [-126, 116, 136], bat: [-64, 116, 136], gear: [22, 116, 136], flap: [-86, 200, 250], shaft: [38, 180, 194], axle: [38, 222, 236], chassis: [0, -46, 14] }, TF = { w: 312, h: 494, z: 10 };
-const flat = s => new Q().setFromAxisAngle(new V(1, 0, 0), s * -Math.PI / 2), turn = a => new Q().setFromAxisAngle(new V(0, 1, 0), a), none = new Q();
+const flat = s => new Q().setFromAxisAngle(new V(1, 0, 0), s * -Math.PI / 2), turn = a => new Q().setFromAxisAngle(new V(0, 1, 0), a), none = new Q(), UP = new V(0, 1, 0), tq = new Q();
+// ねじ回し。先が原点、柄が上
+let DRV; const driver = () => { DRV ??= [[new THREE.CylinderGeometry(1.5, 1.5, 34, 12).translate(0, 17, 0), new THREE.MeshStandardMaterial({ color: '#d5d8dc', metalness: 1, roughness: .22 })], [new THREE.CylinderGeometry(5.4, 4.2, 9, 8).translate(0, 37, 0), new THREE.MeshStandardMaterial({ color: '#17181c', roughness: .5 })], [new THREE.CylinderGeometry(6.6, 6, 34, 8).translate(0, 58, 0), new THREE.MeshPhysicalMaterial({ color: '#f6c915', roughness: .22, clearcoat: .8 })], [new THREE.SphereGeometry(6.4, 12, 8).scale(1, .5, 1).translate(0, 75, 0), new THREE.MeshStandardMaterial({ color: '#17181c', roughness: .5 })]]; const g = new THREE.Group(); for (const [a, b] of DRV) { const m = new THREE.Mesh(a, b); m.castShadow = true; g.add(m); } return g; };
+const SCREWED = new Set(['stay', 'euro', 'flap', 'stab']), HEAVY = { body: 1, motor: 1, bat: .9, chassis: 1, damp: .8, stay: .8 };
 
 export class Bench {
-  constructor(snd) { this.g = new THREE.Group(); this.g.scale.setScalar(.001); this.g.visible = false; this.off = new Set(); this.items = new Map(); this.keys = {}; this.gone = []; this.snd = snd; this.wide = 0; this.last = 0; this.tall = false; }
+  constructor(snd) { this.g = new THREE.Group(); this.g.scale.setScalar(.001); this.g.visible = false; this.off = new Set(); this.items = new Map(); this.keys = {}; this.gone = []; this.snd = snd; this.wide = 0; this.last = 0; this.tall = false; this.act = null; this.stay = false; this.kick = 0; this.kt = 0; }
   get spot() { return this.tall ? TALL : SPOT; }
   get field() { return this.tall ? TF : FIELD; }
   // 画面の縦横が変わったら、並べ直す
@@ -51,32 +55,62 @@ export class Bench {
   }
   // 変わった所だけ作り直す。並べてある部品を替えたら、古い方は脇へよけ、新しい方が上から降りてくる
   load(spec) {
+    if (this.act && !this.act.loaded) { this.act.spec = spec; return; } // 古い部品を外している途中なら、外し終えてから替える
     const P = spec.parts, m = spec.cfg, D = Object.values(spec.dim).map(v => v.toFixed(2)).join(), K = { body: [P.body.id, m.c1, m.c2, m.c3, m.pat, m.fin, m.num, hasBody(P.body.id)], chassis: [P.chassis.id, P.resin.id], motor: [P.motor.id], bat: [P.bat.id], gear: [P.gear.id], tire: [P.tire.id, P.comp.id], rim: [P.rim.id, m.c3], shaft: [P.shaft.id], axle: [P.axle.id], fr: [P.fr.id], rr: [P.rr.id], fu: [P.fu.id], ru: [P.ru.id], ms: [P.ms.id], stab: [P.stab.id], flap: [P.flap.id], euro: [P.euro.id], stay: [P.stay.id], fb: [P.fb.id], rb: [P.rb.id], damp: [P.damp.id, m.dpos] };
     this.spec = spec; for (const slot of ['chassis', ...SLOTS]) {
       const own = K[slot].join(), key = own + '|' + D; if (this.keys[slot] === key) continue; const fresh = this.keys[slot] && this.keys[slot].split('|')[0] !== own; this.keys[slot] = key;
-      for (const it of this.items.get(slot) || []) { if (fresh && this.off.has(slot) && it.t > .5) { it.v = new V(it.B.x * .5, 0, it.B.z * .5 - 30); it.life = 0; this.gone.push(it); } else this.drop(it); }
+      for (const it of this.items.get(slot) || []) { if (fresh && (this.off.has(slot) && it.t > .5 || slot === 'chassis' && this.open)) { it.v = new V(it.B.x * .5, 0, it.B.z * .5 - 30); it.life = 0; this.land(it); this.gone.push(it); } else this.drop(it); }
       const L = this.make(slot, spec), at = this.spot[slot]; for (const it of L) { it.at = at;
         const { h } = it, o = h.children[0]; if (o.isMesh ? slot !== 'body' : true) bake(h); h.updateMatrixWorld(true); // 置き場所の計算は、まだどこにも付いていない状態で行う
-        const b = new THREE.Box3().setFromObject(h), c = b.isEmpty() ? new V() : b.getCenter(new V()); for (const k of h.children) k.position.sub(c); it.A = c; h.quaternion.copy(it.rot); h.updateMatrixWorld(true); const f = new THREE.Box3().setFromObject(h); it.B = new V(at[0] + it.dx, b.isEmpty() ? 0 : -f.min.y + .3, at[1] + it.dz); it.slot = slot; it.t = it.goal = this.off.has(slot) ? 1 : 0; it.wait = 0; it.fall = fresh && it.t ? 1 : 0; h.userData.slot = slot; this.g.add(h); this.pose(it);
+        const b = new THREE.Box3().setFromObject(h), c = b.isEmpty() ? new V() : b.getCenter(new V()); for (const k of h.children) k.position.sub(c); it.A = c; h.quaternion.copy(it.rot); h.updateMatrixWorld(true); const f = new THREE.Box3().setFromObject(h); it.B = new V(at[0] + it.dx, b.isEmpty() ? 0 : -f.min.y + .3, at[1] + it.dz); it.slot = slot; it.t = it.goal = this.off.has(slot) ? 1 : 0; it.wait = 0; it.top = b.isEmpty() ? 0 : b.max.y - c.y; it.fall = fresh && (it.t || slot === 'chassis' && this.open) && !this.act ? 1 : 0; if (this.act?.step === 0 && this.act.set.has(slot) && fresh) it.S = new V(c.x * .4 + it.pull[0] * 2.4, 128, c.z * .4 + it.pull[2] * 1.5 - 26), h.visible = false; h.userData.slot = slot; this.g.add(h); this.pose(it);
       } this.items.set(slot, L);
     } this.moved = true;
   }
-  drop(it) { it.h.removeFromParent(); it.h.traverse(q => { if (q.isMesh && it.slot !== 'body') q.geometry.dispose(); if (q.isMesh && q.material.map && !q.material.map.userData.keep) q.material.map.dispose(); }); }
+  drop(it) { this.land(it); it.h.removeFromParent(); it.h.traverse(q => { if (q.isMesh && it.slot !== 'body') q.geometry.dispose(); if (q.isMesh && q.material.map && !q.material.map.userData.keep) q.material.map.dispose(); }); }
   pose(it) { const { h, A, B, t } = it, e = ez(cl((t - .22) / .78)), k = Math.sin(Math.PI * Math.min(1, t * 1.02)), a = cl(t / .3), p = it.pull, hold = ez(a) * (1 - e), up = it.fall ? it.fall * it.fall * 90 : 0; h.position.set(mix(A.x, B.x, e) + p[0] * hold, mix(A.y, B.y, e) + p[1] * hold + k * 34 + up, mix(A.z, B.z, e) + p[2] * hold); h.quaternion.copy(none).slerp(it.rot, e); if (it.spin && t < 1 && t > 0) h.rotateY(it.spin * (1 - t)); }
+  // 組み込む。手に取って真上へ運び、向きを合わせ、ひと息おいてから、はまる向きへ押し込む(ねじは回しながら)
+  poseIn(it) {
+    const { h, A, u } = it, S = it.S || it.B, p = it.pull, l = Math.hypot(...p) || 1, k = 1 + 14 / l, a = ez(cl(u / .4)), Hx = A.x + p[0] * k, Hy = A.y + p[1] * k + (p[1] ? 0 : 5), Hz = A.z + p[2] * k, sc = it.screw, w = cl((u - .5) / (sc ? .4 : .2)), d = sc ? w : w * w, aim = Math.sin(cl((u - .4) / .1) * Math.PI) * 1.6;
+    h.position.set(mix(mix(S.x, Hx, a), A.x, d), mix(mix(S.y, Hy, a) + Math.sin(Math.PI * a) * (it.S ? 0 : 46) + aim, A.y, d), mix(mix(S.z, Hz, a), A.z, d)); h.quaternion.copy(it.S ? none : it.rot).slerp(none, a); tq.setFromAxisAngle(it.S ? new V(1, 0, 0) : new V(0, 0, 1), Math.sin(Math.PI * a) * (it.S ? .3 : -.34)); h.quaternion.premultiply(tq); if (it.spin) h.rotateY((it.spin + 6) * (1 - d));
+    if (sc && u > .34 && u < 1) { if (!it.drv) this.g.add(it.drv = driver()); const o = u < .5 ? (1 - ez((u - .34) / .16)) * 95 : u > .9 ? ez((u - .9) / .1) * 80 : 0; it.drv.position.set(h.position.x, h.position.y + it.top + o, h.position.z); it.drv.rotation.y = -(it.spin + 12) * d * 1.4; } else if (it.drv) { it.drv.removeFromParent(); it.drv = null; }
+  }
   // 外す・付ける。手前に邪魔な物があれば、それも一緒に
-  take(slot, w = { n: 0 }) { if (slot === 'chassis') return this.takeAll(); if (this.off.has(slot)) return; for (const q of NEED[slot] || []) this.take(q, w); this.off.add(slot); this.send(slot, 1, w); }
-  fit(slot, w = { n: 0 }) { if (!this.off.has(slot)) return; for (const q in NEED) if (NEED[q].includes(slot)) this.fit(q, w); this.off.delete(slot); this.send(slot, 0, w); }
+  take(slot, w = { n: 0 }) { if (!w.act) this.quit(); if (slot === 'chassis') return this.takeAll(); if (this.off.has(slot)) return; for (const q of NEED[slot] || []) this.take(q, w); this.off.add(slot); this.send(slot, 1, w); }
+  fit(slot, w = { n: 0 }) { if (!w.act) this.quit(); if (!this.off.has(slot)) return; for (const q in NEED) if (NEED[q].includes(slot)) this.fit(q, w); this.off.delete(slot); this.send(slot, 0, w); }
   takeAll() { const w = { n: 0 }; for (const s of SLOTS) this.take(s, w); }
-  fitAll() { const w = { n: 0 }; for (const s of [...SLOTS].reverse()) this.fit(s, w); }
+  fitAll() { this.stay = false; const w = { n: 0 }; for (const s of [...SLOTS].reverse()) this.fit(s, w); }
+  // 選んだ部品を組み込む一連の動き。古い部品とじゃまな部品を外す → 新しい部品をひとつずつはめる → (close なら)残りも元どおりに組む
+  install(slots, spec, close, done) {
+    this.quit(); slots = SLOTS.filter(s => slots.includes(s)).reverse(); const A = this.act = { slots, set: new Set(slots), spec, close, done, step: 0, i: 0, n: 0, loaded: false, wait: close === 'all' ? .8 : 0 }; const w = { n: 0, act: 1 }; for (const s of [...slots].reverse()) this.take(s, w); this.moved = true; return A;
+  }
+  // ばらばらに並んだ状態から始める
+  lay() { for (const s of SLOTS) { this.off.add(s); for (const it of this.items.get(s) || []) { it.t = it.goal = 1; this.pose(it); } } this.moved = true; }
+  // 途中でやめる。いまの状態から、すぐ終わりの状態へ
+  quit() { const A = this.act; if (!A) return; this.act = null; this.fast = 1; if (!A.loaded) this.load(A.spec); for (const L of this.items.values()) for (const it of L) if (it.u !== undefined || it.S) { it.t = it.goal; this.land(it); this.pose(it); } if (A.close) { const w = { n: 0, act: 1 }; for (const s of [...SLOTS].reverse()) this.fit(s, w); for (const L of this.items.values()) for (const it of L) if (it.t !== it.goal) { it.t = it.goal; this.pose(it); } } A.done?.(true); }
+  land(it) { it.u = undefined; it.h.visible = true; it.S = null; if (it.drv) { it.drv.removeFromParent(); it.drv = null; } }
+  hero(slot) { const L = this.items.get(slot) || []; L.forEach((it, i) => { it.goal = 0; it.u = 0; it.screw = it.spin > 0 || SCREWED.has(slot); it.wait = i * (it.screw ? .5 : L.length > 2 ? .16 : .3); it.dur = it.screw ? 1.25 : .95; it.t = 1; this.poseIn(it); }); return L.length; }
+  // 進める。ひとつの段階が終わるまで待って次へ
+  run(dt) {
+    const A = this.act; if (!A) return; if ((A.wait -= dt) > 0) return; let still = false; for (const L of this.items.values()) for (const it of L) if (it.u !== undefined || it.t !== it.goal) { still = true; break; } if (still) return;
+    if (A.step === 0) { A.loaded = true; this.load(A.spec); A.step = 1; A.wait = .04; return; }
+    if (A.step === 1) { while (A.i < A.slots.length) { const s = A.slots[A.i++]; if (!this.off.has(s)) continue; const w = { n: 0, act: 1 }, under = Object.keys(NEED).filter(q => NEED[q].includes(s) && this.off.has(q)); for (const q of under) this.fit(q, w); this.off.delete(s); A.now = s; if (this.hero(s)) { if (w.n) for (const it of this.items.get(s)) it.wait += w.n + .2; this.onHero?.(s); return; } this.click('put'); } A.step = 2; A.wait = A.close ? .06 : 0; return; }
+    if (A.step === 2) { A.step = 3; if (A.close) { const w = { n: 0, act: 1 }; for (const s of [...SLOTS].reverse()) this.fit(s, w); return; } }
+    this.act = null; this.fast = 1; this.moved = true; A.done?.(false);
+  }
   send(slot, goal, w) { const L = this.items.get(slot) || []; L.forEach((it, i) => { it.goal = goal; it.wait = w.n + i * .045; it.rang = false; }); if (L.length) w.n += L.length * .045 + .07; }
-  get open() { return this.off.size > 0; }
-  get busy() { if (this.gone.length) return true; for (const L of this.items.values()) for (const it of L) if (it.t !== it.goal || it.fall) return true; return false; }
-  click(n) { const t = performance.now(); if (t - this.last > 55) { this.last = t; this.snd?.(n); } }
+  get open() { return this.off.size > 0 || this.stay; } // stay: 部品を選んでいるあいだは、組めていても近くで見せる
+  get busy() { if (this.gone.length || this.act || this.kick) return true; for (const L of this.items.values()) for (const it of L) if (it.t !== it.goal || it.fall || it.u !== undefined) return true; return false; }
+  dent(k) { this.kick = k; this.kt = 0; }
+  click(n, must) { const t = performance.now(); if (must || t - this.last > 55) { this.last = t; this.snd?.(n); } }
   update(dt) {
-    let mv = this.moved; this.moved = false; for (const L of this.items.values()) for (const it of L) {
-      if (it.fall) { it.fall = Math.max(0, it.fall - dt * 3.2); if (!it.fall) this.click('put'); this.pose(it); mv = true; } if (it.t === it.goal) continue; mv = true; if ((it.wait -= dt) > 0) continue; if (!it.rang) { it.rang = true; if (it.goal) this.click('pick'); }
-      it.t = it.goal ? Math.min(1, it.t + dt / .62) : Math.max(0, it.t - dt / .5); if (it.t === it.goal) this.click(it.goal ? 'put' : 'snap'); this.pose(it);
+    dt *= this.fast || 1; if (this.act) this.run(dt); let mv = this.moved; this.moved = false; const mat = this.act?.step === 0 ? 1.7 : 1; for (const L of this.items.values()) for (const it of L) {
+      if (it.fall) { it.fall = Math.max(0, it.fall - dt * 3.2); if (!it.fall) { this.click('put'); this.dent(.5); } this.pose(it); mv = true; }
+      if (it.u !== undefined) { mv = true; if ((it.wait -= dt) > 0) continue; const was = it.u, n = it.slot, m = it.screw ? .9 : .7, snd = fitSound(n); it.u = Math.min(1, it.u + dt / it.dur); if (!was) { it.h.visible = true; this.click('pick'); } const at = it.screw ? .5 : n === 'motor' || n === 'shaft' || n === 'gear' || n === 'tire' || n === 'bat' || n === 'body' ? .57 : .69; if (was < at && it.u >= at) this.click(it.screw ? 'screw' : snd, 1); if (was < m && it.u >= m) { if (it.screw) this.click(snd, 1); this.dent(HEAVY[n] || .55); } if (it.u >= 1) { it.t = 0; this.land(it); this.pose(it); } else this.poseIn(it); continue; }
+      if (it.t === it.goal) continue; mv = true; if ((it.wait -= dt) > 0) continue; if (!it.rang) { it.rang = true; if (it.goal) this.click('pick'); }
+      it.t = it.goal ? Math.min(1, it.t + dt * mat / .62) : Math.max(0, it.t - dt / .5); if (it.t === it.goal) { this.click(it.goal ? 'put' : fitSound(it.slot)); if (!it.goal) this.dent(it.slot === 'body' ? 1 : .35); } this.pose(it);
     }
+    // はめた衝撃で、車が一瞬沈んで戻る
+    if (this.kick) { mv = true; this.kt += dt; if (this.kt > .34) this.kick = 0; const y = -this.kick * 2.6 * Math.exp(-this.kt * 13) * Math.cos(this.kt * 42); for (const L of this.items.values()) for (const it of L) if (!it.t && it.u === undefined) it.h.position.y = it.A.y + (this.kick ? y : 0); }
     for (const it of [...this.gone]) { mv = true; it.life += dt * 2.4; it.h.position.addScaledVector(it.v, dt * 3.5); it.h.position.y += Math.cos(it.life * 3) * dt * 160; it.h.scale.setScalar(Math.max(.01, 1 - it.life)); if (it.life >= 1) { this.gone.splice(this.gone.indexOf(it), 1); this.drop(it); } } return mv;
   }
   // 画面のどの部品を押したか。細い物も押せるよう、少しまわりも探す

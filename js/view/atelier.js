@@ -1,6 +1,6 @@
 // 作業机。木の天板、カッターマット、工具、塗料びん、部品箱、いじっている車の箱。寸法は mm(親で 0.001 倍)。画面の奥が -z
 import * as THREE from '../../vendor/three.module.min.js';
-import { tex, mesh, group, rod, slab, lathe, metal, plastic, rubber, battery, bake } from './partmesh.js';
+import { tex, mesh, group, rod, slab, lathe, metal, plastic, rubber, battery, bake, thin } from './partmesh.js';
 import { toolCase, kitBox } from './boxes.js';
 import { decoOf } from './deco.js';
 import { BENCHES, MATS, DECOS } from '../data/prize.js';
@@ -87,7 +87,7 @@ export class Atelier {
     bake(B); bake(S); this.back.add(B); this.side.add(S);
   }
   // 部品箱の中身と、いじっている車を入れ替える
-  fill(have, key, skin = 0) { key += '/' + skin; if (this.key === key) return; this.key = key; if (this.box) { this.back.remove(this.box); this.box.traverse(o => { if (o.isMesh && !o.geometry.userData.keep) o.geometry.dispose(); }); } const b = this.box = toolCase(have, [], skin); b.userData.pose(1); b.scale.setScalar(.6); at(b, -118, 0, -262, .3); this.back.add(b); this.S.dirty = true; this.S.sun.shadow.needsUpdate = true; }
+  fill(have, key, skin = 0) { key += '/' + skin; if (this.key === key) return; this.key = key; if (this.box) { this.back.remove(this.box); this.box.traverse(o => { if (o.isMesh && !o.geometry.userData.keep) o.geometry.dispose(); }); } const b = this.box = thin(toolCase(have, [], skin)); b.userData.pose(1); b.scale.setScalar(.6); at(b, -118, 0, -262, .3); this.back.add(b); this.S.dirty = true; this.S.sun.shadow.needsUpdate = true; }
   // 作業台、マット、飾りを、いまの選び方に合わせる。b: 作業台の番号、m: マットの番号、d: 飾りの番号の並び
   style(b, m, d) {
     const id = BENCHES[b]?.id || 'std', col = MATS[m]?.c, k = id + col, S = this.S, dump = o => o.traverse(q => { if (!q.isMesh) return; if (!q.geometry.userData.keep) q.geometry.dispose(); for (const n of ['map', 'bumpMap', 'emissiveMap']) if (q.material[n] && !q.material[n].userData.keep) q.material[n].dispose(); });

@@ -1,5 +1,6 @@
 // 箱・吊り下げ袋・ランナー・工具箱。寸法 mm、印刷はその場で描く
 import * as THREE from '../../vendor/three.module.min.js';
+import { drawLeaf, LEAF } from './leaflet.js';
 import { TABLES, PAINTS, FINISH, assemble, sanitize } from '../data/parts.js';
 import { CASES } from '../data/prize.js';
 import { shell, paintTop } from './bodies.js';
@@ -137,7 +138,7 @@ export function contents(q, cfg) {
   if (s === 'fin') { const m = sanitize({ ...cfg, fin: q.i, pat: q.i === 3 ? 1 : 0, c1: q.i === 2 || q.i === 10 ? 3 : q.i === 7 ? 17 : cfg?.c1 ?? 0 }), o = shell(m, TABLES.body[m.body].id, TABLES.body[m.body].name, 13, 40); o.scale.setScalar(.62); o.rotation.y = Math.PI / 2; G.add(o); }
   return G;
 }
-const leaflet = q => drop(tex(520, 760, (g, w, h) => { g.fillStyle = '#f7f6f0'; g.fillRect(0, 0, w, h); g.strokeStyle = '#26272b'; g.fillStyle = '#26272b'; g.lineWidth = 2.5; g.textAlign = 'left'; fit(g, q.p.name, 30, 62, 460, 38); g.fillRect(30, 80, 460, 4); g.font = `17px ${BIZ}`; let y = lineText(g, q.p.note || '', 30, 116, 460, 19, 28); for (let k = 0; k < 2; k++) { const t = y + 8 + k * 250; g.strokeRect(30, t, 460, 230); g.font = `26px ${LOGO}`; g.fillText(k + 1, 44, t + 34); g.save(); g.translate(250, t + 122); g.rotate(-.3); g.strokeRect(-110, -34, 220, 68); for (const a of [-80, 80]) for (const b of [-46, 46]) { g.beginPath(); g.ellipse(a, b, 25, 14, 0, 0, 7); g.stroke(); } g.beginPath(); g.arc(k ? 70 : -40, 0, 18, 0, 7); g.moveTo(k ? 70 : -40, -80); g.lineTo(k ? 70 : -40, -26); g.lineTo((k ? 70 : -40) - 8, -40); g.moveTo(k ? 70 : -40, -26); g.lineTo((k ? 70 : -40) + 8, -40); g.stroke(); g.restore(); } }));
+const leaflet = q => drop(tex(LEAF[0] * .8, LEAF[1] * .8, g => { g.scale(.8, .8); drawLeaf(g, q); }));
 // 吊り下げ袋。立てた向き(前が +Z)。原点は袋の口。head / bag / inner を別々に動かせる
 export function packMesh(q, cfg) {
   const G = new THREE.Group(), w = 80, h = 108, head = header(q, w), body = new THREE.Group(), inner = contents(q, cfg), sheet = mesh(new THREE.PlaneGeometry(64, 90, 4, 6), new THREE.MeshStandardMaterial({ map: leaflet(q), roughness: .8, side: THREE.DoubleSide }), 0, -h / 2 - 6, -5);

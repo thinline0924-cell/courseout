@@ -2,7 +2,7 @@
 import { drop as dropOf } from '../sim/drop.js';
 import * as THREE from '../../vendor/three.module.min.js';
 import { buildCar, disposeCar } from './carmesh.js';
-import { display } from './partmesh.js';
+import { display, stance } from './partmesh.js';
 import { loadBody, hasBody } from './bodies.js';
 import { buildVenue } from './venue.js';
 import { Trail } from './trail.js';
@@ -237,7 +237,7 @@ export class Stage {
   // raw: 前のコマからの実際の間隔(ミリ秒)。止まっている画面は描かない
   render(dt, raw = 0) { if (this.mode !== 'shop') this.cam.near = .01; if (this.mode === 'race') this.sky?.step(dt, this.cam);
     if (raw) this.pace(raw); // 解像度を変えると画面が消えるので、描く前に決める
-    if (this.mode === 'desk') { const mv = this.desk.update(Math.min(dt, .05)); if (!mv && !this.dirty) return void (this.ms.length = 0); this.dirty = false; this.r.render(this.desk.scene, this.cam); }
+    if (this.mode === 'desk') { const mv = this.desk.update(Math.min(dt, .05)); if (!mv && !this.dirty) return void (this.ms.length = 0); this.dirty = false; const h = stance(this.desk.scene); if (h !== this.deskH) { this.deskH = h; this.desk.sun.shadow.needsUpdate = true; } this.r.render(this.desk.scene, this.cam); }
     else if (this.mode === 'shop') { const mv = this.shop.update(Math.min(dt, .15)); if (!mv && !this.dirty) return void (this.ms.length = 0); this.dirty = false; this.r.render(this.shop.scene, this.cam); }
     else if (this.mode === 'garage') {
       const g = this.goalAim; if (g) { const A = this.aimed ??= { ...g }, q = this.bench.wide ? 1 - Math.exp(-dt * 7) : 1; let d = 0; for (const n in g) { d += Math.abs(g[n] - A[n]); A[n] += (g[n] - A[n]) * q; } if (d > .3) this.dirty = true; else { Object.assign(A, g); this.goalAim = null; } }

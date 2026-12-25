@@ -4,13 +4,14 @@ import { bench0, looks } from './atelier.js';
 import { openCaps } from './gacha.js';
 import { BENCHES, MATS } from '../data/prize.js';
 import { boxArt, kitBox, boxTape, kitContents, packMesh, toolCase, contents, BOX } from './boxes.js';
+import { thin } from './partmesh.js';
 import { disposeCar } from './carmesh.js';
 
 const V = THREE.Vector3, ez = t => t * t * (3 - 2 * t), out = t => 1 - (1 - t) ** 3, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t;
 export class Desk {
   constructor(stage) {
     this.S = stage; const s = this.scene = new THREE.Scene(); s.background = new THREE.Color('#2a1a0e'); s.environment = stage.env('studio'); s.environmentIntensity = .62; s.fog = new THREE.Fog('#2a1a0e', 1.2, 3.2);
-    this.sk = ''; this.hemi = new THREE.HemisphereLight('#fff6e6', '#6a4a30', .9); s.add(this.hemi); const l = new THREE.DirectionalLight('#fff4e2', 2); l.position.set(.35, .8, .45); l.castShadow = true; const c = l.shadow.camera; c.left = c.bottom = -.36; c.right = c.top = .36; c.near = .1; c.far = 2; l.shadow.mapSize.setScalar(stage.small ? 1024 : 2048); l.shadow.bias = -.0004; l.shadow.normalBias = .0008; s.add(l); this.sun = l; this.style(0, 0);
+    this.sk = ''; this.hemi = new THREE.HemisphereLight('#fff6e6', '#6a4a30', .9); s.add(this.hemi); const l = new THREE.DirectionalLight('#fff4e2', 2); l.position.set(.35, .8, .45); l.castShadow = true; const c = l.shadow.camera; c.left = c.bottom = -.36; c.right = c.top = .36; c.near = .1; c.far = 2; l.shadow.mapSize.setScalar(stage.small ? 1024 : 2048); l.shadow.bias = -.0004; l.shadow.normalBias = .0008; l.shadow.autoUpdate = false; s.add(l); this.sun = l; this.style(0, 0);
     this.root = new THREE.Group(); this.root.scale.setScalar(.001); s.add(this.root); this.eye = new V(); this.look = new V(); this.yaw = 0; this.pit = 0; this.anim = []; this.cam = { at: [0, 0, 0], dir: [0, 1, 1], w: 200, h: 200 };
   }
   // 作業台とマットを、車庫と同じ物にする
@@ -59,7 +60,7 @@ export class Desk {
   }
   // ---- 工具箱 ----
   showCase(have, cars, on, quick, skin = 0) {
-    this.clear(); this.kind = 'case'; this.on = on; const c = this.box = toolCase(have, cars, skin); this.root.add(c); this.load = c.userData.load; this.wait = 0; const wide = () => this.view({ at: [0, 84, -6], dir: [0, 1, .78], w: 336, h: 300 }); this.home = wide; this.view({ at: [0, 46, 0], dir: [.25, .5, .85], w: 330, h: 210 }, true); this.focus = null;
+    this.clear(); this.kind = 'case'; this.on = on; const c = this.box = thin(toolCase(have, cars, skin), this.S.small ? .9 : .45); this.root.add(c); this.load = c.userData.load; this.wait = 0; const wide = () => this.view({ at: [0, 84, -6], dir: [0, 1, .78], w: 336, h: 300 }); this.home = wide; this.view({ at: [0, 46, 0], dir: [.25, .5, .85], w: 330, h: 210 }, true); this.focus = null;
     this.steps = [{ hint: '留め具をはずして開く', way: [0, -1], snd: 'latch', f: p => c.userData.pose(p), end: () => { wide(); this.free = true; this.on.done(); } }]; if (quick) { c.userData.pose(1); wide(); this.snap = true; this.step = 1; this.free = true; this.on.done(); } else this.next();
     // 皿のどこを押したか
     this.tap = (x, y) => { if (!this.free) return; const r = new THREE.Raycaster(); r.setFromCamera(new THREE.Vector2(x, y), this.S.cam); let best = null; for (const q of c.userData.cells) { const b = new THREE.Box3(), w = q.C.getWorldPosition(new V()), hw = q.w / 2000, hd = q.d / 2000; b.set(new V(w.x - hw, w.y - .004, w.z - hd), new V(w.x + hw, w.y + .03, w.z + hd)); const p = r.ray.intersectBox(b, new V()); if (p) { const d = p.distanceTo(r.ray.origin); if (!best || d < best.d) best = { d, slot: q.slot }; } } if (best) this.on.cell(best.slot); };

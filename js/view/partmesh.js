@@ -274,3 +274,14 @@ export function bake(root, skip = [], ao = null) {
   }
   dead.forEach(o => o.removeFromParent()); return root;
 }
+
+// 遠くに小さく見える物を間引く。q mm の升目に入る、向きと色の近い頂点を1つにし、つぶれた三角形を捨てる
+export function thin(root, q = 1.4) {
+  root.traverse(o => { if (!o.isMesh || !o.geometry.index || o.geometry.index.count < 900 || o.material.map || o.isInstancedMesh) return; const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color, I = g.index, at = new Map(), to = new Uint32Array(P.count), h = v => v > .5 ? 2 : v < -.5 ? 0 : 1;
+    for (let i = 0; i < P.count; i++) { const k = Math.round(P.getX(i) / q) + ',' + Math.round(P.getY(i) / q) + ',' + Math.round(P.getZ(i) / q) + ',' + (h(N.getX(i)) * 9 + h(N.getY(i)) * 3 + h(N.getZ(i))) + (C ? ',' + C.array[i * 3] + ',' + C.array[i * 3 + 1] + ',' + C.array[i * 3 + 2] : ''); let j = at.get(k); if (j === undefined) at.set(k, j = i); to[i] = j; }
+    const L = [], seen = new Set(), pk = i => Math.round(P.getX(i) / q) * 1e8 + Math.round(P.getY(i) / q) * 1e4 + Math.round(P.getZ(i) / q); for (let i = 0; i < I.count; i += 3) { const a = to[I.getX(i)], b = to[I.getX(i + 1)], c = to[I.getX(i + 2)], x = pk(a), y = pk(b), z = pk(c); if (x === y || y === z || x === z) continue; const k = a + '_' + b + '_' + c; if (seen.has(k)) continue; seen.add(k); L.push(a, b, c); } g.setIndex(L); });
+  return root;
+}
+
+// 影をつくる物の置き方を1つの数にする。前と同じなら、影は描き直さなくてよい
+export function stance(scene) { let h = 0; scene.updateMatrixWorld(); scene.traverseVisible(o => { if (!o.isMesh && !o.isLight || o.isMesh && !o.castShadow) return; const e = o.matrixWorld.elements; h = h * 1.0000001 + o.id * 1e-3 + e[0] * 3.1 + e[1] * 5.3 + e[2] * 7.7 + e[5] * 9.1 + e[6] * 11.9 + e[8] * 13.3 + e[12] * 1701 + e[13] * 2311 + e[14] * 3137 + (o.geometry?.id || 0) * 1e-3; }); return h; }

@@ -2,6 +2,7 @@
 // ブレーキ・マスダンパーの接触。0.5ms 刻みの半陰的オイラー法。
 import { LANE_W, WALL_H, WALL_T } from './track.js';
 import { sin, cos, atan2, exp, hyp } from './num.js';
+import { ENV } from './env.js';
 
 export const DT = 0.0005;
 const G = 9.81, HW = LANE_W / 2, VS = 0.12;
@@ -13,8 +14,8 @@ export function rng(seed) {
 }
 
 export class Car {
-  constructor(spec, track, lane, seed = 1) {
-    this.spec = spec; this.tr = track; this.lane = lane;
+  constructor(spec, track, lane, seed = 1, env) {
+    this.e = env ? { ...ENV, ...env } : ENV; this.hot = 0; this.wear = 0; this.bumpT = 0; this.spec = spec; this.tr = track; this.lane = lane;
     const s = spec, rnd = rng(seed * 7919 + lane * 104729 + 13);
     // 接触点を1本の表に: 種類 0車輪 1ローラー 2ブレーキ 3車体
     this.pts = [
@@ -96,7 +97,7 @@ export class Car {
     F[0] = F[1] = F[2] = T[0] = T[1] = T[2] = 0;
     const fwx = R[0], fwy = R[3], fwz = R[6], upx = R[1], upy = R[4], upz = R[7], rtx = R[2], rty = R[5], rtz = R[8];
     let ground = 0, sumC = 0, sumT = 0, load = 0, hit = 0, scr = 0, slip = 0, rub = 0;
-    const om = this.om, r = S.r, onTrack = !this.out;
+    const om = this.om, r = S.r, onTrack = !this.out, E = this.e;
     for (let n = 0; n < this.pts.length; n++) {
       const pt = this.pts[n], p = pt.p;
       const rx = R[0] * p[0] + R[1] * p[1] + R[2] * p[2], ry = R[3] * p[0] + R[4] * p[1] + R[5] * p[2], rz = R[6] * p[0] + R[7] * p[1] + R[8] * p[2];
@@ -126,6 +127,7 @@ export class Car {
           if (al < HW + WALL_T + 0.004 && hh - r < WALL_H && hh - r > WALL_H - 0.014) { hh -= WALL_H; top = true; }
           else if (al > HW + WALL_T + 0.004) hh = 1;
         }
+        if (E.rough) { const j = (a % tr.n) * 7 + (this.pts[n].p[2] > 0 ? 3 : 0); hh -= E.rough * (sin(j * 1.7) + sin(j * .43 + 2)) * .5; }
         const pen = r - hh * this.il;
         if (pen > 0 && pen < r * 1.6) {
           const nx = this.nx, ny = this.ny, nz = this.nz, cx = rx - nx * r, cy = ry - ny * r, cz = rz - nz * r;
@@ -138,11 +140,11 @@ export class Car {
             let dx = ny * rtz - nz * rty, dy = nz * rtx - nx * rtz, dz = nx * rty - ny * rtx; const l = hyp(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
             const ax = dy * nz - dz * ny, ay = dz * nx - dx * nz, az = dx * ny - dy * nx;
             const vf = vx * dx + vy * dy + vz * dz, vs = vx * ax + vy * ay + vz * az, sl = om * r - vf;
-            const mu = sf ? 0.62 : top ? 0.3 : S.mu, m = Math.sqrt(sl * sl + vs * vs + VS * VS), g = mu * N / m;
+            const mu = sf ? 0.62 : top ? 0.3 : S.mu * E.mu, m = Math.sqrt(sl * sl + vs * vs + VS * VS), g = mu * N / m;
             slip = Math.max(slip, hyp(sl, vs));
             const ff = g * sl, fs = -g * vs;
             this.push(N * nx + ff * dx + fs * ax, N * ny + ff * dy + fs * ay, N * nz + ff * dz + fs * az, cx, cy, cz);
-            const roll = S.crr + (sf ? 0.055 * (0.013 / r) * Math.sqrt(0.013 / r) : 0);
+            const roll = S.crr + E.roll + (sf ? 0.055 * (0.013 / r) * Math.sqrt(0.013 / r) : 0);
             sumC += g * r * r; sumT += g * r * vf - roll * N * r * om / (Math.abs(om) + 4);
           }
         }
@@ -184,10 +186,12 @@ export class Car {
     }
     // ---- 空気 ----
     const sp2 = v[0] * v[0] + v[1] * v[1] + v[2] * v[2], sp = Math.sqrt(sp2);
-    const kd = 0.5 * RHO * S.cda * sp; F[0] -= kd * v[0]; F[1] -= kd * v[1]; F[2] -= kd * v[2];
-    const dn = 0.5 * RHO * S.cla * sp2 * Math.max(0, upy); F[0] -= upx * dn; F[1] -= upy * dn; F[2] -= upz * dn;
+    if (E.wx || E.wz) { // 風は、強くなったり弱くなったりする
+      const k = 1 + E.gust * sin(this.time * 2.3) * sin(this.time * .9 + 1), a = v[0] - E.wx * k, b = v[2] - E.wz * k, kd = 0.5 * RHO * E.air * S.cda * Math.sqrt(a * a + v[1] * v[1] + b * b); F[0] -= kd * a; F[1] -= kd * v[1]; F[2] -= kd * b;
+    } else { const kd = 0.5 * RHO * E.air * S.cda * sp; F[0] -= kd * v[0]; F[1] -= kd * v[1]; F[2] -= kd * v[2]; }
+    const dn = 0.5 * RHO * E.air * S.cla * sp2 * Math.max(0, upy); F[0] -= upx * dn; F[1] -= upy * dn; F[2] -= upz * dn;
     // ---- マスダンパー: 支柱の上を滑る重り ----
-    const gu = -G * upy;
+    const gv = G * E.g, gu = -gv * upy;
     for (const d of this.damp) {
       const p = d.p, rx = R[0] * p[0] + R[1] * p[1] + R[2] * p[2], ry = R[3] * p[0] + R[4] * p[1] + R[5] * p[2], rz = R[6] * p[0] + R[7] * p[1] + R[8] * p[2];
       const vb = (v[0] + w[1] * rz - w[2] * ry) * upx + (v[1] + w[2] * rx - w[0] * rz) * upy + (v[2] + w[0] * ry - w[1] * rx) * upz;
@@ -200,8 +204,8 @@ export class Car {
     const gr = S.gear;
     let cm = 0, t0 = 0;
     if (this.power) {
-      const V = (S.V0 + S.Vp * exp(-this.used / 25) - S.Vd * this.used / 1400) * this.vNoise, Rt = S.Rm + S.Ri;
-      const I = Math.max(0, (V - S.Ke * om * gr) / Rt); this.amp = I; this.volt = V - I * S.Ri; this.used += I * DT;
+      const V = (S.V0 + S.Vp * exp(-this.used / 25) - S.Vd * this.used / 1400) * this.vNoise * E.volt * (1 - this.hot), Rt = S.Rm + S.Ri;
+      const I = Math.max(0, (V - S.Ke * om * gr) / Rt); this.amp = I; this.volt = V - I * S.Ri; this.used += I * DT * E.drain; if (E.heat) this.hot = Math.min(.6, this.hot + (I * I * E.heat - this.hot * .03) * DT);
       if (I > 0) { cm = S.Kt * S.Ke * gr * gr * S.eta / Rt; t0 = S.Kt * V / Rt * gr * S.eta; }
       else cm = S.Kt * S.Ke * gr * gr * 0.5 / Rt, t0 = S.Kt * V / Rt * gr * 0.5;
     } else this.amp = 0;
@@ -212,7 +216,7 @@ export class Car {
     T[0] += rtx * react; T[1] += rty * react; T[2] += rtz * react;
     // ---- 積分 ----
     const M = S.mass, fu = F[0] * upx + F[1] * upy + F[2] * upz, ex = fu * (1 / this.mb - 1 / M);
-    v[0] += (F[0] / M + ex * upx) * DT; v[1] += (F[1] / M + ex * upy - G) * DT; v[2] += (F[2] / M + ex * upz) * DT;
+    v[0] += (F[0] / M + ex * upx) * DT; v[1] += (F[1] / M + ex * upy - gv) * DT; v[2] += (F[2] / M + ex * upz) * DT;
     let l0 = R[0] * w[0] + R[3] * w[1] + R[6] * w[2], l1 = R[1] * w[0] + R[4] * w[1] + R[7] * w[2], l2 = R[2] * w[0] + R[5] * w[1] + R[8] * w[2];
     const k0 = R[0] * T[0] + R[3] * T[1] + R[6] * T[2], k1 = R[1] * T[0] + R[4] * T[1] + R[7] * T[2], k2 = R[2] * T[0] + R[5] * T[1] + R[8] * T[2], I = S.I;
     const n0 = l0 + DT * (k0 - (I[2] - I[1]) * l1 * l2) / I[0], n1 = l1 + DT * (k1 - (I[0] - I[2]) * l2 * l0) / I[1], n2 = l2 + DT * (k2 - (I[1] - I[0]) * l0 * l1) / I[2];
@@ -224,6 +228,7 @@ export class Car {
     const l = hyp(q[0], q[1], q[2], q[3]); q[0] /= l; q[1] /= l; q[2] /= l; q[3] /= l; this.rot();
     // ---- 記録 ----
     this.time += DT; this.speed = sp; this.load = load; this.slip = slip;
+    if (E.soft && !this.dead && hit > .5 && this.time > this.bumpT) { this.bumpT = this.time + .04; this.wear += (hit - .5) * E.soft; if (this.wear >= 1) { this.dead = true; this.power = false; this.why = 'break'; this.outAt = this.dist; this.outPiece = tr.pid[this.ci]; this.outT = this.time; this.outV = sp; } }
     this.hit = Math.max(this.hit * 0.995, hit); this.scrape += (scr - this.scrape) * 0.01; this.rub += (rub - this.rub) * 0.01;
     if (ground === 0) { this.airT += DT; if (!this.air && this.airT > 0.03) { this.air = true; this.takeoff = this.ci; } }
     else { if (this.air && onTrack) this.events.push({ t: this.time, k: 'land', p: tr.pid[this.ci], from: tr.pid[this.takeoff], air: this.airT }); this.air = false; this.airT = 0; }

@@ -1,9 +1,10 @@
 import { Car, DT } from './car.js';
+import { Pacer } from './pacer.js';
 export class Race {
   // entries: [{spec, lane}] , laps: 周回数
-  constructor(track, entries, laps, seed = 1) {
+  constructor(track, entries, laps, seed = 1, env, max = 180) {
     this.track = track; this.laps = laps; this.t = 0; this.go = false; this.acc = 0;
-    this.cars = entries.map((e, i) => new Car(e.spec, track, e.lane, seed + i * 31));
+    this.max = max; this.cars = entries.map((e, i) => e.pace ? new Pacer(e.pace, track, e.lane, e.k) : new Car(e.spec, track, e.lane, seed + i * 31, env));
     this.goal = laps * track.n + this.cars[0].sp;
     this.order = [];
   }
@@ -20,7 +21,7 @@ export class Race {
     });
   }
   advance(dt) { this.acc += dt; let n = 0; while (this.acc >= DT && n++ < 400) { this.step(); this.acc -= DT; } if (n >= 400) this.acc = 0; }
-  get over() { return this.go && (this.cars.every(c => c.finished || c.dead) || this.t > 180); }
+  get over() { return this.go && (this.cars.every(c => c.finished || c.dead) || this.t > this.max); }
   // 完走は時間順、リタイアは進んだ距離順
   ranking() {
     return this.cars.map((c, i) => i).sort((a, b) => {
@@ -38,3 +39,6 @@ export function solo(track, spec, laps, lane = 1, seed = 1, max = 90) {
   while (!c.finished && !c.dead && r.t < max) r.step();
   return { t: c.finished || Infinity, dist: c.dist, frac: Math.min(1, (c.dist - c.sp) / (laps * track.n)), car: c };
 }
+// 記録会と今日の挑戦の走り。始める前の刻みの数まで決めてあるので、同じ車なら、どの端末でもいつでも同じ記録になる
+export const SETTLE = 400;
+export function trial(track, entries, laps, seed, env, max = 180) { const r = new Race(track, entries, laps, seed, env, max); for (let i = 0; i < SETTLE; i++) r.step(); r.start(entries.map(e => e.wait || 0)); const c = r.cars[0]; while (!c.finished && !c.dead && r.t <= max) r.step(); return r; }

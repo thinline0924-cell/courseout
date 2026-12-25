@@ -9,6 +9,7 @@ export function look(c, R) {
   else if (c.why === 'flip') L.push([`${lp}周目、${n(c.outPiece)}でひっくり返りました。`, '背の高い荷物と、平たい荷物。先に倒れるのはどちらでしょう。']);
   else if (c.why === 'stop') L.push([`${lp}周目、${n(c.outPiece)}で止まりました。`, '前へ進む力が足りないのか、引きとめる力が大きいのか。車を手で転がしてみると分かるかもしれません。']);
   else { const top = c.maxV / c.spec.vmax, lt = c.lapTimes.slice(0, R.c.laps); L.push([`最高は時速${km(c.maxV)}km。平地で出せるはずの速さの${(top * 100).toFixed(0)}%でした。`, top > .93 ? '出せる速さは、もう出しきっています。では、次は何を変えましょう。' : top < .75 ? '速さが乗りきる前に、次のコーナーが来ています。' : 'まっすぐな所と曲がる所、時間を多く使っているのはどちらでしょう。下のグラフに出ています。']); if (lt.length > 2 && lt.at(-1) > Math.min(...lt) * 1.025) L.push([`最後の1周は、いちばん速い1周より${(lt.at(-1) - Math.min(...lt)).toFixed(2)}秒遅くなりました。`, 'レースのあいだに、減っていく物があります。']); }
+  if (c.why === 'break') L.splice(0, 9, [`${lp}周目、${n(c.outPiece)}で割れました。その瞬間は時速${km(c.outV)}km。`, '強くぶつかったのは、最後の1回だけでしょうか。']);
   if (fly > .12 && c.why !== 'out') L.push([`いちばん長く浮いたのは${n(big.from)}で${fly.toFixed(2)}秒。`, '浮いているあいだ、タイヤは何もできません。']); return L;
 }
 // 試走で効いた所ごとの、なぞかけ。[だめだったとき, 走り切れたとき]

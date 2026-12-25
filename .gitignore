@@ -1,2 +1,4 @@
 node_modules
 tools/sweep.json
+tools/probe*.json
+server/data.json

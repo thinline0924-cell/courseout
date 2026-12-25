@@ -1,0 +1,4 @@
+// 店の記録(常連の車が記録会を走った成績)を作る。使い方: node tools/house.mjs
+import fs from 'node:fs'; import { COURSES } from '../js/data/courses.js'; import { RIVALS } from '../js/data/rivals.js'; import { verify } from '../js/sim/record.js'; import { encode, decode } from '../js/data/parts.js';
+const H = {}; COURSES.forEach((c, i) => { const L = [], seen = new Set(); for (let k = 0; k < RIVALS.length && L.length < 5; k++) for (const [w, code] of RIVALS[(i + k) % RIVALS.length]) { const q = encode(decode(code)); if (seen.has(w) || L.length >= 5) continue; const s = verify(c.id, q); if (s?.f) { seen.add(w); L.push([w, q, s.t, s.c, s.v]); } } H[c.id] = L; console.log(c.id, L.map(q => q[0] + (q[2] / 1e4).toFixed(2)).join(' ')); });
+fs.writeFileSync(new URL('../js/data/house.js', import.meta.url), '// tools/house.mjs で作る。コースごとの [人, 車, 時間, コスパ, 最高速]\nexport const HOUSE = ' + JSON.stringify(H).replace(/\],"/g, '],\n"') + ';\n');

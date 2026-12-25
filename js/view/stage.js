@@ -9,6 +9,8 @@ import { Bench } from './bench.js';
 import { dress } from './dress.js';
 import { Atelier } from './atelier.js';
 import { Fx } from './fx.js';
+import { Weather } from './weather.js';
+import { foe, foeStep } from './foe.js';
 import { Director } from './director.js';
 import { boxArt, kitBox, packMesh } from './boxes.js';
 import { TABLES, DEFAULT, DYES, assemble, sanitize } from '../data/parts.js';
@@ -18,6 +20,7 @@ const V3 = THREE.Vector3, tmp = new V3(), tmp2 = new V3(), tmp3 = new V3(), Q = 
 export const CAMS = ['中継', '追走', '車載', '俯瞰', '俯瞰で追う'];
 
 const MM = new THREE.Matrix4(), blob = {}; let dark; const shade = () => dark ??= (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 96; const g = c.getContext('2d'); g.filter = 'blur(7px)'; g.fillStyle = 'rgba(0,0,0,.62)'; g.fillRect(16, 26, 96, 44); g.fillStyle = 'rgba(0,0,0,.5)'; for (const x of [32, 88]) for (const y of [16, 66]) g.fillRect(x - 9, y, 20, 14); const t = new THREE.CanvasTexture(c); t.userData.keep = 1; return t; })();
+const tofu = s => { const g = new THREE.Group(), m = new THREE.MeshPhysicalMaterial({ color: '#f8f4e6', roughness: .35, clearcoat: .6 }), a = new THREE.Mesh(new THREE.BoxGeometry(.036, .021, .03), m), b = new THREE.Mesh(new THREE.BoxGeometry(.044, .003, .038), new THREE.MeshStandardMaterial({ color: '#c9a271' })), y = .046 - s.cg[1] * .001; a.position.set(0, y + .013, 0); b.position.set(0, y, 0); g.add(a, b); return g; };
 export class Stage {
   constructor(canvas) {
     this.cv = canvas; this.small = Math.min(innerWidth, innerHeight) < 600;
@@ -108,19 +111,20 @@ export class Stage {
     this.venue = buildVenue(v, track.box, track); this.zoom = 1; this.over = null; S.add(trackMesh(track, v, this.lite || this.small), this.venue, this.set = dress(track, v, course.name, this.lite || this.small), this.lamp2 = lights(v, track.box, this.small || this.lite)); this.gate = startGate(course.name, track.half); S.add(this.gate); this.fx = new Fx(S, this.lite || this.small); this.tv = new Director(track); this.jolt = 0; this.airs = race.cars.map(() => 0); this.clack = race.cars.map(() => 0);
     // 映り込みは、いま組んだ会場をコースの中から撮ったものを使う
     if (this.lite || this.small) S.environment = this.env(v); else { const b = track.box, p = new THREE.PMREMGenerator(this.r), sh = this.r.shadowMap.enabled; this.refl?.dispose(); S.environment = this.env(v); this.r.shadowMap.enabled = false; this.refl = p.fromScene(S, .015, .05, 40, { position: new V3((b.x0 + b.x1) / 2, .5, (b.z0 + b.z1) / 2) }); this.r.shadowMap.enabled = sh; S.environment = this.refl.texture; p.dispose(); }
-    this.cars = race.cars.map(c => { const m = buildCar(c.spec, false, true); m.traverse(q => { q.castShadow = false; }); S.add(m); m.userData.roll = 0; const b = new THREE.Mesh(blob.g ??= new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shade(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); b.geometry.userData.keep = 1; b.scale.set(.178, 1, .118); S.add(b); m.userData.blob = b; return m; });
+    this.cars = race.cars.map(c => { const m = c.pace ? foe(c.kind) : buildCar(c.spec, false, true); if (course.cargo && !c.pace) m.add(tofu(c.spec)); m.traverse(q => { q.castShadow = false; }); S.add(m); m.userData.roll = 0; const b = new THREE.Mesh(blob.g ??= new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shade(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); b.geometry.userData.keep = 1; b.scale.set(.178, 1, .118); S.add(b); m.userData.blob = b; return m; });
     // 小さい画面と軽い画質では、見分けのつきにくい重ね塗りの反射と床の凹凸をはぶく
     if (this.lite || this.small) S.traverse(q => { for (const m of q.material ? [].concat(q.material) : []) { if (m.clearcoat && !m.userData.keep) { m.clearcoat = 0; m.roughness *= .7; } if (q.parent === this.venue && m.bumpMap) m.bumpMap = null; } });
+    this.sky = new Weather(S, course.sky, this.lite || this.small, this.cars, track);
     // 動かない物の影は最初に1回だけ描く。車の影は、路面に置く1枚の絵
     for (const l of this.lamp2.children) if (l.shadow && l.isDirectionalLight) { l.shadow.autoUpdate = false; l.shadow.needsUpdate = true; }
     // 俯瞰で車を見つけるための目印
     this.pins = race.cars.map(c => { const p = new THREE.Mesh(new THREE.ConeGeometry(.02, .045, 4), new THREE.MeshBasicMaterial({ color: LANE_COLORS[c.lane], toneMapped: false, depthTest: false, transparent: true })); p.rotation.x = Math.PI; p.renderOrder = 9; p.visible = false; S.add(p); return p; });
     this.snap = true; this.focus = 0; this.follow = null; this.oy = this.op = 0; this.hold = false; this.was = 0; this.top = 1; this.ms.length = 0; return this.r.compileAsync(S, this.cam).catch(() => { });
   }
-  closeRace() { if (!this.scene) return; this.scene.traverse(o => { if (o.isMesh) { if (!o.geometry.userData.keep) o.geometry.dispose(); for (const m of [].concat(o.material)) { if (m.map && !m.map.userData.keep) m.map.dispose(); } if (o.dispose) o.dispose(); } if (o.isLight && o.shadow?.map) o.shadow.map.dispose(); }); this.fx?.free(); this.fx = this.set = this.tv = null; this.scene = null; this.cars = null; this.race = null; this.wasOver = undefined; this.inset = {}; }
+  closeRace() { if (!this.scene) return; this.scene.traverse(o => { if (o.isMesh) { if (!o.geometry.userData.keep) o.geometry.dispose(); for (const m of [].concat(o.material)) { if (m.map && !m.map.userData.keep) m.map.dispose(); } if (o.dispose) o.dispose(); } if (o.isLight && o.shadow?.map) o.shadow.map.dispose(); }); this.fx?.free(); this.fx = this.set = this.tv = this.sky = null; this.scene = null; this.cars = null; this.race = null; this.wasOver = undefined; this.inset = {}; }
   syncCars(dt) {
     this.race.cars.forEach((c, i) => {
-      const m = this.cars[i], u = m.userData, a = this.race.acc; m.position.set(c.x[0] + c.v[0] * a, c.x[1] + c.v[1] * a, c.x[2] + c.v[2] * a); // 計算の刻みの端数ぶん先へ送る
+      const m = this.cars[i], u = m.userData, a = this.race.acc; if (c.pace) foeStep(m, c, dt); m.position.set(c.x[0] + c.v[0] * a, c.x[1] + c.v[1] * a, c.x[2] + c.v[2] * a); // 計算の刻みの端数ぶん先へ送る
       m.quaternion.set(c.q[0], c.q[1], c.q[2], c.q[3]);
       u.roll -= c.om * dt; for (const w of u.wheels) w.rotation.z = u.roll; for (const r of u.rollers) r.rotation.y += c.speed * dt * 60;
       c.damp.forEach((d, j) => { const w = u.weights[j]; if (w) { if (w.userData.turn) w.rotation.z = d.z * 1000 * w.userData.turn; else w.position.y = w.userData.y + d.z * 1000; } }); for (const r of u.arms) r.h.position.z = r.z - Math.sign(r.z) * c.pts[r.i].g * 1000;
@@ -128,6 +132,7 @@ export class Stage {
     });
   }
   // 走りに合わせて出る物: 壁に当たった火花、着地のほこり、風の筋
+  // 屋根に載せて運ぶ豆腐
   play(dt, target) {
     const F = this.fx, t = this.track, over = this.top2; if (!F) return;
     this.race.cars.forEach((c, i) => { if (c.parked) return; const X = this.cars[i].position, k = c.ci * 3, me = i === target; this.clack[i] -= dt;
@@ -196,7 +201,7 @@ export class Stage {
     const k = cut && kind !== 'go' ? 1 : 1 - Math.exp(-dt * 5); this.eye.lerp(this.goal, k); this.look.lerp(this.aimAt, k); this.fov = cut && kind !== 'go' ? fov : this.fov + (fov - this.fov) * k; C.position.copy(this.eye); C.lookAt(this.look); C.fov = this.fov; C.updateProjectionMatrix(); this.snap = this.top2; if (kind === 'go' && !this.top2) { this.tv.kind = 'low'; this.tv.age = 0; this.tv.dur = 2.4; }
   }
   // raw: 前のコマからの実際の間隔(ミリ秒)。止まっている画面は描かない
-  render(dt, raw = 0) {
+  render(dt, raw = 0) { if (this.mode === 'race') this.sky?.step(dt, this.cam);
     if (raw) this.pace(raw); // 解像度を変えると画面が消えるので、描く前に決める
     if (this.mode === 'desk') { const mv = this.desk.update(Math.min(dt, .05)); if (!mv && !this.dirty) return void (this.ms.length = 0); this.dirty = false; this.r.render(this.desk.scene, this.cam); }
     else if (this.mode === 'garage') {

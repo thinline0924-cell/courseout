@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { DAILY, today, byId, entries, mark, medal, seedOf, okPart, goalText, GOAL } from '../js/data/daily.js';
+import { GOALS } from '../js/data/goals.js';
+import { TABLES, decode, encode, sanitize, DEFAULT, assemble } from '../js/data/parts.js';
+import { rares } from '../js/data/prize.js';
+import { RIVALS } from '../js/data/rivals.js';
+import { COURSES } from '../js/data/courses.js';
+import { buildTrack } from '../js/sim/track.js';
+import { trial, Race } from '../js/sim/race.js';
+import { wreck, ENV } from '../js/sim/env.js';
+const GOLD = JSON.parse(fs.readFileSync(new URL('./gold.json', import.meta.url)));
+const go = (d, m) => trial(buildTrack(d.code, 3), entries(d, m, d.rivals ? RIVALS[COURSES.findIndex(c => c.code === d.code)].map(r => decode(r[1])) : []), d.laps, seedOf(d), d.env, d.max);
+
+test('毎日3つ、札が重ならず、日付だけで決まり、10日で30種が一めぐりする', () => { for (let d = 0; d < 400; d++) { const k = new Date(Date.UTC(2026, 11, 20 + d)).toISOString().slice(0, 10), L = today(k); assert.equal(L.length, 3); assert.equal(new Set(L).size, 3, k); assert.deepEqual(L, today(k)); assert.ok(new Set(L.map(x => x.tag)).size >= 2, k + L.map(x => x.tag)); } for (const s of [0, 10, 20]) assert.equal(new Set(Array.from({ length: 10 }, (_, i) => today(new Date((20820 + s + i) * 864e5).toISOString().slice(0, 10))).flat()).size, 30); });
+test('どの挑戦にも、目標の線とコースと説明がある', () => { for (const d of DAILY) { const g = GOALS[d.id], s = GOAL[d.goal][2]; assert.equal(g?.length, 3, d.id); assert.ok(g[0] * s > g[1] * s && g[1] * s > g[2] * s, d.id); assert.ok(d.code && d.note && goalText(d, 3)); buildTrack(d.code, 3); } });
+test('同じ車は、何度走っても1ビットも変わらない', () => { for (const id of ['storm', 'heat', 'train']) { const d = byId(id), m = decode(GOLD[id]); assert.equal(mark(d, go(d, m)), mark(d, go(d, m))); } });
+test('天気を指定しなければ、いつもの走りと同じ', () => { const T = buildTrack(COURSES[3].code, 3), s = assemble(sanitize(DEFAULT)), run = env => { const r = new Race(T, [{ spec: s, lane: 1 }], 2, 5, env); for (let i = 0; i < 100; i++) r.step(); r.start(); for (let i = 0; i < 6000; i++) r.step(); return r.cars[0].x.join(); }; assert.equal(run(), run({ ...ENV })); assert.notEqual(run(), run({ mu: .9 })); });
+test('壊れやすい日は、強くぶつかると割れる。荷物は重心を上げる', () => { const d = byId('clay'), T = buildTrack(d.code, 3), s = assemble(sanitize(DEFAULT)); const r = trial(T, [{ spec: s, lane: 1 }], d.laps, 7, { soft: 9 }); assert.equal(r.cars[0].why, 'break'); const w = wreck(s, { load: [40, 52], lose: ['fr'] }); assert.ok(w.cg[1] > s.cg[1] + 4); assert.ok(Math.abs(w.mass - s.mass - .04) < 1e-9); assert.ok(w.rollers.length < s.rollers.length); assert.equal(assemble(sanitize(DEFAULT)).mass, s.mass); });

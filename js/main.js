@@ -10,9 +10,10 @@ import { TOOLS, TRAILS, CAPS, TIER, SURE, TICKET, TEN, GOODS, SEATS, PURSE, isRa
 import { CARE, tended, spendCare, careOn, addCare, gain, ROOMS, roomOf, nextRoom, freeSlot, deals, SWAP, GP, gpOf, gpOpen, gpAdd, gpRank, GPT } from './data/money.js';
 import { shopHtml, swatches, TABS, setBag } from './ui/goods.js';
 import { gpHtml, standings } from './ui/gp.js';
-import { ic, titleHtml, homeHtml, moreHtml, cellHtml, sellHtml, saveHtml, cellBadge, purse } from './ui/home.js';
+import { ic, titleHtml, homeHtml, moreHtml, cellHtml, sellHtml, saveHtml, bothHtml, installHtml, cellBadge, purse } from './ui/home.js';
+import { openCloud } from './net/cloud.js';
 import { loadSave, saver, keep as keepSave, where, toCode, fromCode, getShot, putShot } from './store.js';
-import { DAILY, today, byId, seedOf, entries as dayEntries, mark, medal, GOAL, PAY, MEDAL, TIPS, okPart } from './data/daily.js';
+import { DAILY, today, byId, seedOf, entries as dayEntries, mark, medal, GOAL, PAY, MEDAL, TIPS, okPart, dayKey } from './data/daily.js';
 import { GOALS } from './data/goals.js';
 import { PACERS } from './sim/pacer.js';
 import { boardHtml, table } from './ui/board.js';
@@ -55,13 +56,13 @@ const take = d => { Object.assign(st, d); if (!d.v) { const f = k => k.replace(/
 const saved = await loadSave(); if (saved) try { take(saved); } catch { }
 if (!st.cars[st.cur]) st.cur = st.cars.findIndex(Boolean);
 firstCells(st); st.v = 3; for (const c of st.cars) if (c) grantCar(st.got, c); // 組んである車の部品は開封ずみ
-const save = saver(() => st);
+const save0 = saver(() => st); let cloud = null, choose = null; const save = () => { save0(); cloud?.push(); }; save.now = () => { save0.now(); cloud?.push(1); };
 const car = () => st.cars[st.cur];
 let view = 'title', pick = null, party = null, stage, run = null, tt;
 const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); };
 // ---- 賞金 ----
 // 1日の区切りは、日本時間の朝5時。どの国の端末でも同じ時に入れかわる
-const dayKey = (t = Date.now()) => new Date(t + 4 * 36e5).toISOString().slice(0, 10), dayLeft = () => { const m = Math.ceil((864e5 - (Date.now() + 4 * 36e5) % 864e5) / 6e4); return m > 59 ? `${m / 60 | 0}時間${m % 60}分` : `${m}分`; };
+const dayLeft = () => { const m = Math.ceil((864e5 - (Date.now() + 4 * 36e5) % 864e5) / 6e4); return m > 59 ? `${m / 60 | 0}時間${m % 60}分` : `${m}分`; };
 const pay = (n, t = 0) => { st.yen += n; st.tix += t; return `<p class="pay"><span>賞金<b>${yen(n)}</b></span>${t ? `<span>カプセル券<b>${t}枚</b></span>` : ''}<small>財布は${yen(st.yen)}${st.tix ? `、券は${st.tix}枚` : ''}</small></p>`; };
 const kmh = v => (v * 3.6).toFixed(1), sec = t => t.toFixed(2);
 
@@ -405,8 +406,10 @@ function guide(keep) {
   ['まず勝つには', '車庫でモーターを「トルク型」、電池を「アルカリ」、前後のローラーを「11mm ベアリング」に替えてください。最初の会場で勝負になります。アルカリは初めから2組あります。電池は使うと弱るので、ここぞというレースの前に替えてください。'],
   ['電池', 'マンガンは、いくら使っても減りません。ほかの電池は店で買う消耗品です。走るほど減り、減るほど力が落ちます。残りは車庫の一覧と部品箱に出ます。使い切ると、同じ電池の次の組へ替わり、なければマンガンに戻ります。試走と、落とす・計るでは減りません。いちばん強い電池は、カプセルからだけ出ます。'],
   ['落とす・計る', '車庫の「落とす・計る」で、車を高さと傾きを決めて硬い台に落とし、跳ね返りの高さと、おさまるまでの秒数を見られます。前の結果と並ぶので、マスダンパーを替えたり、付ける所を変えたりして比べてください。速度計は、車輪を浮かせて最高速と回転数を計ります。'],
-  ['賞金とカプセル', 'レースや今日の挑戦に出ると、賞金がもらえます。使い道は、電池、カプセルの券、机の飾りや部品箱です。カプセルからは、珍しいボディや部品、塗料、柄、作業台、速度計、走りの光が出ます。同じ物は二度出ません(電池だけは何度でも出ます)。10個引くうちに、必ず1つは「特」が出ます。賞金も券もゲームの中だけの物で、お金はかかりません。ふつうの部品は、これまでどおり全部開けられます。'],
-  ['今日の挑戦', '毎日3つ、変わったレースが出ます。雨や氷、減りの早い電池、割れやすい車、部品の欠けた車、車でない相手との競走などです。金、銀、銅の目標があり、賞金と券がもらえます。'],
+  ['賞金とカプセル', 'レースや今日の挑戦に出ると、賞金がもらえます。使い道は、電池、カプセルの券、机の飾り、手入れ用品、日替わりの掘り出し物、車庫の増築、選手権の参加費です。どれも、使わなくても全部のレースに出られます。カプセルからは、珍しいボディや部品、塗料、柄、作業台、速度計、走りの光が出ます。集める品は二度出ません。そのほかに、電池、手入れ用品、賞金、引き換え札が何度でも出るので、全部そろえたあともまわせます。札をためると、店の帳場で好きな品と取り替えられます。10個引くうちに、必ず1つは「特」が出ます。賞金も券もゲームの中だけの物で、お金はかかりません。ふつうの部品は、これまでどおり全部開けられます。'],
+  ['選手権', '3つの会場を続けて走り、着順の点の合計で決まります。途中で車を直してもかまいません。3位でも、参加費より多く戻ります。優勝すると机に置けるカップがもらえ、次の選手権に出られます。'], ['手入れ用品', '1つで3レースぶん使えます。店の電池の棚で買い、「使う」にしておくと、ふつうのレースと選手権で少しだけ効きます。'], ['車を手放す', '車庫の「手放す」で、車を1台しまえます。付いていた部品は全部部品箱に戻り、使いかけの電池も残りのまま戻ります。'],
+  ['セーブデータとアプリ', 'データは、この端末に自動で残ります。「ほか・設定」の「セーブデータ」で文字やファイルにすると、別の端末へ移せます。'],
+  ['今日の挑戦', '毎朝5時(日本時間)に3つ、変わったレースが出ます。雨や氷、減りの早い電池、割れやすい車、部品の欠けた車、車でない相手との競走などです。金、銀、銅の目標があり、賞金と券がもらえます。'],
   ['部品の色', '塗装のページの下で、シャーシ、ローラー、補強板、ホイール、タイヤなど10か所の色を別々に変えられます。色は車のコードにも入ります。'],
   ['記録会', 'コースごとのタイム、部品代のわりに速い車(コスパ)などで競います。記録は、送られた車で同じ計算をやり直し、合った物だけが載ります。自分の車を投稿して、ほかの人の車を借りて走ることもできます。'],
   ['この競技の決まり', 'スタートしたら車には触れません。3レーン(通信対戦は5レーン)のコースを走り、レーンチェンジで内と外が入れ替わります。レーンから飛び出した車はそこで終わりです。速い車ではなく、飛び出す寸前で踏みとどまる車が勝ちます。'],
@@ -502,10 +505,10 @@ const act = {
   dial: d => { snd.fx('dial'); const [a, b, s] = DIALS[d.v]; car()[d.v] = Math.max(a, Math.min(b, car()[d.v] + s * +d.d)); garage(1); },
   code: () => { codeOpen = !codeOpen; garage(); }, load: () => { const m0 = decode($('#incode').value), { m, n } = m0 ? mineOnly(m0) : {}; if (!m) return toast('コードが読めません。18、30、42、54文字のどれかです。もう一度確かめてください'); let i = st.cars.findIndex((c, k) => !c && k < 8); if (i < 0) i = st.cars.length < 8 ? st.cars.length : -1; if (i < 0) return toast('車庫がいっぱいです。「手放す」で、1台ぶん空けてください'); st.cars[i] = { ...m, name: 'もらった車' }; grantCar(st.got, m); st.cur = i; codeOpen = false; garage(); toast(n ? `${i + 1}台目に組みました。手元にない物は、近い物に替えました` : `${i + 1}台目に組みました`); },
   scrap: async () => { const n = car().name || '名なし', L = back(car()); shut(); await settle(); st.cars[st.cur] = null; while (st.cars.length && !st.cars.at(-1)) st.cars.pop(); st.cur = st.cars.findIndex(Boolean); st.p2 = st.cars[st.p2] ? st.p2 : st.cur; codeOpen = false; pick = null; snd.fx('pick'); view === 'home' ? home() : show('garage'); toast(`「${n}」を手放しました。部品${L.length}点は部品箱に戻しました`); },
-  sellsheet: () => st.cars.filter(Boolean).length < 2 ? toast('最後の1台は手放せません。先に、箱を開けて組んでください') : openSheet(() => sellHtml(st, back(car()), snapCar)), shut, more: () => openSheet(() => moreHtml(st, snd.on, !!askApp)), begin,
+  sellsheet: () => st.cars.filter(Boolean).length < 2 ? toast('最後の1台は手放せません。先に、箱を開けて組んでください') : openSheet(() => sellHtml(st, back(car()), snapCar)), shut, more: () => openSheet(() => moreHtml(st, snd.on, !inApp() && !window.claude?.use)), begin,
   cellsheet: () => openSheet(() => cellHtml(st, (p, i) => pic('bat', p, i))), cellput: d => { setBat(+d.v); shut(); }, cellbuy: d => { const i = +d.v, y = priceOf('bat', i); if (st.yen < y) return; st.yen -= y; addCell(st, i, 1); setBat(i); shut(); toast(`${TABLES.bat[i].name}を1組買って、入れました`); },
-  setsnd: d => { if (snd.on !== !!d.v) snd.toggle(); st.mute = snd.on ? 0 : 1; openSheet(sheetOf); }, install: async () => { const e = askApp; askApp = null; shut(); await e?.prompt?.(); }, regopen: () => { regOpen = !regOpen; },
-  savesheet: async () => { save.now(); const [i, c] = [await where(), await toCode(st)]; openSheet(() => saveHtml(st, i, c)); }, savefile: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('#savecode').value], { type: 'text/plain' })); a.download = `courseout-${dayKey()}.txt`; a.click(); toast('ファイルに残しました。出てこないときは、文字を写してください'); }, saveload: () => restore($('#loadcode').value),
+  setsnd: d => { if (snd.on !== !!d.v) snd.toggle(); st.mute = snd.on ? 0 : 1; openSheet(sheetOf); }, pickmine: () => choose?.('mine'), pickcloud: () => choose?.('cloud'), install: async () => { if (!askApp) return openSheet(() => installHtml()); const e = askApp; askApp = null; shut(); await e?.prompt?.(); }, regopen: () => { regOpen = !regOpen; },
+  savesheet: async () => { save.now(); const [i, c] = [await where(), await toCode(st)]; openSheet(() => saveHtml(st, i + (cloud?.say || ''), c)); }, savefile: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('#savecode').value], { type: 'text/plain' })); a.download = `courseout-${dayKey()}.txt`; a.click(); toast('ファイルに残しました。出てこないときは、文字を写してください'); }, saveload: () => restore($('#loadcode').value),
   copy: d => { const e = $('#' + d.v); e.select(); (navigator.clipboard?.writeText(e.value) ?? Promise.reject()).then(() => toast('写しました'), () => toast('選択しました。手動でコピーしてください')); },
   course: d => { const y = main.scrollTop; st.course = d.v; racePage(1); main.scrollTop = innerWidth <= 820 ? 0 : y; }, cup: () => launch('cup'), gprun: () => { if (check(car(), REGS[0]).length) return show('gp'); launch('gp'); }, gpin: d => { const i = GP.findIndex(q => q.id === d.v), g = GP[i]; if (st.gp || !gpOpen(st, i) || st.yen < g.fee) return; st.yen -= g.fee; st.gp = { id: g.id, leg: 0, pts: [0, 0, 0], foes: g.foes }; snd.fx('stamp'); save(); gpPage(); main.scrollTop = 0; }, gpquit: () => { if (!st.gp) return; const g = gpOf(st); st.gp = null; st.yen += g.fee; save(); toast('棄権しました。参加費は返ってきます'); gpPage(); }, reg: d => { st.reg = d.v; if (d.v === 'own') st.my ??= { ...cleanReg({ id: 'own', yen: 3500, mot: 1 }) }; (view === 'vs' ? vsPage : racePage)(1); }, regn: d => { const L = PICK[d.v], i = L.indexOf(rule()[d.v]) + +d.d; st.my = { ...rule(), [d.v]: L[(i + L.length) % L.length] }; racePage(1); }, mend: d => { show('garage'); openPart(d.v); },
   fitcar: d => { const r = d.v === 'net' ? party.view().reg : rule(), f = fit(car(), r); if (!f) return toast('この規定に合う車が組めませんでした'); const c = encode(f); let i = st.cars.findIndex(q => q && encode(q) === c); if (i < 0) { i = freeSlot(st); if (i < 0) return toast('車庫がいっぱいです。「手放す」で1台ぶん空けるか、店の帳場で車庫を広げてください'); st.cars[i] = { ...f, name: r.id === 'own' ? '規定の車' : r.name.slice(0, 12) }; grantCar(st.got, f); swapCell(st.cars[i]); } st.cur = i; if (d.v === 'net') { party.car(c); netPage(1); } else (d.v === 'vs' ? vsPage : racePage)(1); toast(`${i + 1}台目に、${r.name}に出られる車を組みました。元の車は残っています`); }, test: () => launch('test'), test2: () => launch('test'), vsgo: () => launch('vs'), again: d => launch(d.v), next: d => { st.course = d.v; show('race'); },
@@ -528,9 +531,10 @@ document.addEventListener('keydown', e => { if (view === 'open' && !e.repeat) { 
 addEventListener('resize', () => { if (atCar()) bay(); layout(); });
 
 // 前に残した文字から戻す
-async function restore(t) { const d = await fromCode(t || ''); if (!d) return toast('セーブデータの文字が読めません。初めから終わりまで写っているか、確かめてください'); shut(); reset(); try { take(d); } catch { return toast('このセーブデータは読めませんでした'); } if (!st.cars[st.cur]) st.cur = st.cars.findIndex(Boolean); firstCells(st); for (const c of st.cars) if (c) grantCar(st.got, c); save.now(); show('home'); toast('セーブデータを戻しました'); }
+async function restore(t) { const d = await fromCode(t || ''); if (!d) return toast('セーブデータの文字が読めません。初めから終わりまで写っているか、確かめてください'); useSave(d); }
+function useSave(d) { shut(); reset(); try { take(d); } catch { return toast('このセーブデータは読めませんでした'); } if (!st.cars[st.cur]) st.cur = st.cars.findIndex(Boolean); firstCells(st); for (const c of st.cars) if (c) grantCar(st.got, c); save.now(); show('home'); toast('セーブデータを戻しました'); }
 // ブラウザが「アプリとして入れる」を用意できたときだけ、ボタンを出す
-let askApp = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); askApp = e; });
+const inApp = () => navigator.standalone || matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches; let askApp = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); askApp = e; });
 let ready = false;
 function begin() { if (!ready || view !== 'title') return; snd.boot(); snd.fx('start'); keepSave(); main.classList.add('bye'); view = 'leaving'; setTimeout(() => { show('home'); stage.letFall(); }, 300); }
 async function boot() {
@@ -544,6 +548,9 @@ async function boot() {
   addEventListener('hashchange', () => { if (hashCode() && !party && !run) show('net'); }); if (hashCode()) show('net'); else main.innerHTML = titleHtml(true);
   // 日付が変わったら、開いたままの画面も新しくする
   let key = dayKey(); setInterval(() => { if (dayKey() !== key) { key = dayKey(); if (/^(home|day|shop)$/.test(view)) refresh(); } }, 2e4);
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => { if (inApp()) r.active.postMessage('all'); }).catch(() => { });
+  // 控えを確かめる。食い違ったら、作業台に戻ったときに本人に選んでもらう
+  const calm = () => new Promise(ok => { const t = setInterval(() => { if (view === 'home' && !$('#sheet').innerHTML) { clearInterval(t); ok(); } }, 400); });
+  cloud = await openCloud({ get: () => st, had: () => !!saved || view !== 'title', take: async d => { if (view !== 'title') await calm(); const v = view; useSave(d); if (v === 'title') { view = 'title'; nohead(true); $('#top').hidden = true; main.className = 'title'; main.innerHTML = titleHtml(true); } }, ask: async (d, at) => { await calm(); return new Promise(ok => { choose = v => { choose = null; shut(); ok(v); }; openSheet(() => bothHtml(st, d, at, saved?.at)); }); } });
 }
 boot();

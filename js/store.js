@@ -19,7 +19,7 @@ export const where = async () => { let p = false; try { p = await navigator.stor
 // 文字にする・文字から戻す。圧縮が使えないブラウザでは、そのまま
 const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
 const pipe = async (u, S) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(S)).arrayBuffer());
-export async function toCode(st) { const u = new TextEncoder().encode(JSON.stringify(st)); return self.CompressionStream ? TAG + 'z' + b64(await pipe(u, new CompressionStream('deflate-raw'))) : TAG + 'j' + b64(u); }
+export async function toCode(st) { const u = new TextEncoder().encode(JSON.stringify(st)); return globalThis.CompressionStream ? TAG + 'z' + b64(await pipe(u, new CompressionStream('deflate-raw'))) : TAG + 'j' + b64(u); }
 export async function fromCode(t) { t = t.replace(/\s/g, ''); if (!t.startsWith(TAG) || t.length > 2e6) return null; try { let u = Uint8Array.from(atob(t.slice(5)), c => c.charCodeAt(0)); if (t[4] === 'z') u = await pipe(u, new DecompressionStream('deflate-raw')); return read(new TextDecoder().decode(u)); } catch { return null; } }
 // 車の写真。撮り直しを減らす
 export const getShot = k => io('photo', 'readonly', s => s.get(k)).catch(() => null);

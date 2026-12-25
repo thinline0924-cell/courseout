@@ -1,0 +1,7 @@
+// アプリとして入れたときの部品表を作る: node tools/app.mjs。ファイルを変えたら、push の前に走らせる(test/app.test.mjs が古い表を見つける)
+import { createHash } from 'node:crypto'; import { readFileSync, readdirSync, statSync, writeFileSync, existsSync } from 'node:fs'; import { join, dirname } from 'node:path'; import { fileURLToPath } from 'node:url';
+const root = join(dirname(fileURLToPath(import.meta.url)), '..'), walk = d => readdirSync(join(root, d)).flatMap(n => { const p = d + '/' + n; return statSync(join(root, p)).isDirectory() ? walk(p) : [p]; });
+// core: 入れるときに全部そろえる物。rest: あとから、裏でそろえる物(車体の形と写真)
+export function lists() { const h = p => createHash('sha1').update(readFileSync(join(root, p))).digest('hex').slice(0, 8), all = ['index.html', 'app.webmanifest', ...['css', 'fonts', 'img', 'js', 'vendor', 'photo'].flatMap(walk)].sort(), late = p => /^(js\/shape|photo)\//.test(p); return { core: Object.fromEntries(all.filter(p => !late(p)).map(p => [p, h(p)])), rest: Object.fromEntries(all.filter(late).map(p => [p, h(p)])) }; }
+export const render = () => { const { core, rest } = lists(); return `self.CORE = ${JSON.stringify(core)};\nself.REST = ${JSON.stringify(rest)};\n`; };
+if (process.argv[1] === fileURLToPath(import.meta.url)) { const s = render(), f = join(root, 'sw-list.js'); if (!existsSync(f) || readFileSync(f, 'utf8') !== s) writeFileSync(f, s); const { core, rest } = lists(); console.log(Object.keys(core).length, 'と', Object.keys(rest).length, '個'); }

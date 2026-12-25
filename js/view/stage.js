@@ -11,7 +11,7 @@ import { Atelier } from './atelier.js';
 import { Fx } from './fx.js';
 import { Director } from './director.js';
 import { boxArt, kitBox, packMesh } from './boxes.js';
-import { TABLES, DEFAULT, assemble, sanitize } from '../data/parts.js';
+import { TABLES, DEFAULT, DYES, assemble, sanitize } from '../data/parts.js';
 import { trackMesh, startGate, lights, envMap, VENUES, LANE_COLORS } from './world.js';
 
 const V3 = THREE.Vector3, tmp = new V3(), tmp2 = new V3(), tmp3 = new V3(), Q = new THREE.Quaternion();
@@ -26,7 +26,7 @@ export class Stage {
     this.cam = new THREE.PerspectiveCamera(32, 1, .01, 60); this.envs = {}; this.mode = ''; this.camMode = 0; this.slow = 0;
     this.garage = new THREE.Scene(); this.garage.background = new THREE.Color('#2a1a0e'); this.garage.fog = new THREE.Fog('#2a1a0e', 1, 3.2);
     // 机と灯りは、いつも画面の正面を向く。指で回すと、車だけが回って見える
-    this.rig = new THREE.Group(); { const l = this.sun = new THREE.DirectionalLight('#fff0d8', 3), c = l.shadow.camera, R = .43; l.position.set(-.34, .86, .42); l.castShadow = true; l.shadow.autoUpdate = false; c.left = c.bottom = -R; c.right = c.top = R; c.near = .1; c.far = 2.4; l.target.position.set(0, 0, -.09); l.shadow.mapSize.setScalar(this.small ? 1536 : 2560); l.shadow.bias = -.0004; l.shadow.normalBias = .0008; this.rig.add(l, l.target, new THREE.HemisphereLight('#fff4e2', '#6a4a30', .75)); } this.room = new Atelier(this); this.rig.add(this.room.g); this.garage.add(this.rig); this.yaw = this.ty = .2; this.pitch = this.tp = .3; this.spin = 1;
+    this.rig = new THREE.Group(); { const l = this.sun = new THREE.DirectionalLight('#fff0d8', 3), c = l.shadow.camera, R = .43; l.position.set(-.34, .86, .42); l.castShadow = true; l.shadow.autoUpdate = false; c.left = c.bottom = -R; c.right = c.top = R; c.near = .1; c.far = 2.4; l.target.position.set(0, 0, -.09); l.shadow.mapSize.setScalar(this.small ? 1536 : 2560); l.shadow.bias = -.0004; l.shadow.normalBias = .0008; this.hemi = new THREE.HemisphereLight('#fff4e2', '#6a4a30', .75); this.rig.add(l, l.target, this.hemi); } this.room = new Atelier(this); this.rig.add(this.room.g); this.garage.add(this.rig); this.yaw = this.ty = .2; this.pitch = this.tp = .3; this.spin = 1;
     this.look = new V3(); this.eye = new V3(); this.goal = new V3(); this.aimAt = new V3(); this.fov = 40;
     const pt = new Map(); let gap = 0; const zoom = k => { this.dirty = true; if (this.mode === 'garage') this.near = Math.max(.55, Math.min(1.5, (this.near || 1) / k)); else this.zoom = Math.max(1, Math.min(6, this.zoom * k)); };
     canvas.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * .0014)); }, { passive: false });
@@ -164,7 +164,7 @@ export class Stage {
     this.cull(); C.position.copy(this.eye); C.lookAt(this.look); if (!over) { this.jolt *= Math.exp(-dt * 7); const w = this.wob = (this.wob || 0) + dt * 34, a = this.jolt * .013 + (mode === 1 || mode === 0 && this.tv.kind === 'low' ? c.speed * .00042 : 0); C.rotateX(Math.sin(w * 1.7) * a); C.rotateY(Math.sin(w * 1.13 + 2) * a); if (mode < 2) { const t2 = this.track, u = c.ci * 3, m = Math.min(1, dt * 5), nx = t2.next[c.ci] * 3, bend = (t2.T[u] * t2.T[nx + 2] - t2.T[u + 2] * t2.T[nx]) * 100; this.lean = (this.lean || 0) + ((mode === 1 || this.tv.kind === 'low' ? bend * -.045 : 0) - (this.lean || 0)) * m; C.rotateZ(this.lean); } } if (C.fov !== this.fov) { C.fov = this.fov; C.updateProjectionMatrix(); }
   }
   // 部品棚や表に出す小さな写真
-  static key(spec) { return [spec.cfg.body, spec.cfg.c1, spec.cfg.c2, spec.cfg.c3, spec.cfg.pat, spec.cfg.fin, spec.cfg.num, spec.cfg.tire, spec.cfg.comp, spec.cfg.fr, spec.cfg.rr, spec.cfg.fu, spec.cfg.ru, spec.cfg.ms, spec.cfg.stab, spec.cfg.flap, spec.cfg.euro, spec.cfg.chassis, spec.cfg.rim, spec.cfg.stay, spec.cfg.resin].join(); }
+  static key(spec) { return [...DYES.map(d => spec.cfg[d[0]] || ''), spec.cfg.body, spec.cfg.c1, spec.cfg.c2, spec.cfg.c3, spec.cfg.pat, spec.cfg.fin, spec.cfg.num, spec.cfg.tire, spec.cfg.comp, spec.cfg.fr, spec.cfg.rr, spec.cfg.fu, spec.cfg.ru, spec.cfg.ms, spec.cfg.stab, spec.cfg.flap, spec.cfg.euro, spec.cfg.chassis, spec.cfg.rim, spec.cfg.stay, spec.cfg.resin].join(); }
   async thumb(spec, w = 300, h = 190) {
     await loadBody(spec.parts.body.id);
     const s = new THREE.Scene(); s.environment = this.env('studio'); s.environmentIntensity = .6; s.add(new THREE.HemisphereLight('#fff', '#999', 1.2)); const l = new THREE.DirectionalLight('#fff', 2.2); l.position.set(.2, .5, .3); s.add(l); const c = buildCar(spec, false, 2); c.position.set(spec.cg[0] * .001, spec.cg[1] * .001, 0); s.add(c);

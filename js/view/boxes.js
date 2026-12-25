@@ -1,6 +1,7 @@
 // 箱・吊り下げ袋・ランナー・工具箱。寸法 mm、印刷はその場で描く
 import * as THREE from '../../vendor/three.module.min.js';
 import { TABLES, PAINTS, FINISH, assemble, sanitize } from '../data/parts.js';
+import { CASES } from '../data/prize.js';
 import { shell, paintTop } from './bodies.js';
 import { PLAN, eyeOf, layer, pose, paint, kick, twinkle } from './art.js';
 import { buildCar, disposeCar } from './carmesh.js';
@@ -171,14 +172,15 @@ const SIDE = [['rim', 98, -50, 88, 52, 30, 30], ['stay', 98, 5, 88, 52, 82, 10],
 const stuff = (L, w, d, cw, cd) => { const n = Math.floor((w + 1) / cw) * Math.floor((d + 1) / cd); return L.length && L.length < n ? Array.from({ length: n }, (_, i) => L[Math.floor(i * L.length / n)]) : L; };
 const layCells = (n, w, d, cw, cd) => { let k = 1; while (k > .2 && Math.floor((w + 1) / (cw * k)) * Math.floor((d + 1) / (cd * k)) < n) k -= .02; const c = Math.max(1, Math.floor((w + 1) / (cw * k))); return j => [k, -w / 2 + cw * k * (j % c + .5) + (w - c * cw * k) / 2, -d / 2 + cd * k * ((j / c | 0) + .5) + 1]; };
 
-export function toolCase(have, cars) {
-  const G = new THREE.Group(), W = 300, D = 176, H = 92, clear = (o = {}) => new THREE.MeshPhysicalMaterial({ color: '#eef3f6', transparent: true, opacity: .2, roughness: .28, clearcoat: 1, clearcoatRoughness: .12, side: THREE.DoubleSide, depthWrite: false, ...o }), cl = clear(), blue = plastic('#2438b8', .36), blk = rubber('#17181b', { roughness: 1 });
+export function toolCase(have, cars, skin = 0) {
+  const K = CASES[skin] || CASES[0], [c1, c2] = K.c || ['#2438b8', '#2438b8'];
+  const G = new THREE.Group(), W = 300, D = 176, H = 92, clear = (o = {}) => new THREE.MeshPhysicalMaterial({ color: K.tint || '#eef3f6', transparent: true, opacity: K.tint ? .26 : .2, roughness: .28, clearcoat: 1, clearcoatRoughness: .12, side: THREE.DoubleSide, depthWrite: false, ...o }), cl = clear(), blue = K.metal ? metal(c1, .36) : K.wood ? new THREE.MeshStandardMaterial({ color: c1, roughness: .62 }) : plastic(c1, .36), knob = K.c ? skin === 2 ? metal(c2, .2) : plastic(c2, .36) : blue, blk = rubber('#17181b', { roughness: 1 });
   const wall = (g, w, d, h, y, m, t = 2) => { for (const s of [1, -1]) { g.add(mesh(slab(w, t, h, .8), m, 0, y + h / 2, s * (d / 2 - t / 2)), mesh(slab(t, d - 2 * t, h, .8), m, s * (w / 2 - t / 2), y + h / 2, 0)); } };
   const base = new THREE.Group(); base.add(mesh(slab(W, D, 2.4, 8), cl, 0, 1.2, 0)); wall(base, W, D, H, 2, cl, 2.4); base.add(mesh(slab(W - 8, D - 8, 9, 5), blk, 0, 7, 0)); wall(base, W + 6, D + 6, 5, H - 3, clear({ opacity: .34 }), 5); base.traverse(q => { if (q.material === cl) q.castShadow = false; });
-  const latch = group(mesh(slab(42, 5, 32, 3), blue, 0, 0, 0), mesh(slab(34, 3, 12, 2), blue, 0, 9, 3)); latch.position.set(0, H - 8, D / 2 + 5); base.add(latch); G.add(base);
+  const latch = group(mesh(slab(42, 5, 32, 3), knob, 0, 0, 0), mesh(slab(34, 3, 12, 2), knob, 0, 9, 3)); latch.position.set(0, H - 8, D / 2 + 5); base.add(latch); G.add(base);
   { const t = drop(tex(1024, 160, g => { g.clearRect(0, 0, 1024, 160); g.fillStyle = '#fff'; g.font = `74px ${LOGO}`; g.textBaseline = 'middle'; g.save(); g.transform(1, 0, -.15, 1, 20, 0); g.fillText('部品箱', 20, 66); g.restore(); g.font = `700 26px ${BIZ}`; g.fillText('四輪駆動レーサーと改造部品を、まとめて運ぶ箱', 24, 132); crest(g, 840, 24, 92); })); const p = mesh(new THREE.PlaneGeometry(210, 33), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .4 }), -40, 38, D / 2 + .4); p.castShadow = false; base.add(p); }
   // ふた
-  const lid = new THREE.Group(), lg = new THREE.Group(); lg.add(mesh(slab(W + 4, D + 4, 2.4, 10), cl, 0, 34, 0)); wall(lg, W + 6, D + 6, 33, 0, cl, 2.4); lg.add(mesh(rod([-52, 40, 0], [52, 40, 0], 4), blue)); for (const s of [1, -1]) lg.add(mesh(rod([s * 52, 34, 0], [s * 52, 41, 0], 4), blue)); lg.position.z = D / 2 + 2; lid.add(lg); lid.position.set(0, H + 2, -D / 2 - 2); lg.traverse(q => { if (q.material === cl) { q.castShadow = false; q.renderOrder = 4; } }); G.add(lid);
+  const lid = new THREE.Group(), lg = new THREE.Group(); lg.add(mesh(slab(W + 4, D + 4, 2.4, 10), cl, 0, 34, 0)); wall(lg, W + 6, D + 6, 33, 0, cl, 2.4); lg.add(mesh(rod([-52, 40, 0], [52, 40, 0], 4), knob)); for (const s of [1, -1]) lg.add(mesh(rod([s * 52, 34, 0], [s * 52, 41, 0], 4), knob)); lg.position.z = D / 2 + 2; lid.add(lg); lid.position.set(0, H + 2, -D / 2 - 2); lg.traverse(q => { if (q.material === cl) { q.castShadow = false; q.renderOrder = 4; } }); G.add(lid);
   // 皿と中身
   const cells = [], trays = TRAY.map(t => {
     const T = new THREE.Group(), Wt = 286, Dt = 92; T.add(mesh(slab(Wt, Dt, 2, 4), blue, 0, 1, 0)); wall(T, Wt, Dt, t.h, 1, blue, 2.2); wall(T, Wt + 4, Dt + 4, 2.4, t.h - 1, blue, 4); for (let i = 0; i < 30; i++) T.add(mesh(new THREE.BoxGeometry(Wt - 8, .5, .6), blue, 0, 2.2, (i - 14.5) * 2.9)); let x0 = -Wt / 2;

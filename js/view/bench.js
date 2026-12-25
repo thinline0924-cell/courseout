@@ -3,7 +3,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { PAINTS } from '../data/parts.js';
 import { shell, hasBody } from './bodies.js';
 import { fitSound } from '../ui/sound.js';
-import { metal, group, mesh, chassisMesh, wheel, roller, screw, sponge, weight, pole, damperSize, damperPlate, stayPlate, shaftMesh, bearing, bake, fitMotor, fitBats, fitGears, axleAt, slab, carbonMat, stabHead, flapMesh, euroMesh } from './partmesh.js';
+import { metal, group, mesh, chassisMesh, wheel, roller, screw, sponge, weight, pole, damperSize, damperPlate, dye, bolts, idOf, stayPlate, shaftMesh, bearing, bake, fitMotor, fitBats, fitGears, axleAt, slab, carbonMat, stabHead, flapMesh, euroMesh } from './partmesh.js';
 
 const V = THREE.Vector3, Q = THREE.Quaternion, cl = v => v < 0 ? 0 : v > 1 ? 1 : v, ez = t => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
 // ばらす順。組むときは逆
@@ -27,8 +27,9 @@ export class Bench {
   // 画面の縦横が変わったら、並べ直す
   shape(tall) { if (tall === this.tall) return; this.tall = tall; for (const [slot, L] of this.items) for (const it of L) { it.B.x += this.spot[slot][0] - it.at[0]; it.B.z += this.spot[slot][1] - it.at[1]; it.at = this.spot[slot]; this.pose(it); } this.moved = true; }
   // 部品を作る。返り値は [物, 引き抜く向き, 並べる向き, 並べる位置のずれx, z] の列
-  make(slot, s) {
-    const P = s.parts, m = s.cfg, d = s.dim, c = P.chassis, L = [], put = (o, x, y, z, pull = [0, 30, 0], rot = none, dx = 0, dz = 0, spin = 0) => { const h = new THREE.Group(); o.position.set(x, y, z); h.add(o); L.push({ h, pull, rot, dx, dz, spin }); }, corners = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+  make(slot, s) { return bolts(s.cfg.ksc ? PAINTS[s.cfg.ksc - 1][0] : '', () => this.made(slot, s)); }
+  made(slot, s) {
+    const P = dye(s.parts, s.cfg), m = s.cfg, d = s.dim, c = P.chassis, L = [], put = (o, x, y, z, pull = [0, 30, 0], rot = none, dx = 0, dz = 0, spin = 0) => { const h = new THREE.Group(); o.position.set(x, y, z); h.add(o); L.push({ h, pull, rot, dx, dz, spin }); }, corners = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
     if (slot === 'body') { const b = shell(m, P.body.id, P.body.name, d.r, d.hw); put(b, 0, Math.max(0, d.r - 13) + Math.max(0, d.r - 16.6), 0, [0, 60, 0]); }
     else if (slot === 'chassis') put(chassisMesh(c, d, null, null, null, P.resin, false), 0, 0, 0);
     else if (slot === 'motor') { const q = fitMotor(c, d, P.motor); put(group(q), 0, 0, 0, [0, 50, 0], c.pos === 'mid' ? none : turn(Math.PI / 2)); }
@@ -37,10 +38,10 @@ export class Bench {
     else if (slot === 'tire' || slot === 'rim') corners.forEach(([a, b], i) => put(wheel(P.tire, P.comp, PAINTS[m.c3][0], b, P.rim, slot), a * d.hw, d.r, b * (a > 0 ? d.tzf : d.tzr), [0, 0, b * 42], flat(b), a * (slot === 'tire' ? d.r + 2 : 13), b * (slot === 'tire' ? d.r + 2 : 13)));
     else if (slot === 'shaft') [1, -1].forEach(a => put(shaftMesh(P.shaft, 2 * (a > 0 ? d.tzf : d.tzr)), a * d.hw, d.r, 0, [0, 0, 60], turn(Math.PI / 2), 0, a * 6));
     else if (slot === 'axle') axleAt(c, d).forEach(([x, y, z], i) => put(bearing(P.axle), x, y, z, [0, 0, Math.sign(z) * 26], flat(Math.sign(z)), (i % 2 ? 1 : -1) * 6, (i < 2 ? -1 : 1) * 6));
-    else if (slot === 'fr') [1, -1].forEach(b => put(group(roller(P.fr), screw(10, metal())), d.fx, d.fy, b * d.frz, [0, 34, 0], none, 0, b * (P.fr.d / 2 + 2), 14));
-    else if (slot === 'rr') [1, -1].forEach(b => put(group(roller(P.rr), screw(10, metal())), d.rx, d.ry, b * d.rrz, [0, 34, 0], none, 0, b * (P.rr.d / 2 + 2), 14));
-    else if ((slot === 'fu' || slot === 'ru') && P[slot].d) [1, -1].forEach(b => { const x = slot === 'fu' ? d.fx : d.rx, z = b * (slot === 'fu' ? d.fuz : d.ruz), r = P[slot].d / 2 + 2; put(group(roller(P[slot]), screw(10, metal())), x, 37, z, [0, 30, 0], none, -r, b * r, 14); put(pole(30), x, 25, z, [0, 44, 0], new Q().setFromAxisAngle(new V(1, 0, 0), Math.PI / 2), b * 5 + r + 6, 0, 14); });
-    else if (slot === 'ms' && P.ms.d) [1, -1].forEach(b => { put(group(roller(P.ms), screw(10, metal())), 0, 14, b * d.mz, [0, 30, b * 12], none, -10, b * (P.ms.d / 2 + 2), 14); put(mesh(slab(11, d.mz - 24, 1.8, 3), carbonMat()), 0, 10.4, b * (d.mz + 28) / 2, [0, 18, b * 20], none, 8 + b * 6, 0); });
+    else if (slot === 'fr') [1, -1].forEach(b => put(group(roller(P.fr), screw(10)), d.fx, d.fy, b * d.frz, [0, 34, 0], none, 0, b * (P.fr.d / 2 + 2), 14));
+    else if (slot === 'rr') [1, -1].forEach(b => put(group(roller(P.rr), screw(10)), d.rx, d.ry, b * d.rrz, [0, 34, 0], none, 0, b * (P.rr.d / 2 + 2), 14));
+    else if ((slot === 'fu' || slot === 'ru') && P[slot].d) [1, -1].forEach(b => { const x = slot === 'fu' ? d.fx : d.rx, z = b * (slot === 'fu' ? d.fuz : d.ruz), r = P[slot].d / 2 + 2; put(group(roller(P[slot]), screw(10)), x, 37, z, [0, 30, 0], none, -r, b * r, 14); put(pole(30), x, 25, z, [0, 44, 0], new Q().setFromAxisAngle(new V(1, 0, 0), Math.PI / 2), b * 5 + r + 6, 0, 14); });
+    else if (slot === 'ms' && P.ms.d) [1, -1].forEach(b => { put(group(roller(P.ms), screw(10)), 0, 14, b * d.mz, [0, 30, b * 12], none, -10, b * (P.ms.d / 2 + 2), 14); put(mesh(slab(11, d.mz - 24, 1.8, 3), carbonMat()), 0, 10.4, b * (d.mz + 28) / 2, [0, 18, b * 20], none, 8 + b * 6, 0); });
     else if (slot === 'stab' && P.stab.g) s.stabs.forEach(([x, y, z], i) => { const n = s.stabs.length, o = group(stabHead(P.stab)); if (y > 20) { const q = pole(y - 9); q.position.y = (9 - y) / 2; o.add(q); } put(o, x, y, z, [0, y > 20 ? 44 : 30, 0], y > 20 ? flat(1) : none, (i - (n - 1) / 2) * (n > 4 ? 8 : 11), y > 20 ? 0 : -14); });
     else if (slot === 'flap' && s.fl) { const f = s.fl; put(flapMesh(P.flap, f), f.hx, f.hy, 0, [0, 60, 0]); }
     else if (slot === 'euro' && P.euro.g) { const l = P.euro.r ? 1 : 0; put(euroMesh(P.euro, d.frz, 1), d.fx, 11.6, 0, [26, 24, 0], turn(Math.PI / 2), 0, l * -12); if (l) put(euroMesh(P.euro, d.rrz, -1), d.rx, 11.6, 0, [-26, 24, 0], turn(Math.PI / 2), 0, 12); }
@@ -49,7 +50,7 @@ export class Bench {
     else if (slot === 'rb' && P.rb.mu) put(sponge(P.rb, 46), d.pr, m.gap + 1.7, 0, [-30, 0, 0]);
     else if (slot === 'damp' && P.damp.g) {
       const [R, w] = damperSize(P.damp);
-      for (const [x, y, z] of s.wts) { put(weight(R, w, P.damp.mat), x, y, z, [0, 40, 0], none, 0, Math.sign(z) * 14, 14); put(pole(32), x, y + 8, z, [0, 46, 0], new Q().setFromAxisAngle(new V(1, 0, 0), Math.PI / 2), 18, Math.sign(z) * 14 * .6, 14); }
+      for (const [x, y, z] of s.wts) { put(weight(R, w, P.damp.mat, P.damp.pnt), x, y, z, [0, 40, 0], none, 0, Math.sign(z) * 14, 14); put(pole(32), x, y + 8, z, [0, 46, 0], new Q().setFromAxisAngle(new V(1, 0, 0), Math.PI / 2), 18, Math.sign(z) * 14 * .6, 14); }
       { const q = damperPlate(s.wts, m.dpos, d), { x, y } = q.position; q.position.set(0, 0, 0); put(q, x, y, 0, [0, 40, 0], none, -20, 0); }
     }
     return L;
@@ -57,7 +58,7 @@ export class Bench {
   // 変わった所だけ作り直す。並べてある部品を替えたら、古い方は脇へよけ、新しい方が上から降りてくる
   load(spec) {
     if (this.act && !this.act.loaded) { this.act.spec = spec; return; } // 古い部品を外している途中なら、外し終えてから替える
-    const P = spec.parts, m = spec.cfg, D = Object.values(spec.dim).map(v => v.toFixed(2)).join(), K = { body: [P.body.id, m.c1, m.c2, m.c3, m.pat, m.fin, m.num, hasBody(P.body.id)], chassis: [P.chassis.id, P.resin.id], motor: [P.motor.id], bat: [P.bat.id], gear: [P.gear.id], tire: [P.tire.id, P.comp.id], rim: [P.rim.id, m.c3], shaft: [P.shaft.id], axle: [P.axle.id], fr: [P.fr.id], rr: [P.rr.id], fu: [P.fu.id], ru: [P.ru.id], ms: [P.ms.id], stab: [P.stab.id], flap: [P.flap.id], euro: [P.euro.id], stay: [P.stay.id], fb: [P.fb.id], rb: [P.rb.id], damp: [P.damp.id, m.dpos] };
+    const P = dye(spec.parts, spec.cfg), m = spec.cfg, D = Object.values(spec.dim).map(v => v.toFixed(2)).join(), K = { body: [P.body.id, m.c1, m.c2, m.c3, m.pat, m.fin, m.num, hasBody(P.body.id)], chassis: [P.chassis.id, idOf(P.resin), P.bolt], motor: [P.motor.id], bat: [P.bat.id], gear: [idOf(P.gear)], tire: [P.tire.id, idOf(P.comp)], rim: [idOf(P.rim), m.c3], shaft: [P.shaft.id], axle: [P.axle.id], fr: [idOf(P.fr), P.bolt], rr: [idOf(P.rr), P.bolt], fu: [idOf(P.fu), P.bolt], ru: [idOf(P.ru), P.bolt], ms: [idOf(P.ms), P.bolt], stab: [idOf(P.stab), P.bolt], flap: [idOf(P.flap)], euro: [idOf(P.euro)], stay: [idOf(P.stay)], fb: [idOf(P.fb)], rb: [idOf(P.rb)], damp: [idOf(P.damp), P.bolt, m.dpos] };
     this.spec = spec; for (const slot of ['chassis', ...SLOTS]) {
       const own = K[slot].join(), key = own + '|' + D; if (this.keys[slot] === key) continue; const fresh = this.keys[slot] && this.keys[slot].split('|')[0] !== own; this.keys[slot] = key;
       for (const it of this.items.get(slot) || []) { if (fresh && (this.off.has(slot) && it.t > .5 || slot === 'chassis' && this.open)) { it.v = new V(it.B.x * .5, 0, it.B.z * .5 - 30); it.life = 0; this.land(it); this.gone.push(it); } else this.drop(it); }

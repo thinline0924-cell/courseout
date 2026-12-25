@@ -195,5 +195,33 @@ export const META = {
    0
   ],
   "name": -99
+ },
+ "ryujin": {
+  "num": [
+   -99,
+   0
+  ],
+  "name": -99
+ },
+ "gekko": {
+  "num": [
+   30,
+   5.6
+  ],
+  "name": -99
+ },
+ "onigawara": {
+  "num": [
+   -99,
+   0
+  ],
+  "name": -99
+ },
+ "hoshifune": {
+  "num": [
+   36,
+   4.6
+  ],
+  "name": -99
  }
 };

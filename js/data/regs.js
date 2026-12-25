@@ -8,10 +8,11 @@ export const classOf = i => { const p = MOTORS[i]; return p.ban ? 3 : /^(std|ss|
 export const isOld = i => !CHASSIS[i].stay;
 export const rollersOf = m => 4 + [m.fu, m.ru, m.ms].filter(Boolean).length * 2;
 // 規定の項目。0 はどれも「制限なし」。mot だけは、使えるいちばん上の級
-const NONE = { yen: 0, mot: 2, rol: 0, dia: 0, damp: 0, stab: 0, euro: 0, old: 0, min: 0 };
+const NONE = { yen: 0, mot: 2, rol: 0, dia: 0, damp: 0, stab: 0, euro: 0, old: 0, min: 0, rare: 0 };
 const reg = (id, name, note, o = {}) => ({ id, name, note, ...NONE, ...o });
 export const REGS = [
   reg('std', '通常戦', '規格外のモーターだけ禁止。あとは何を付けてもかまいません。'),
+  reg('hira', '平等戦', 'カプセルでだけ出る部品は使えません。色と柄は自由です。', { rare: 1 }),
   reg('y2', '二千円杯', '車1台ぶんの部品代が2,000円まで。どこにお金をかけるかの勝負です。', { yen: 2000 }),
   reg('y35', '三千五百円杯', '部品代が3,500円まで。中堅モーターとベアリングを両方買うと、残りはわずかです。', { yen: 3500 }),
   reg('y6', '六千円杯', '部品代が6,000円まで。高い板か、高い電池か、どちらかはあきらめます。', { yen: 6000 }),
@@ -25,10 +26,10 @@ export const REGS = [
   reg('omo', '重量杯', '走れる状態で150g以上。重い車を止める工夫が要ります。', { min: 150 }),
   reg('open', '何でもあり', '規格外のモーターも使えます。', { mot: 3 }),
 ];
-export const PICK = { yen: [0, 2000, 2500, 3500, 5000, 6000, 8000], mot: [0, 1, 2, 3], rol: [0, 4, 6, 8], dia: [0, 1, 2], damp: [0, 1, 2], stab: [0, 1], euro: [0, 1], old: [0, 1], min: [0, 110, 130, 150] };
+export const PICK = { yen: [0, 2000, 2500, 3500, 5000, 6000, 8000], mot: [0, 1, 2, 3], rol: [0, 4, 6, 8], dia: [0, 1, 2], damp: [0, 1, 2], stab: [0, 1], euro: [0, 1], old: [0, 1], min: [0, 110, 130, 150], rare: [0, 1] };
 export const SAY = {
   yen: ['部品代', v => v ? yen(v) + 'まで' : '制限なし'], mot: ['モーター', v => v > 2 ? '規格外もよい' : v === 2 ? '規格外だけ禁止' : v ? '中堅まで' : '標準だけ'], rol: ['ローラー', v => v ? v + '個まで' : '制限なし'], dia: ['タイヤの直径', v => ['制限なし', '26mm以下', '30mm以上'][v]],
-  damp: ['制振', v => ['自由', '全部禁止', 'マスダンパーだけ'][v]], stab: ['スタビライザー', v => v ? '禁止' : '自由'], euro: ['可動バンパー', v => v ? '禁止' : '自由'], old: ['シャーシ', v => v ? '古い型だけ' : '自由'], min: ['最低の重さ', v => v ? v + 'g以上' : '制限なし'],
+  damp: ['制振', v => ['自由', '全部禁止', 'マスダンパーだけ'][v]], stab: ['スタビライザー', v => v ? '禁止' : '自由'], euro: ['可動バンパー', v => v ? '禁止' : '自由'], old: ['シャーシ', v => v ? '古い型だけ' : '自由'], min: ['最低の重さ', v => v ? v + 'g以上' : '制限なし'], rare: ['カプセルの部品', v => v ? '禁止' : '自由'],
 };
 // 通信で届いた規定や、しまってあった規定を、決まった値だけに直す
 export const cleanReg = r => { const p = typeof r === 'string' ? REGS.find(q => q.id === r) : r && REGS.find(q => q.id === r.id); if (p) return p; const o = { id: 'own', name: '自分で決めた規定', note: '' }; for (const k in PICK) o[k] = PICK[k].includes(r?.[k]) ? r[k] : NONE[k]; return o; };
@@ -46,23 +47,25 @@ export function check(m, r) {
   if (r.damp && m.flap) L.push(['flap', '板やボディの制振は禁止です']);
   if (r.stab && m.stab) L.push(['stab', 'スタビライザーは禁止です']);
   if (r.euro && m.euro) L.push(['euro', '可動バンパーは禁止です']);
+  if (r.rare) for (const k of Object.keys(TABLES)) if (TABLES[k][m[k]]?.rare) L.push([k, `「${TABLES[k][m[k]].name}」は、カプセルの部品なので使えません`]);
   if (r.yen) { const t = total(m); if (t > r.yen) L.push(['', `部品代が${yen(t - r.yen)}多すぎます`]); }
   if (r.min) { const g = assemble(m).mass * 1000; if (g < r.min) L.push(['', `あと${Math.ceil(r.min - g)}g足りません`]); }
   return L;
 }
 // 部品1つだけを見て、その規定で使えないなら理由
-export const barred = (r, slot, i) => slot === 'motor' ? classOf(i) > r.mot && `${CLASS[classOf(i)]}モーターは使えません` : slot === 'chassis' ? r.old && !isOld(i) && '古い型ではありません' : slot === 'tire' ? !okDia(r, i) && '直径が規定の外です' : slot === 'damp' ? r.damp === 1 && i > 0 && '禁止です' : slot === 'flap' ? r.damp > 0 && i > 0 && '禁止です' : slot === 'stab' || slot === 'euro' ? r[slot] > 0 && i > 0 && '禁止です' : false;
+export const barred = (r, slot, i) => r.rare && TABLES[slot]?.[i]?.rare ? 'カプセルの部品は使えません' : slot === 'motor' ? classOf(i) > r.mot && `${CLASS[classOf(i)]}モーターは使えません` : slot === 'chassis' ? r.old && !isOld(i) && '古い型ではありません' : slot === 'tire' ? !okDia(r, i) && '直径が規定の外です' : slot === 'damp' ? r.damp === 1 && i > 0 && '禁止です' : slot === 'flap' ? r.damp > 0 && i > 0 && '禁止です' : slot === 'stab' || slot === 'euro' ? r[slot] > 0 && i > 0 && '禁止です' : false;
 
 // 値を下げるとき、なくしても困りにくい順
 const CUT = ['rim', 'resin', 'fin', 'axle', 'shaft', 'stay', 'euro', 'ms', 'flap', 'fu', 'stab', 'bat', 'damp', 'comp', 'tire', 'fr', 'rr', 'ru', 'motor', 'gear', 'fb', 'rb', 'chassis', 'body'];
 const near = (L, f) => L.reduce((a, b) => f(b) < f(a) ? b : a);
 // 規定に合うよう、いちばん近い部品へ替えた車を返す。どうしても合わなければ null
 export function fit(m0, r) {
-  let m = sanitize({ ...m0 }); const all = k => TABLES[k].map((_, i) => i), use = (k, i) => { m = sanitize({ ...m, [k]: i }); };
+  let m = sanitize({ ...m0 }); const all = k => TABLES[k].map((_, i) => i).filter(i => !TABLES[k][i].rare), use = (k, i) => { m = sanitize({ ...m, [k]: i }); };
   if (r.old && !isOld(m.chassis)) { const c = CHASSIS[m.chassis]; use('chassis', near(all('chassis').filter(isOld), i => Math.abs(CHASSIS[i].wb - c.wb) * 2 + CHASSIS[i].gh)); }
   const motor = (max = 1e9) => { const p = MOTORS[m0.motor], L = all('motor').filter(i => classOf(i) <= r.mot && !misfit(m, 'motor', i) && priceOf('motor', i) <= max); return L.length ? near(L, i => Math.abs(MOTORS[i].tq - p.tq) * 900 + Math.abs(MOTORS[i].n - p.n)) : -1; };
   if (classOf(m.motor) > r.mot) use('motor', motor());
   if (!okDia(r, m.tire)) use('tire', near(all('tire').filter(i => okDia(r, i)), i => Math.abs(TIRES[i].d - TIRES[m.tire].d) + Math.abs(TIRES[i].w - TIRES[m.tire].w) / 9));
+  if (r.rare) for (const k of Object.keys(TABLES)) { const p = TABLES[k][m[k]]; if (p?.rare) use(k, p.like + (/^(fu|ru|ms)$/.test(k) ? 1 : 0)); }
   if (r.damp === 1) use('damp', 0); if (r.damp) use('flap', 0); if (r.stab) use('stab', 0); if (r.euro) use('euro', 0);
   for (const k of ['ms', 'fu', 'ru']) if (r.rol && rollersOf(m) > r.rol) use(k, 0);
   // 部品代。軽い変更から順に、1段ずつ安い物へ

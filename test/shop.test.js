@@ -1,18 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TABLES, DEFAULT, FINISH, encode, decode, sanitize, misfit } from '../js/data/parts.js';
-import { KITS, PACKS, gives, has, grant, grantCar, sourceOf, slotKey } from '../js/data/shop.js';
+import { KITS, SHELF, PACKS, gives, has, grant, grantCar, sourceOf, slotKey } from '../js/data/shop.js';
+import { isRare } from '../js/data/prize.js';
 import { loadBody } from '../js/view/bodies.js';
 const SLOTS = ['body', 'chassis', 'motor', 'gear', 'bat', 'tire', 'comp', 'fr', 'rr', 'fb', 'rb', 'damp', 'rim', 'stay', 'resin', 'shaft', 'axle'];
 
 test('どの部品にも、入っている箱か袋がある', () => {
-  for (const s of SLOTS) TABLES[s].forEach((p, i) => assert.ok(has({}, s, i) || sourceOf(s, i), `${s} ${p.name}`));
-  FINISH.forEach((n, i) => assert.ok(has({}, 'fin', i) || sourceOf('fin', i), n));
+  for (const s of SLOTS) TABLES[s].forEach((p, i) => assert.ok(has({}, s, i) || isRare(s, i) || sourceOf(s, i), `${s} ${p.name}`));
+  FINISH.forEach((n, i) => assert.ok(has({}, 'fin', i) || isRare('fin', i) || sourceOf('fin', i), n)); for (const q of PACKS) assert.ok(!q.p.rare, q.id);
   assert.equal(new Set([...KITS, ...PACKS].map(q => q.id)).size, KITS.length + PACKS.length);
 });
-test('全部開けると、全部の部品が使える', () => {
-  const got = {}; for (const q of [...KITS, ...PACKS]) { grant(got, q); assert.equal(grant(got, q).length, 0); for (const k of gives(q)) assert.ok(got[k]); }
-  for (const s of SLOTS) TABLES[s].forEach((p, i) => assert.ok(has(got, s, i), `${s} ${p.name}`)); FINISH.forEach((n, i) => assert.ok(has(got, 'fin', i), n));
+test('全部開けると、カプセル以外の全部の部品が使える', () => {
+  const got = {}; for (const q of [...SHELF, ...PACKS]) { grant(got, q); assert.equal(grant(got, q).length, 0); for (const k of gives(q)) assert.ok(got[k]); }
+  for (const s of SLOTS) TABLES[s].forEach((p, i) => assert.equal(has(got, s, i), !isRare(s, i), `${s} ${p.name}`)); FINISH.forEach((n, i) => assert.equal(has(got, 'fin', i), !isRare('fin', i), n));
 });
 test('箱の1台は、電池さえあれば、その箱の部品だけで組める', () => {
   assert.equal(new Set(KITS.map(k => k.cfg.body)).size, TABLES.body.length);

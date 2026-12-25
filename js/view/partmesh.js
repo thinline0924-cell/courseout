@@ -1,5 +1,6 @@
 // 部品ひとつずつの立体。車にも、部品棚の写真にも同じものを使う。寸法は mm
 import * as THREE from '../../vendor/three.module.min.js';
+import { PAINTS } from '../data/parts.js';
 
 const keep = t => { t.userData.keep = 1; return t; };
 export const tex = (w, h, draw, srgb = true, rx = 1, ry = 1) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return keep(t); };
@@ -15,6 +16,15 @@ export const metal = (color = '#d2d5da', r = .26) => new THREE.MeshStandardMater
 export const rubber = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: .82, ...o });
 export const carbonMat = () => new THREE.MeshPhysicalMaterial({ map: weave(), roughness: .4, clearcoat: .9, clearcoatRoughness: .12 });
 
+// 塗り替えた部品は、色を差し替えた写しを使う。pnt に塗った色が入る。ねじと支柱は数が多いので、組むあいだだけ BOLT に色を置く
+let BOLT = ''; export const bolts = (c, f) => { const o = BOLT; BOLT = c || ''; try { return f(); } finally { BOLT = o; } }; const bolt = () => metal(BOLT || undefined);
+export function dye(P, m) {
+  const c = k => m[k] ? PAINTS[m[k] - 1][0] : '', o = { ...P }, put = (k, ...L) => { const v = c(k); if (v) for (const q of L) if (o[q]) o[q] = { ...o[q], col: v, pnt: v }; };
+  put('kfr', 'fr', 'fu', 'ms'); put('krr', 'rr', 'ru'); put('kst', 'stay', 'euro'); put('kdp', 'damp', 'flap'); put('kti', 'comp'); put('kri', 'rim'); put('ksc', 'stab'); put('kbr', 'fb', 'rb');
+  { const v = c('kch'); if (v) o.resin = { ...o.resin, col: [v, o.resin.col?.[1] || o.chassis.look[1] || '#1c1d20'], pnt: v }; } { const v = c('kge'); if (v) o.gear = { ...o.gear, col: [mixHex(v, '#ffffff', .45), v], pnt: v }; } o.bolt = c('ksc'); return o;
+}
+const mixHex = (a, b, t) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
+export const idOf = p => p.id + (p.pnt || '');
 // レース用は面を減らす
 let LO = false; export const rough = (on, f) => { const o = LO; LO = on; try { return f(); } finally { LO = o; } };
 const sg = n => LO ? Math.max(6, Math.ceil(n * .5)) : n, bv = () => LO ? 1 : 2;
@@ -28,7 +38,7 @@ export function slab(w, d, h, r = 1.5, holes = [], bev = .35) {
   const g = new THREE.ExtrudeGeometry(s, { depth: h - bev * 2, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: bv(), curveSegments: sg(10) }); g.translate(0, 0, -(h - bev * 2) / 2); g.rotateX(-Math.PI / 2); return g;
 }
 export const hexNut = (r = 2.4, h = 2) => new THREE.CylinderGeometry(r, r, h, 6);
-export function screw(len = 9, st = metal()) { return group(mesh(new THREE.CylinderGeometry(1, 1, len, 10), st), mesh(lathe([[0, 0], [2.1, 0], [2.2, .5], [1.6, 1.3], [0, 1.5]], 18), st, 0, len / 2), mesh(hexNut(2, 1.6), st, 0, -len / 2 + .8)); }
+export function screw(len = 9, st = bolt()) { return group(mesh(new THREE.CylinderGeometry(1, 1, len, 10), st), mesh(lathe([[0, 0], [2.1, 0], [2.2, .5], [1.6, 1.3], [0, 1.5]], 18), st, 0, len / 2), mesh(hexNut(2, 1.6), st, 0, -len / 2 + .8)); }
 
 // ---- モーター。軸は Z ----
 export function motor(p, two = false) {
@@ -57,12 +67,12 @@ export function battery(p, len = 50) {
 }
 // タイヤ+ホイール。軸 Z、外側が +Z*side
 const mixc = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k);
-const rimMat = (col, R) => { const o = { side: THREE.DoubleSide }; return R.mat === 'alu' ? Object.assign(metal('#d6d9dd', .2), o) : R.mat === 'gold' ? Object.assign(metal('#e3b23c', .12), o) : R.mat === 'chrome' ? Object.assign(metal(mixc('#ffffff', col, .28), .06), o) : R.mat === 'cfrp' ? plastic(mixc(col, '#141518', .72), .62, o) : R.mat === 'neon' ? plastic(col, .4, { ...o, emissive: new THREE.Color(col), emissiveIntensity: .38 }) : R.mat === 'pc' ? plastic(mixc(col, '#ffffff', .12), .16, { ...o, transparent: true, opacity: .82 }) : paintMat(col, o); };
+const rimMat = (col, R) => { const o = { side: THREE.DoubleSide }; if (R.pnt) col = R.pnt; return R.mat === 'alu' || R.mat === 'ti' || R.mat === 'mag' ? Object.assign(metal(R.pnt || { alu: '#d6d9dd', ti: '#8a93ad', mag: '#c4b8a8' }[R.mat], R.mat === 'mag' ? .42 : .2), o) : R.mat === 'iri' ? new THREE.MeshPhysicalMaterial({ color: R.pnt || '#dfe6ff', metalness: 1, roughness: .1, iridescence: 1, iridescenceIOR: 2.1, iridescenceThicknessRange: [250, 520], ...o }) : R.mat === 'glow' ? plastic(col, .3, { ...o, emissive: new THREE.Color(col), emissiveIntensity: 1.1 }) : R.mat === 'gold' ? Object.assign(metal(R.pnt || '#e3b23c', .12), o) : R.mat === 'chrome' ? Object.assign(metal(mixc('#ffffff', col, .28), .06), o) : R.mat === 'cfrp' ? plastic(mixc(col, '#141518', .72), .62, o) : R.mat === 'neon' ? plastic(col, .4, { ...o, emissive: new THREE.Color(col), emissiveIntensity: .38 }) : R.mat === 'pc' ? plastic(mixc(col, '#ffffff', .12), .16, { ...o, transparent: true, opacity: .82 }) : paintMat(col, o); };
 const rimHoles = (t, ri) => {
   const L = [], c = (x, y, q) => { const p = new THREE.Path(); p.absarc(x, y, q, 0, 7, true); L.push(p); };
   if (t.endsWith('dish')) { for (let i = 0; i < 8; i++) { const a = i / 8 * 6.2832; c(Math.cos(a) * ri * .66, Math.sin(a) * ri * .66, ri * .13); } return L; }
   if (t === 'mesh' || t === 'gold' || t === 'cmesh') { for (let i = 0; i < 14; i++) { const a = i / 14 * 6.2832; c(Math.cos(a) * (ri - 2.1), Math.sin(a) * (ri - 2.1), ri * .125); } for (let i = 0; i < 9; i++) { const a = (i + .5) / 9 * 6.2832; c(Math.cos(a) * ri * .5, Math.sin(a) * ri * .5, ri * .105); } return L; }
-  const [n, w, q, iw] = { six: [6, .17, 3.6, .22], fin: [10, .1, 3.7, .12], tri: [3, .3, 3.9, .5], alu: [5, .24, 4, .24], star: [5, .3, 4.3, .06], neon: [8, .13, 3.7, .14], spin: [12, .14, 3.5, .07], fan: [7, .2, 4.2, .4], cstar: [4, .34, 4.1, .3] }[t] || [6, .17, 3.6, .22];
+  const [n, w, q, iw] = { six: [6, .17, 3.6, .22], fin: [10, .1, 3.7, .12], tri: [3, .3, 3.9, .5], alu: [5, .24, 4, .24], star: [5, .3, 4.3, .06], neon: [8, .13, 3.7, .14], spin: [12, .14, 3.5, .07], fan: [7, .2, 4.2, .4], cstar: [4, .34, 4.1, .3], ti: [6, .2, 3.9, .1], mag: [5, .2, 4.2, .34], irid: [10, .1, 3.7, .12], glow: [8, .13, 3.7, .14] }[t] || [6, .17, 3.6, .22];
   for (let i = 0; i < n; i++) { const a0 = i / n * 6.2832 + w, a1 = (i + 1) / n * 6.2832 - w, p = new THREE.Path(), R = ri - 2; for (let k = 0; k <= 5; k++) { const a = a0 + (a1 - a0) * k / 5, x = Math.cos(a) * R, y = Math.sin(a) * R; k ? p.lineTo(x, y) : p.moveTo(x, y); } const m = (a0 + a1) / 2; p.lineTo(Math.cos(m + iw) * q, Math.sin(m + iw) * q); p.lineTo(Math.cos(m - iw) * q, Math.sin(m - iw) * q); L.push(p); } return L;
 };
 // only: 'tire' ならゴムだけ、'rim' ならホイールだけ
@@ -75,7 +85,7 @@ export function wheel(T, C, rimCol, side = 1, RM = { id: 'six', mat: 'abs' }, on
   // 抜き穴のあるスポーク面
   const s = new THREE.Shape(); s.absarc(0, 0, ri - .9, 0, Math.PI * 2, false); s.holes.push(...rimHoles(RM.id, ri));
   const sgm = new THREE.ExtrudeGeometry(s, { depth: 1.1, bevelEnabled: true, bevelSize: .22, bevelThickness: .3, bevelSegments: bv(), curveSegments: sg(24) }); sgm.translate(0, 0, -.5); const sp = mesh(sgm, rm, 0, 0, side * h * .35); if (side < 0) sp.rotation.y = Math.PI; g.add(sp);
-  const cap = lathe([[0, 2.2], [1.6, 2], [2.6, 1.2], [2.8, 0]], 20); cap.rotateX(Math.PI / 2); if (side < 0) cap.rotateY(Math.PI); g.add(mesh(cap, RM.mat === 'gold' ? metal('#e3b23c', .12) : metal(), 0, 0, side * (h * .35 + .5))); return g;
+  const cap = lathe([[0, 2.2], [1.6, 2], [2.6, 1.2], [2.8, 0]], 20); cap.rotateX(Math.PI / 2); if (side < 0) cap.rotateY(Math.PI); g.add(mesh(cap, RM.mat === 'gold' ? metal('#e3b23c', .12) : bolt(), 0, 0, side * (h * .35 + .5))); return g;
 }
 // ブロックの付いたタイヤ。側面の輪郭に歯を立てて、少しずつねじる
 function knob(r, ri, w) {
@@ -85,26 +95,26 @@ function knob(r, ri, w) {
 // ローラー。軸 Y。回る部分だけを返す
 export function roller(p) {
   const R = p.d / 2, ring = p.id[0] === 'r' || p.id === 'a19', tp = p.id === 'a13t' ? 1.3 : 0, al = p.id[0] === 'a' || p.id === 'r13', two = p.id === 'a13d' || p.id === 'p13s', g = new THREE.Group(), h = 1.7;
-  const m = al ? metal(ring ? '#c9ccd1' : p.col, .2) : plastic(p.col, p.id === 'pk13' ? .7 : .34), ro = ring ? R - 1.4 : R, ib = al ? Math.min(3.4, R * .62) : 1.6;
+  const m = p.id === 'pj13' ? new THREE.MeshPhysicalMaterial({ color: p.col, roughness: .06, clearcoat: 1, ior: 1.76, transparent: true, opacity: .84, specularIntensity: 1 }) : p.id === 'ac13' ? paintMat(p.col, { roughness: .16 }) : al ? metal(ring && !p.pnt ? '#c9ccd1' : p.col, .2) : plastic(p.col, p.id === 'pk13' ? .7 : .34), ro = ring ? R - 1.4 : R, ib = al ? Math.min(3.4, R * .62) : 1.6;
   g.add(mesh(lathe([[ib, -h], [ro - .5, -h], [ro, -h + .45], ...(two ? [[ro, -.5], [ro - 1.1, -.3], [ro - 1.1, .3], [ro, .5]] : []), [ro - tp, h - .45], [ro - .5 - tp, h], [ro - 1 - tp, h], [ro - 1.3 - tp, h - .5], [ib + .7, h - .5], [ib + .5, h], [ib, h], [ib, -h]], 44), m));
-  if (ring) g.add(mesh(new THREE.TorusGeometry(R - 1.25, 1.25, 10, 44).rotateX(Math.PI / 2).scale(1, 1.15, 1), rubber(p.id === 'a19' ? p.col : '#1c1d20')));
+  if (ring) g.add(mesh(new THREE.TorusGeometry(R - 1.25, 1.25, 10, 44).rotateX(Math.PI / 2).scale(1, 1.15, 1), rubber(p.id === 'a19' ? p.pnt ? '#2a2b30' : p.col : '#1c1d20')));
   if (al) { const st = metal('#eceef1', .12); g.add(mesh(lathe([[ib - .1, -h - .15], [ib - .1, h + .15], [ib - .8, h + .15], [ib - .8, -h - .15]], 32), st), mesh(new THREE.CylinderGeometry(ib - .8, ib - .8, h * 2 - .3, 28), rubber('#2a2c31', { roughness: .5 })), mesh(new THREE.CylinderGeometry(1.7, 1.7, h * 2 + .5, 20), st)); if (R > 6 && !ring) for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283, q = (ro - 1.2 + ib + .6) / 2; g.add(mesh(new THREE.CylinderGeometry(.75, .75, h * 2 - .8, 12), rubber('#141518'), Math.cos(a) * q, 0, Math.sin(a) * q)); } }
   else for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283; g.add(mesh(new THREE.CylinderGeometry(.8, .8, h * 2 - .7, 12), rubber(new THREE.Color(p.col).multiplyScalar(.35)), Math.cos(a) * R * .56, 0, Math.sin(a) * R * .56)); }
   return g;
 }
-export const sponge = (p, w = 52, d = 9) => p.look === 'plain' ? group(mesh(slab(d, w, 1.6, .6, [], .3), p.id === 'cop' ? metal('#c07a48', .3) : p.id === 'rub' ? rubber(p.col, { roughness: .6 }) : rubber(p.col, { bumpMap: foam(), bumpScale: .5, roughness: .75 }), 0, -.9), mesh(slab(d + 1, w - 4, 1.4, 1.5), carbonMat(), 0, .8)) : group(mesh(slab(d, w, 3.4, .6, [], .3), rubber(p.col, { bumpMap: foam(), bumpScale: 2, roughness: 1 })), mesh(slab(d + 1, w - 4, 1.4, 1.5), carbonMat(), 0, 2.3));
+export const sponge = (p, w = 52, d = 9) => p.look === 'plain' ? group(mesh(slab(d, w, 1.6, .6, [], .3), p.id === 'cop' ? metal(p.pnt || '#c07a48', .3) : p.id === 'rub' ? rubber(p.col, { roughness: .6 }) : rubber(p.col, { bumpMap: foam(), bumpScale: .5, roughness: .75 }), 0, -.9), mesh(slab(d + 1, w - 4, 1.4, 1.5), carbonMat(), 0, .8)) : group(mesh(slab(d, w, 3.4, .6, [], .3), rubber(p.col, { bumpMap: foam(), bumpScale: 2, roughness: 1 })), mesh(slab(d + 1, w - 4, 1.4, 1.5), carbonMat(), 0, 2.3));
 // 補強板の材質
-export const stayMat = p => p.id === 'brs' ? metal('#d2a545', .26) : p.id === 'colb' ? plastic('#1f5fc0', .5) : /^cf/.test(p.id) ? carbonMat() : p.id === 'alu' ? metal('#cfd3d8', .24) : p.id === 'sus' ? metal('#b9bfc6', .1) : p.id === 'pc' ? plastic('#e8f0f4', .12, { transparent: true, opacity: .45 }) : p.id === 'col' ? plastic('#c5281f', .5) : plastic('#cfd4a6', .5);
-export const stayPlate = (p, w) => { const H = []; for (let z = 8; z < w / 2 - 6; z += p.id === 'alu' ? 6 : 8) for (const s of [1, -1]) H.push([0, s * z, p.id === 'alu' ? 2.3 : 1.4]); for (const s of [1, -1]) H.push([0, s * (w / 2 - 4), 1.2]); return mesh(slab(9, w, p.id === 'pc' ? 2 : 1.6, 4, H, .25), stayMat(p)); };
+export const stayMat = p => p.pnt ? /^cf/.test(p.id) ? Object.assign(carbonMat(), { color: new THREE.Color(p.pnt).multiplyScalar(3.2) }) : /^(alu|sus|tis|brs)$/.test(p.id) ? metal(p.pnt, .24) : plastic(p.pnt, p.id === 'pc' ? .12 : .5, p.id === 'pc' ? { transparent: true, opacity: .55 } : {}) : p.id === 'tis' ? metal('#7f89a8', .22) : p.id === 'brs' ? metal('#d2a545', .26) : p.id === 'colb' ? plastic('#1f5fc0', .5) : /^cf/.test(p.id) ? carbonMat() : p.id === 'alu' ? metal('#cfd3d8', .24) : p.id === 'sus' ? metal('#b9bfc6', .1) : p.id === 'pc' ? plastic('#e8f0f4', .12, { transparent: true, opacity: .45 }) : p.id === 'col' ? plastic('#c5281f', .5) : plastic('#cfd4a6', .5);
+export const stayPlate = (p, w) => { const H = []; for (let z = 8; z < w / 2 - 6; z += p.id === 'alu' || p.id === 'cfs' ? 6 : 8) for (const s of [1, -1]) H.push([0, s * z, p.id === 'alu' || p.id === 'cfs' ? 2.3 : 1.4]); for (const s of [1, -1]) H.push([0, s * (w / 2 - 4), 1.2]); return mesh(slab(9, w, p.id === 'pc' ? 2 : 1.6, 4, H, .25), stayMat(p)); };
 export const shaftMesh = (p, len = 72) => { const g = new THREE.CylinderGeometry(1, 1, len, 6); g.rotateX(Math.PI / 2); return mesh(g, metal(p.col, .22)); };
 // 軸受け。軸 Z
 export const bearing = p => { const o = lathe([[1.1, -1.5], [3, -1.5], [3.2, -1.3], [3.2, 1.3], [3, 1.5], [1.1, 1.5], [1.1, -1.5]], p.id === 'hx' ? 28 : 28); o.rotateX(Math.PI / 2); const m = p.id === 'pl' || p.id === 'pom' ? plastic(p.col, .4) : metal(p.col, .28), g = group(mesh(o, m)); if (p.id === 'bb' || p.id === 'hx' || p.id === 'cer') { const s = new THREE.TorusGeometry(2.1, .42, 8, 24), k = rubber('#202227', { roughness: .4 }); g.add(mesh(s, k, 0, 0, 1.45), mesh(s.clone(), k, 0, 0, -1.45)); } if (p.id === 'pl' || p.id === 'cu' || p.id === 'pom') { const f = new THREE.CylinderGeometry(4, 4, .8, 24); f.rotateX(Math.PI / 2); g.add(mesh(f, m, 0, 0, 1.4)); } return g; };
-export const resinMat = p => c => plastic(p.col ? p.col[0] : c, p.rough || (p.op ? .14 : .5), { ...(p.op ? { transparent: true, opacity: p.op } : {}), ...(p.glow ? { emissive: new THREE.Color(p.col[0]), emissiveIntensity: p.glow } : {}) });
-export function weight(R, h, mat = '') { if (mat === 'hex') { const k = metal('#8f959c', .22); return group(mesh(new THREE.CylinderGeometry(R * 1.08, R * 1.08, h, 6), k), mesh(new THREE.CylinderGeometry(R * .7, R * .7, h + .8, 24), k)); } return group(mesh(lathe([[1.2, -h / 2], [R - .8, -h / 2], [R, -h / 2 + .8], [R, -.5], [R - .45, 0], [R, .5], [R, h / 2 - .8], [R - .8, h / 2], [1.2, h / 2]], 44), metal({ brass: '#d2a545', cop: '#c07a48', dark: '#5b6068', alu: '#eceff2' }[mat] || '#dadde1', .16))); }
+export const resinMat = p => c => p.id === 'mgc' ? metal(p.pnt || c, .4) : plastic(p.col ? p.col[0] : c, p.rough || (p.op ? .14 : .5), { ...(p.op ? { transparent: true, opacity: p.op } : {}), ...(p.glow ? { emissive: new THREE.Color(p.col[0]), emissiveIntensity: p.glow } : {}) });
+export function weight(R, h, mat = '', col = '') { if (mat === 'hex') { const k = metal(col || '#8f959c', .22); return group(mesh(new THREE.CylinderGeometry(R * 1.08, R * 1.08, h, 6), k), mesh(new THREE.CylinderGeometry(R * .7, R * .7, h + .8, 24), k)); } return group(mesh(lathe([[1.2, -h / 2], [R - .8, -h / 2], [R, -h / 2 + .8], [R, -.5], [R - .45, 0], [R, .5], [R, h / 2 - .8], [R - .8, h / 2], [1.2, h / 2]], 44), metal(col || { brass: '#d2a545', cop: '#c07a48', dark: '#5b6068', alu: '#eceff2', gold: '#f0b93a', mgn: '#3a4468' }[mat] || '#dadde1', .16))); }
 // マスダンパー1組ぶん。wts は支柱の位置。[重りの半径, 高さ], 台の板 [長さ, 幅, x]
-export const damperSize = p => [(p.mat === 'brass' || p.mat === 'dark' ? 3 : 4) + p.g * .09, 8.6];
+export const damperSize = p => [(p.mat === 'brass' || p.mat === 'dark' || p.mat === 'gold' ? 3 : 4) + p.g * .09, 8.6];
 export const damperPlate = (wts, dpos, d) => { if (dpos === 1) return at3(mesh(slab(9, 102, 1.8, 3.5), carbonMat()), wts[0][0], 10.4, 0); const x = wts[0][0], s = Math.sign(x), q = s > 0 ? d.fx - 5 : d.rx + 5, e = x + s * 6; return at3(mesh(slab(Math.abs(e - q), 73, 1.6, 4, [1, -1].flatMap(k => [[0, k * 12, 2.4], [0, k * 21, 1.6]]), .25), carbonMat()), (e + q) / 2, 10.5, 0); };
-export function pole(len = 34) { const t = []; for (let y = -len / 2; y < len / 2; y += .8) t.push([1.15, y], [.9, y + .4]); return group(mesh(lathe(t, 10), metal()), mesh(new THREE.CylinderGeometry(2.3, 2.3, 2.4, 6), metal('#3b6fc0', .3), 0, len / 2 - 1)); }
+export function pole(len = 34) { const t = []; for (let y = -len / 2; y < len / 2; y += .8) t.push([1.15, y], [.9, y + .4]); return group(mesh(lathe(t, 10), bolt()), mesh(new THREE.CylinderGeometry(2.3, 2.3, 2.4, 6), metal(BOLT || '#3b6fc0', .3), 0, len / 2 - 1)); }
 
 // ばね。軸 Y
 export function spring(r = 2.4, len = 12, n = 6, col = '#c9ccd0') { const P = []; for (let i = 0; i <= n * 10; i++) { const a = i / 10 * 6.2832; P.push(new THREE.Vector3(Math.cos(a) * r, (i / (n * 10) - .5) * len, Math.sin(a) * r)); } return mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), n * 10, .38, 5), metal(col, .25)); }
@@ -113,7 +123,7 @@ export function stabHead(p) { if (p.id === 'bh') return roller({ id: 'a9', d: p.
 // 丁番で動く板。原点が丁番で、前後(dir)へ伸びる
 const clearPlate = (c, o = .5) => plastic(c, .12, { transparent: true, opacity: o, side: THREE.DoubleSide });
 export function flapMesh(p, f) {
-  const g = new THREE.Group(), D = f.dir, L = f.len, W = p.wt ? metal('#d2a545', .2) : null, cyl = (r, h, x, y, z) => { g.add(mesh(new THREE.CylinderGeometry(r, r, h, 26), W, x, y, z)); }, k = f.k, hinge = w => { g.add(mesh(rod([0, 0, -w], [0, 0, w], 1.6), metal())); for (const s of [1, -1]) g.add(mesh(slab(9, 7, 3, 1), plastic('#17181c', .5), 0, -1.6, s * (w - 6))); };
+  const g = new THREE.Group(), D = f.dir, L = f.len, W = p.wt ? metal(p.pnt || '#d2a545', .2) : null, cyl = (r, h, x, y, z) => { g.add(mesh(new THREE.CylinderGeometry(r, r, h, 26), W, x, y, z)); }, k = f.k, hinge = w => { g.add(mesh(rod([0, 0, -w], [0, 0, w], 1.6), metal())); for (const s of [1, -1]) g.add(mesh(slab(9, 7, 3, 1), plastic('#17181c', .5), 0, -1.6, s * (w - 6))); };
   if (k === 'l') { hinge(12); for (const s of [1, -1]) g.add(mesh(slab(L, 5, 1.6, 2), carbonMat(), D * L / 2, 1.2, s * 9)); g.add(mesh(slab(20, 46, 1.4, 4), clearPlate(p.col, .6), D * (L - 4), 2.8, 0)); if (W) for (const s of [1, -1]) cyl(5, 5, D * (L - 4), 6, s * 13); }
   if (k === 'h') { hinge(13); g.add(mesh(slab(L, 20, 1.6, 4, [[-4, 0, 3]]), carbonMat(), D * L / 2, 1.2, 0), mesh(slab(10, 52, 1.8, 4), p.ks ? plastic(p.col, .4) : carbonMat(), D * L * .82, 2.6, 0)); if (W) for (const s of [1, -1]) cyl(5.4, 7, D * L * .82, 7, s * 17); if (p.ks) for (const s of [1, -1]) { const q = spring(2.2, 10); q.position.set(D * 9, 7, s * 7); g.add(q); } }
   if (k === 'b') hinge(16); return g;
@@ -144,7 +154,7 @@ export function display(slot, p, rim = '#d7261e') {
   if (slot === 'shaft') { const a = shaftMesh(p, 60), b = shaftMesh(p, 60); a.rotation.y = b.rotation.y = 1.2; b.position.set(3, 0, 8); return group(a, b); }
   if (slot === 'axle') { const g = group(...[0, 1, 2].map(i => { const b = bearing(p); b.position.set(i * 9 - 9, 0, i % 2 * 5); b.rotation.y = .4; return b; })); return g; }
   if (slot === 'fb' || slot === 'rb') return p.mu ? sponge(p) : null;
-  if (slot === 'damp') { if (!p.g) return null; const R = 4 + p.g * .16; const g = group(pole(), weight(R, 11, p.mat)); if (p.ks) g.add(at3(spring(3, 9), 0, 10, 0)); if (/^bl/.test(p.id)) g.add(mesh(new THREE.SphereGeometry(3.6, 24, 16), metal('#c9ccd0', .12), 0, 9.5, 0)); return g; }
+  if (slot === 'damp') { if (!p.g) return null; const R = 4 + p.g * .16; const g = group(pole(), weight(R, 11, p.mat, p.pnt)); if (p.ks) g.add(at3(spring(3, 9), 0, 10, 0)); if (/^bl/.test(p.id)) g.add(mesh(new THREE.SphereGeometry(3.6, 24, 16), metal('#c9ccd0', .12), 0, 9.5, 0)); return g; }
   return null;
 }
 
@@ -159,7 +169,7 @@ function bumper(x, half, dir, back, old) {
   return poly(all, 2.4, H);
 }
 export function chassisMesh(c, d, gearP, motorP, batP, resin, axle) {
-  const G = new THREE.Group(), put = (g, m, x = 0, y = 0, z = 0) => { const q = mesh(g, m, x, y, z); G.add(q); return q; }, [A, B = A, C = B] = resin?.col || c.look, mk = resin?.col ? resinMat(resin) : 0, main = mk ? mk(A) : plastic(A, .5), sub = mk ? (resin.op ? main : plastic(B, .45)) : plastic(B, .45), arm = mk ? main : plastic(C === B ? A : C, .5), st = metal(), dk = plastic('#15161a', .6);
+  const G = new THREE.Group(), put = (g, m, x = 0, y = 0, z = 0) => { const q = mesh(g, m, x, y, z); G.add(q); return q; }, [A, B = A, C = B] = resin?.col || c.look, mk = resin?.col ? resinMat(resin) : 0, main = mk ? mk(A) : plastic(A, .5), sub = mk ? (resin.op ? main : plastic(B, .45)) : plastic(B, .45), arm = mk ? main : plastic(C === B ? A : C, .5), st = bolt(), dk = plastic('#15161a', .6);
   const mid = c.pos === 'mid', b = d.bot, hw = d.hw, r = d.r, w = Math.min(21, Math.min(c.trf, c.trr) / 2 - 8.5), old = !c.stay, L = 2 * hw - 16;
   // 床板(軽め穴・ダクト)と側板
   const H = []; if (old) for (const s of [1, -1]) for (const x of [-15, 0, 15]) H.push([x, s * 8, 4.2, 0]); else for (const s of [1, -1]) for (const x of [-16, -5.5, 5.5, 16]) H.push([x, s * 8, 3.4, 4.6]);

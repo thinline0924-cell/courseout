@@ -1,7 +1,7 @@
 // 会場。床・壁・売り場・観客席まわり。寸法 m。絵はすべてその場で描く
 import * as THREE from '../../vendor/three.module.min.js';
 import { bake, plastic, metal, rubber } from './partmesh.js';
-import { KITS, CATS } from '../data/shop.js';
+import { KITS, SHELF, CATS } from '../data/shop.js';
 import { TABLES, PAINTS, sanitize, assemble } from '../data/parts.js';
 import { crest } from './boxes.js';
 import { buildCar } from './carmesh.js';
@@ -48,7 +48,7 @@ export function groundShade(t, hx, hz, cx, cz) {
 const boxFace = k => pic(512, 176, (g, w, h) => { const [a, b, c, d] = k.bg, z = g.createLinearGradient(0, 0, w, h); z.addColorStop(0, a); z.addColorStop(.55, b); z.addColorStop(1, c); g.fillStyle = z; g.fillRect(0, 0, w, h); g.strokeStyle = d; for (let i = 0; i < 24; i++) { g.globalAlpha = .25; g.lineWidth = 1 + i % 4; g.beginPath(); g.moveTo(w, h * .3); g.lineTo(i * 26 - 60, h); g.stroke(); } g.globalAlpha = 1;
   const B = PAINTS[k.cfg.c1][0], A = PAINTS[k.cfg.c3][0]; g.save(); g.translate(350, 122); g.scale(1.15, 1.15); g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(-100, 18, 210, 12); g.fillStyle = B; g.beginPath(); g.moveTo(-104, 12); g.bezierCurveTo(-104, -28, -70, -30, -40, -26); g.bezierCurveTo(-20, -56, 24, -54, 42, -24); g.bezierCurveTo(70, -30, 104, -14, 112, 12); g.fill(); g.fillStyle = '#0e1015'; g.beginPath(); g.moveTo(-28, -26); g.bezierCurveTo(-14, -48, 18, -46, 32, -24); g.fill(); g.fillStyle = A; g.fillRect(-118, -46, 40, 7); g.fillRect(-100, -40, 6, 20); for (const x of [-62, 66]) { g.fillStyle = '#131417'; g.beginPath(); g.arc(x, 12, 22, 0, 7); g.fill(); g.fillStyle = A; g.beginPath(); g.arc(x, 12, 11, 0, 7); g.fill(); } g.restore();
   g.save(); g.transform(1, 0, -.15, 1, 18, 0); g.font = `62px ${LOGO}`; g.lineJoin = 'round'; g.strokeStyle = '#fff'; g.lineWidth = 16; g.strokeText(k.romaji, 14, 70, 300); g.strokeStyle = '#17181c'; g.lineWidth = 8; g.strokeText(k.romaji, 14, 70, 300); g.fillStyle = '#f6c915'; g.fillText(k.romaji, 14, 70, 300); g.restore(); crest(g, 20, 116, 48); }, { roughness: .4 });
-let faces; const kitFaces = () => faces ??= KITS.map(k => { const m = boxFace(k); m.map.userData.keep = 1; return m; });
+let faces; const kitFaces = () => faces ??= SHELF.map(k => { const m = boxFace(k); m.map.userData.keep = 1; return m; });
 // 棚に積んだ箱。1種類ずつまとめて描く
 function stock(list, sideMat) { const G = new THREE.Group(), by = new Map(), o = new THREE.Object3D(); for (const e of list) (by.get(e[0]) || by.set(e[0], []).get(e[0])).push(e); for (const [k, l] of by) { const f = kitFaces()[k], im = new THREE.InstancedMesh(Bx(.196, .046, .122), [f, f, sideMat, sideMat, f, f], l.length); l.forEach(([, x, y, z, r = 0], i) => { o.position.set(x, y + .023, z); o.rotation.y = r; o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.castShadow = im.receiveShadow = true; G.add(im); } return G; }
 // 袋を下げた壁

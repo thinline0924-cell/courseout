@@ -130,7 +130,7 @@ export function contents(q, cfg) {
   if (s === 'fb') for (let i = 0; i < 3; i++) G.add(at(sponge(p, 46), (i - 1) * 13, 2, 0));
   if (s === 'damp') { const R = 4 + p.g * .16; for (const a of [-1, 1]) G.add(at(weight(R, 11, p.mat), a * (R + 2), 5.5, -10)); for (const a of [-1, 1]) { const o = pole(34); o.rotation.z = Math.PI / 2; G.add(at(o, 0, 2, a * 4 + 14)); } }
   if (s === 'stab') p.at.forEach(([, y], i) => { for (const b of [-1, 1]) { const o = group(stabHead(p)); if (y > 20) o.add(at(pole(y - 9), 0, (9 - y) / 2, 0)); o.rotation.x = y > 20 ? Math.PI / 2 : 0; G.add(at(o, (i - (p.at.length - 1) / 2) * 24 + b * 6, y > 20 ? 4 : 3, y > 20 ? 14 : -22)); } });
-  if (s === 'flap') { G.add(p.k === 'b' ? display('flap', p) : at(flapMesh(p, { k: p.k, dir: 1, len: p.k === 'c' ? 100 : 36, z: p.k === 'c' ? 46 : 0 }), p.k === 'c' ? -50 : -18, 2, 0)); }
+  if (s === 'flap') { G.add(p.k === 'b' ? display('flap', p) : at(flapMesh(p, { k: p.k, dir: 1, len: 36, z: 0 }), -18, 2, 0)); }
   if (s === 'euro') for (let i = 0; i < (p.r ? 2 : 1); i++) { const o = euroMesh(p, 44, 1); G.add(at(o, i * 26 - (p.r ? 13 : 0), 3, 0)); }
   if (s === 'chassis') { const a = assemble(sanitize({ chassis: q.i })), o = chassisMesh(p, a.dim, TABLES.gear[a.cfg.gear]); o.scale.setScalar(.62); G.add(o); o.rotation.y = Math.PI / 2; }
   if (s === 'fin') { const m = sanitize({ ...cfg, fin: q.i, pat: q.i === 3 ? 1 : 0, c1: q.i === 2 || q.i === 10 ? 3 : q.i === 7 ? 17 : cfg?.c1 ?? 0 }), o = shell(m, TABLES.body[m.body].id, TABLES.body[m.body].name, 13, 40); o.scale.setScalar(.62); o.rotation.y = Math.PI / 2; G.add(o); }

@@ -125,5 +125,75 @@ export const META = {
    5.4
   ],
   "name": -99
+ },
+ "arashi": {
+  "num": [
+   -4,
+   0
+  ],
+  "name": -99
+ },
+ "kiteki": {
+  "num": [
+   -99,
+   0
+  ],
+  "name": -99
+ },
+ "mougyu": {
+  "num": [
+   -99,
+   0
+  ],
+  "name": -99
+ },
+ "soudou": {
+  "num": [
+   -99,
+   0
+  ],
+  "name": -99
+ },
+ "hayabusa": {
+  "num": [
+   -26,
+   0
+  ],
+  "name": -99
+ },
+ "dangan": {
+  "num": [
+   -99,
+   0
+  ],
+  "name": -99
+ },
+ "fuka": {
+  "num": [
+   -99,
+   0
+  ],
+  "name": -99
+ },
+ "hikeshi": {
+  "num": [
+   -99,
+   0
+  ],
+  "name": -99
+ },
+ "hien": {
+  "num": [
+   -99,
+   0
+  ],
+  "name": -99
+ },
+ "iwaya": {
+  "num": [
+   -99,
+   0
+  ],
+  "name": -99
  }
 };

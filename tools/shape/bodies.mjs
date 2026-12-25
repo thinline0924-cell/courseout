@@ -3,9 +3,9 @@
 import { Body } from './lib.mjs';
 const flip = p => p.map(([a, b]) => [a, b]);
 // 屋根と柱を残して窓にする: 窓の色の塊に、上と横から屋根色を塗りもどす
-const cab = (b, R, o = {}) => b.hull(R, { tag: 'win', r: 1.2, ...o });
+export const cab = (b, R, o = {}) => b.hull(R, { tag: 'win', r: 1.2, ...o });
 // 立てた翼: 支え2枚 + 主翼 + 端の板
-const rear = (b, x, y, span, ch, o = {}) => { const { st = 16, y0 = 28, sx = 10, tag = 'body', end = 7, tilt = .22, tagE = tag } = o; b.plate([[x + sx + 5, y0], [x + sx - 7, y0], [x - ch * .28, y], [x + ch * .22, y]], st, 1.8, { tag: o.tagS || tag }); b.wing(x, y, span, ch, { tilt, tag, ...o }); if (end) { const u = (o.up || 0), s = (o.sweep || 0); b.plate([[x + ch * .55 - s, y - 3 + u], [x + ch * .42 - s, y + end * .6 + u], [x - ch * .62 - s, y + end + u], [x - ch * .6 - s, y - 2 + u]], span / 2, 1.5, { tag: tagE }); } return b; };
+export const rear = (b, x, y, span, ch, o = {}) => { const { st = 16, y0 = 28, sx = 10, tag = 'body', end = 7, tilt = .22, tagE = tag } = o; b.plate([[x + sx + 5, y0], [x + sx - 7, y0], [x - ch * .28, y], [x + ch * .22, y]], st, 1.8, { tag: o.tagS || tag }); b.wing(x, y, span, ch, { tilt, tag, ...o }); if (end) { const u = (o.up || 0), s = (o.sweep || 0); b.plate([[x + ch * .55 - s, y - 3 + u], [x + ch * .42 - s, y + end * .6 + u], [x - ch * .62 - s, y + end + u], [x - ch * .6 - s, y - 2 + u]], span / 2, 1.5, { tag: tagE }); } return b; };
 
 // 動物の運転手のバギー。胴と骨組みは型ちがい、頭は首から生えて胴と一体
 function buggy(who) {

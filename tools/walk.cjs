@@ -6,15 +6,15 @@ const { chromium } = require('playwright');
   const p = await b.newPage({ viewport: { width: size[0], height: size[1] }, hasTouch: kind !== 'pc' }); let n = 0;
   p.on('console', m => m.type() === 'error' && console.log(kind, 'ERR', m.text())); p.on('pageerror', e => console.log(kind, 'PE', e.message, (e.stack || '').split('\n')[1]));
   const shot = async s => { await p.screenshot({ path: `${dir}/${kind}${n++}-${s}.png` }); const o = await p.evaluate(() => { const m = document.querySelector('#main'); return m.scrollWidth - m.clientWidth; }); if (o > 1) console.log(kind, s, '横はみ出し', o); };
-  const tap = async s => { await p.locator(s).first().click({ timeout: 20000 }); await p.waitForTimeout(250); };
+  const tab = s => p.evaluate(s => { const k = s.match(/^(?:\.tile|\[data-a=open\])\[data-v=(\w+)\]/)?.[1], g = Object.entries({ A: 'body paint', B: 'chassis resin stay', C: 'motor gear bat shaft axle', D: 'tire comp rim', E: 'fr fu rr ru ms', F: 'stab euro fb rb damp flap' }).find(([, l]) => l.split(' ').includes(k))?.[0]; if (g && !document.querySelector(s)) document.querySelector(`[data-a=grp][data-v=${g}]`)?.click(); }, s); const tap = async s => { await tab(s); await p.locator(s).first().click({ timeout: 20000 }); await p.waitForTimeout(250); };
   // 描画の遅い環境でも走り切れるよう、1コマで進める時間の上限をゆるめる
   await p.route('**/js/main.js', async r => { const x = await r.fetch(); r.fulfill({ response: x, body: (await x.text()).replace('Math.min(.05, avg', 'Math.min(.2, avg').replace('Math.min(dt, .05)', 'Math.min(dt, .2)').replace('dt > .25', 'dt > 2') }); });
-  await p.goto('http://localhost:8123/'); await p.waitForSelector('.tile', { timeout: 30000 }); await p.waitForTimeout(500); await shot('garage');
+  await p.goto('http://localhost:8123/'); await p.waitForSelector('.next', { timeout: 30000 }); await shot('home'); await p.locator('#nav [data-v=garage]').click(); await p.waitForSelector('.tile', { timeout: 30000 }); await p.waitForTimeout(500); await shot('garage');
   if (part !== 'race') {
   await tap('[data-a=open][data-v=motor]'); await tap('[data-a=equip][data-i="1"]'); await shot('motor'); await tap('[data-a=back]');
   await tap('[data-a=open][data-v=chassis]'); await p.waitForFunction(() => !document.querySelector('img[data-car]'), null, { timeout: 30000 }).catch(() => console.log(kind, '写真が残っている')); await shot('chassis'); await tap('[data-a=back]'); await tap('[data-a=open][data-v=body]'); await shot('body'); await tap('[data-a=back]'); await tap('[data-a=open][data-v=paint]'); await shot('paint'); await tap('[data-a=back]');
   await tap('#nav [data-v=race]'); await shot('race'); await tap('[data-a=go][data-v=vs]'); await shot('vs');
-  await tap('#nav [data-v=edit]'); for (const k of 'JLUsLC') await tap(`[data-a=put][data-v=${k}]`); await shot('edit'); await tap('[data-a=close]'); await shot('edit2'); await tap('#nav [data-v=guide]'); await shot('guide');
+  await tap('#nav [data-v=race]'); await tap('.head [data-v=edit]'); for (const k of 'JLUsLC') await tap(`[data-a=put][data-v=${k}]`); await shot('edit'); await tap('[data-a=close]'); await shot('edit2'); await tap('#nav [data-v=home]'); await tap('.less [data-v=guide]'); await shot('guide');
   } if (part === 'pages') { console.log(kind, 'pages ok'); return b.close(); }
   await tap('#nav [data-v=race]'); await tap('[data-a=cup]'); await p.waitForTimeout(900); await shot('grid'); await tap('[data-a=ready]');
   await p.waitForSelector('#push .lit', { timeout: 60000 }); await p.locator('#push button').first().dispatchEvent('pointerdown'); await p.waitForTimeout(2500); await shot('run'); await tap('[data-a=cam]'); await p.waitForTimeout(1200); await shot('chase'); await tap('[data-a=fast]'); await tap('[data-a=fast]');

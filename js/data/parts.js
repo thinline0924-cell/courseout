@@ -17,8 +17,18 @@ export const BODIES = [
   { id: 'nekomata', name: '猫又', yomi: 'ねこまた', g: 13, top: 58, cd: 0.7, cl: 0.42, note: '猫のバギー。立てた翼で少し押さえる。' },
   { id: 'kazaguruma', name: '風車', yomi: 'かざぐるま', g: 12, top: 50, cd: 0.68, cl: 0.06, note: '屋根のない二人乗り。見た目より風の抵抗がある。' },
   { id: 'tetsujin', name: '鉄人号', yomi: 'てつじんごう', g: 11, top: 48, cd: 0.62, cl: 0.02, note: '葉巻形の古い競走車。細く、翼はない。' },
-  { id: 'dohyo', name: '土俵入', yomi: 'どひょういり', g: 19, top: 66, cd: 0.82, cl: 0.02, note: '石を積んだ大型ダンプ。いちばん重くて背が高い。' },
+  { id: 'dohyo', name: '土俵入', yomi: 'どひょういり', g: 19, top: 66, cd: 0.82, cl: 0.02, note: '石を積んだ大型ダンプ。とても重く、背が高い。' },
   { id: 'ryusei', name: '流星', yomi: 'りゅうせい', g: 13, top: 52, cd: 0.51, cl: 0.3, note: '低く流れる実車風クーペ。くせがない。' },
+  { id: 'arashi', name: '嵐山', yomi: 'あらしやま', g: 15, top: 60, cd: 0.72, cl: 0.5, note: '張り出した車輪覆いの泥んこ競走車。大きな翼でよく押さえる。' },
+  { id: 'kiteki', name: '汽笛', yomi: 'きてき', g: 18, top: 64, cd: 0.86, cl: 0.02, note: '煙突のある機関車。重くて風もよく受けるが、目立つ。' },
+  { id: 'mougyu', name: '猛牛', yomi: 'もうぎゅう', g: 14, top: 52, cd: 0.62, cl: 0.12, note: '長い鼻から過給器が飛び出す。どっしりした実車風。' },
+  { id: 'soudou', name: '双胴', yomi: 'そうどう', g: 12, top: 48, cd: 0.6, cl: 0.46, note: '左右の細い胴で車輪を包む。間を風が抜ける。' },
+  { id: 'hayabusa', name: '隼', yomi: 'はやぶさ', g: 10, top: 47, cd: 0.58, cl: 0.58, note: '頭を守る輪のついた葉巻車。軽くて押さえもきく。' },
+  { id: 'dangan', name: '弾丸', yomi: 'だんがん', g: 16, top: 58, cd: 0.48, cl: 0.04, note: '高速列車の顔。背は高いが、風の抵抗は小さい。' },
+  { id: 'fuka', name: '鱶', yomi: 'ふか', g: 12, top: 52, cd: 0.55, cl: 0.16, note: '口を開けた鮫。背びれのぶん、わずかに重心が高い。' },
+  { id: 'hikeshi', name: '火消', yomi: 'ひけし', g: 20, top: 68, cd: 0.84, cl: 0.02, note: '梯子を積んだ消防車。いちばん重い。' },
+  { id: 'hien', name: '飛燕', yomi: 'ひえん', g: 11, top: 49, cd: 0.5, cl: 0.34, note: '短い翼の噴射機。軽くて、抵抗も小さい。' },
+  { id: 'iwaya', name: '岩屋', yomi: 'いわや', g: 17, top: 66, cd: 0.8, cl: 0.03, note: '替え車輪を背負った四駆。背が高く、傾きやすい。' },
 ];
 // シャーシ。[全長, 全幅, 軸間, トレッド前, 同後, 完成重量g, 地上高, そのときのタイヤ半径] は実在する21型の公表値を参考にした。
 // eta/loss(駆動の効率と空転トルク)は公表値がないので、形式から見積もった値。
@@ -287,9 +297,6 @@ export const STABS = [
 // k: 形 c=後ろから両脇へ伸びる板 l=前で揺れる板 h=後ろの低い板 b=ボディごと。st 動く幅mm ks ばね cs ねばり
 export const FLAPS = [
   { id: 'none', name: 'なし', g: 0, note: '付けない。' },
-  { id: 'cat', name: 'キャッチャーダンパー', k: 'c', g: 5, st: 16, cs: .03, col: '#a4c0d0', note: '景品の入れ物のような、しなる透明板。両脇で跳ねを叩く。' },
-  { id: 'cat2', name: 'キャッチャーダンパー 厚板', k: 'c', g: 8, st: 14, cs: .03, col: '#6fa6d6', note: '厚い板。重いぶんよく効く。' },
-  { id: 'cat3', name: 'キャッチャーダンパー 重り付', k: 'c', g: 13, st: 16, cs: .03, col: '#a4c0d0', wt: 1, note: '板の先に真ちゅうの重り。大きいジャンプ向き。' },
   { id: 'lan', name: '提灯', k: 'l', g: 4, st: 18, cs: .02, col: '#adbfca', note: '前の板が揺れて、着地で頭を押さえる。鼻先が重くなるので、前のめりに落ちるコースには向かない。' },
   { id: 'lan2', name: '提灯 重り付', k: 'l', g: 7, st: 18, cs: .02, col: '#f1b9b4', wt: 1, note: '前にはっきり重りがかかる。後ろの重い車向き。軽い車だと頭から落ちる。' },
   { id: 'hik', name: '低い後ろ振り', k: 'h', g: 9, st: 14, cs: .03, col: '#3a3c40', wt: 1, note: '後ろの低い所で揺れる。重心が上がらない。' },
@@ -388,11 +395,11 @@ export function assemble(m) {
     for (const d of dampers) d.push(P.damp.st || 14, P.damp.ks || 0, 0, P.damp.c || 2.2);
   }
   // 丁番で動く板。hx, hy が丁番、dir の向きへ len だけ伸びる
-  const fk = P.flap.k, lift = Math.max(0, r - 13) + Math.max(0, r - 16.6), fl = !fk ? null : { k: fk, ...(fk === 'c' ? { hx: rx + 7, hy: r + 14, dir: 1, len: 100, z: 46 } : fk === 'l' ? { hx: fx - 38, hy: r + 27, dir: 1, len: 36, z: 0 } : fk === 'h' ? { hx: rx + 26, hy: r + 9, dir: -1, len: 30, z: 0 } : { hx: -hw - 12, hy: r + 12 + lift, dir: 1, len: 70, z: 0 }) };
+  const fk = P.flap.k, lift = Math.max(0, r - 13) + Math.max(0, r - 16.6), fl = !fk ? null : { k: fk, ...(fk === 'l' ? { hx: fx - 38, hy: r + 27, dir: 1, len: 36, z: 0 } : fk === 'h' ? { hx: rx + 26, hy: r + 9, dir: -1, len: 30, z: 0 } : { hx: -hw - 12, hy: r + 12 + lift, dir: 1, len: 70, z: 0 }) };
   if (fl) {
     const g = P.flap.g, t = [P.flap.st, P.flap.ks || 0, P.flap.cs || 0, 2.2];
     if (fk === 'b') { add(g, fl.hx, fl.hy, 0); dampers.push([P.body.g * (FIN_G[m.fin | 0] || 1) * .85, -2, r + (P.body.top - r) * .45, 0, ...t]); }
-    else { const q = g * .85, x = fl.hx + fl.dir * fl.len * .75; add(g - q, fl.hx, fl.hy, 0); for (const z of fk === 'c' ? [fl.z, -fl.z] : [0]) { const w = fk === 'c' ? q / 2 : q; add(w, x, fl.hy, z, fk === 'c' ? 60 : 20, 1, fk === 'c' ? 8 : 44); dampers.push([w, x, fl.hy, z, ...t]); } }
+    else { const q = g * .85, x = fl.hx + fl.dir * fl.len * .75; add(g - q, fl.hx, fl.hy, 0); add(q, x, fl.hy, 0, 20, 1, 44); dampers.push([q, x, fl.hy, 0, ...t]); }
   }
   let M = 0, cx = 0, cy = 0;
   for (const i of items) { M += i[0]; cx += i[0] * i[1]; cy += i[0] * i[2]; }

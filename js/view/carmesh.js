@@ -35,8 +35,8 @@ export function buildCar(spec, bare = false, lo = false) {
   let ri = 0; for (const s of [1, -1]) { rol(d.fx, d.fy, s * d.frz, P.fr, m.fth, ri++); rol(d.rx, d.ry, s * d.rrz, P.rr, m.rth, ri++); if (P.ru.d) rol(d.rx, 37, s * d.ruz, P.ru, 0, ri++); if (P.fu.d) rol(d.fx, 37, s * d.fuz, P.fu, m.fth, ri++); if (P.ms.d) rol(0, 14, s * d.mz, P.ms, 0, ri++); }
   // ---- マスダンパー ----
   const wh = m.dpos === 1 ? 7 : 11, weights = at.map(([x, y, z]) => { const w = place(part(['w', P.damp.id, wh].join(), lo, () => bake(group(weight(R, wh, P.damp.mat)))), x, y, z); w.userData = { y }; return w; });
-  // ---- 丁番で動く板(計算では、キャッチャーは左右2つの重りになる) ----
-  if (spec.fl) { const f = spec.fl, w = place(part(['fl', P.flap.id, f.len].join(), lo, () => bake(flapMesh(P.flap, f))), f.hx, f.hy, 0), q = hull || w; q.userData = { turn: f.dir / (f.len * .75) }; weights.push(q); if (f.k === 'c') weights.push(null); }
+  // ---- 丁番で動く板 ----
+  if (spec.fl) { const f = spec.fl, w = place(part(['fl', P.flap.id, f.len].join(), lo, () => bake(flapMesh(P.flap, f))), f.hx, f.hy, 0), q = hull || w; q.userData = { turn: f.dir / (f.len * .75) }; weights.push(q); }
   // ---- 車輪 ----
   const wheels = []; for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const w = part(['wh', P.tire.id, P.comp.id, P.rim.id, m.c3, sz].join(), lo, () => bake(group(wheel(P.tire, P.comp, PAINTS[m.c3][0], sz, P.rim)))); place(w, sx * hw, r, sz * (sx > 0 ? d.tzf : d.tzr)); wheels.push(w); }
   root.userData = { wheels, rollers, weights, arms, spec, g }; return root;

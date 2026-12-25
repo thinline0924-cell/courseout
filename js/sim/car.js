@@ -153,14 +153,14 @@ export class Car {
         }
       } else if (pt.t === 1) {
         // ---- ローラー ----
-        const pen = al + pt.r - HW;
+        const pen = al + pt.r - HW - pt.g; let Nr = 0;
         if (inLane && pen > 0 && al < HW + 0.002 && this.h < WALL_H + 0.001 && this.h > -0.01) {
           const lx = this.lx * sd, ly = this.ly * sd, lz = this.lz * sd;
           const cx = rx + lx * pt.r, cy = ry + ly * pt.r, cz = rz + lz * pt.r;
           const vx = v[0] + w[1] * cz - w[2] * cy, vy = v[1] + w[2] * cx - w[0] * cz, vz = v[2] + w[0] * cy - w[1] * cx;
           const vn = vx * lx + vy * ly + vz * lz, k = pt.k * 0.6;
           const N = Math.min(70, k * pen + 5.5 * vn);
-          if (N > 0) {
+          if (N > 0) { Nr = N;
             if (vn > 0.25) hit = Math.max(hit, vn * 0.8);
             const c = cos(pt.th), s = sin(pt.th);
             // 回転軸(前へ傾けると s>0)と、壁面内で転がる向き
@@ -171,9 +171,10 @@ export class Car {
             this.push(-N * lx - f * ax - rr * dx, -N * ly - f * ay - rr * dy, -N * lz - f * az - rr * dz, cx, cy, cz);
             rub += N;
           }
-        } else if (inLane && al > HW - 0.004 && this.h >= WALL_H - 0.012 && this.h < WALL_H + 0.004) {
-          this.contact(this.nx, this.ny, this.nz, WALL_H + 0.004 - this.h, rx, ry, rz, 2500, 3, 0.25); // 壁の上に乗り上げた
+        } else if (inLane && al > HW - 0.004 && al + pt.r > HW && this.h >= WALL_H - 0.012 && this.h < WALL_H + 0.004) {
+          this.contact(this.nx, this.ny, this.nz, WALL_H + 0.004 - this.h, rx, ry, rz, 2500 * pt.top, 3, 0.25); // 壁の上に乗り上げた
         } else if (this.h < 0.004) this.contact(this.nx, this.ny, this.nz, 0.004 - this.h, rx, ry, rz, 3000, 4, 0.25);
+        if (pt.ym) { const g = pt.g + DT * (Nr - pt.yk * pt.g) / pt.yc; pt.g = g < 0 ? 0 : g > pt.ym ? pt.ym : g; } // 可動式の腕の逃げ
       } else if (pt.t === 2) {
         if (this.h < 0 && this.h > -0.03 && (!inLane || al < HW)) scr += this.contact(this.nx, this.ny, this.nz, -this.h, rx, ry, rz, 2200, 2.4, sf ? pt.mu * 0.7 : pt.mu) * 0.4;
       } else {
@@ -190,8 +191,8 @@ export class Car {
     for (const d of this.damp) {
       const p = d.p, rx = R[0] * p[0] + R[1] * p[1] + R[2] * p[2], ry = R[3] * p[0] + R[4] * p[1] + R[5] * p[2], rz = R[6] * p[0] + R[7] * p[1] + R[8] * p[2];
       const vb = (v[0] + w[1] * rz - w[2] * ry) * upx + (v[1] + w[2] * rx - w[0] * rz) * upy + (v[2] + w[0] * ry - w[1] * rx) * upz;
-      const rel = d.v - vb; d.z += rel * DT; let f = 0;
-      if (d.z < 0) f = Math.max(0, -d.z * 2500 - 2.2 * rel); else if (d.z > 0.014) f = -Math.max(0, (d.z - 0.014) * 2500 + 2.2 * rel);
+      const rel = d.v - vb; d.z += rel * DT; let f = -d.ks * d.z - d.cs * rel;
+      if (d.z < 0) f += Math.max(0, -d.z * 2500 - d.c * rel); else if (d.z > d.st) f -= Math.max(0, (d.z - d.st) * 2500 + d.c * rel);
       d.v += (gu + f / d.m) * DT;
       if (f) this.push(-f * upx, -f * upy, -f * upz, rx, ry, rz);
     }

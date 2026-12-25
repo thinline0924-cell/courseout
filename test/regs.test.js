@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TABLES, DEFAULT, DIALS, FINISH, assemble, sanitize, encode, decode } from '../js/data/parts.js';
+import { PRICE, total, priceOf } from '../js/data/price.js';
+import { REGS, PICK, check, fit, cleanReg, terms, barred, rollersOf } from '../js/data/regs.js';
+import { FITS } from '../js/data/fits.js';
+import { RIVALS } from '../js/data/rivals.js';
+import { COURSES } from '../js/data/courses.js';
+import { KITS } from '../js/data/shop.js';
+import { buildTrack } from '../js/sim/track.js';
+import { solo } from '../js/sim/race.js';
+
+let s = 7; const rnd = n => (s = s * 16807 % 2147483647) % n, any = () => { const m = { ...DEFAULT }; for (const k in TABLES) m[k] = rnd(TABLES[k].length); for (const k in DIALS) m[k] = DIALS[k][0] + rnd(DIALS[k][1] - DIALS[k][0] + 1); m.fin = rnd(FINISH.length); return sanitize(m); };
+const look = m => { const { name, rh, ...r } = m; return r; };
+test('全部品に値段がある', () => { for (const k in TABLES) { assert.equal(PRICE[k]?.length, TABLES[k].length, k); assert.ok(PRICE[k].every(v => v >= 0 && v % 10 === 0), k); } assert.equal(PRICE.fin.length, FINISH.length); });
+test('増えた部品も、コードに写して元に戻る', () => { for (let i = 0; i < 800; i++) { const m = any(); assert.deepEqual(look(decode(encode(m))), look(m)); } for (const k in TABLES) TABLES[k].forEach((_, i) => { const m = sanitize({ ...DEFAULT, [k]: i }); assert.equal(decode(encode(m))[k], m[k]); }); });
+test('部品の名前と記号は重ならない', () => { for (const k in TABLES) { assert.equal(new Set(TABLES[k].map(p => p.id)).size, TABLES[k].length, k); assert.equal(new Set(TABLES[k].map(p => p.name)).size, TABLES[k].length, k); } });
+test('どの組み合わせでも、つり合いの取れた車になる', () => { for (let i = 0; i < 400; i++) { const m = any(), a = assemble(m); assert.ok(a.mass > .06 && a.mass < .3 && a.cg.every(Number.isFinite) && a.rollers.length === rollersOf(m) + (TABLES.stab[m.stab].at.length * 2), encode(m)); } });
+test('規定に合わせると、必ず車検に通る', () => { const L = [...RIVALS.flat().map(r => decode(r[1])), ...KITS.map(k => sanitize({ ...DEFAULT, ...k.cfg })), ...Array.from({ length: 200 }, any)]; for (const r of REGS) for (const m of L) { const f = fit(m, r); if (!f) assert.ok(r.yen === 2000 || r.min, r.id + ' ' + encode(m)); else { assert.deepEqual(check(f, r), []); assert.ok(!r.yen || total(f) <= r.yen); if (!check(m, r).length) assert.equal(encode(f), encode(m)); } } });
+test('自分で決めた規定でも落ちない。知らない値は無視する', () => { for (let i = 0; i < 300; i++) { const r = cleanReg({ id: 'own', ...Object.fromEntries(Object.entries(PICK).map(([k, v]) => [k, v[rnd(v.length)]])) }), f = fit(any(), r); if (f) assert.deepEqual(check(f, r), []); terms(r); for (const k in TABLES) barred(r, k, 0); } for (const x of [null, 5, 'zz', { id: 'own', yen: -4, mot: '1' }, []]) assert.equal(cleanReg(x).mot, 2); });
+test('先に計算した相手の車は、どれも規定に合っている', () => { for (const r of REGS) if (r.id !== 'std' && r.id !== 'open') { assert.equal(FITS[r.id]?.length, COURSES.length, r.id); for (const l of FITS[r.id]) { assert.equal(l.length, 2); for (const c of l) assert.deepEqual(check(decode(c), r), [], r.id); } } });
+test('規定つきの大会でも、相手は走りきる(抜き取り)', () => { let ok = 0, n = 0; REGS.forEach((r, i) => { if (!FITS[r.id]) return; const k = i * 5 % COURSES.length, c = COURSES[k], x = solo(buildTrack(c.code), assemble(decode(FITS[r.id][k][1])), c.laps, 1, 9, 90); n++; ok += x.t < 1e6; }); assert.ok(ok >= n - 1, ok + '/' + n); });
+test('後ろ上段のない車は、スタビライザーで落ちにくくなる', () => { const run = o => COURSES.slice(0, 10).reduce((a, c, i) => a + Math.min(1, solo(buildTrack(c.code), assemble(sanitize({ ...DEFAULT, motor: 5, bat: 3, chassis: 2, fr: 4, rr: 4, fth: 3, comp: 2, rb: 1, ...o })), 2, i % 3, 7, 30).frac), 0); assert.ok(run({ stab: 6 }) > run({})); });

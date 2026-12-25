@@ -5,6 +5,7 @@ export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 const svg = (w, h, b) => `<svg class="part" viewBox="${-w / 2} ${-h / 2} ${w} ${h}" aria-hidden="true">${b}</svg>`;
 const teeth = (x, n, col) => { const r = n * .36, p = []; for (let i = 0; i < n * 2; i++) { const a = i / n * Math.PI, q = i % 2 ? r : r + 1.5; p.push((x + Math.cos(a) * q).toFixed(1) + ',' + (Math.sin(a) * q).toFixed(1)); } return `<polygon points="${p.join(' ')}" fill="${col}"/><circle cx="${x}" r="1.6" fill="#fff"/>`; };
 export function partSvg(slot, p) {
+  if (p.id === 'none') return svg(56, 40, `<path d="M-12-10l24 20M12-10l-24 20" stroke-width="2"/>`);
   if (slot === 'motor') return svg(56, 40, `<rect x="-26" y="-3" width="50" height="6" fill="#8d9196"/><rect x="-16" y="-12" width="30" height="24" fill="${p.col}"/><rect x="14" y="-8" width="5" height="16" fill="#fff"/><path d="M-10-12v24M-6-12v24" stroke-width="1"/>`);
   if (slot === 'gear') return svg(56, 40, teeth(-12, p.a[1] * .82, p.col[1]) + teeth(-12 + (p.a[0] + p.a[1] * .82) * .36 + 1, p.a[0], p.col[0]));
   if (slot === 'bat') return svg(56, 40, [-9, 9].map(y => `<rect x="-24" y="${y - 7}" width="46" height="14" fill="${p.col[0]}"/><rect x="8" y="${y - 7}" width="14" height="14" fill="${p.col[1]}"/><rect x="22" y="${y - 2.5}" width="3" height="5" fill="#ccc"/>`).join(''));

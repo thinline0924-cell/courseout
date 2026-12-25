@@ -15,13 +15,13 @@ const go = (w, L) => { for (let i = 0; i < 4; i++) for (const q of L) q.p.look()
 
 test('5人で並び、反応がそろうと全員に同じ条件が届く。6人目は入れない', () => {
   const w = world(), A = seat(w, 'oya', true), L = [A, ...['b', 'c', 'd', 'e'].map(i => seat(w, i, false))], F = seat(w, 'f', false); go(w, [...L, F]);
-  assert.equal(F.p.view().full, true); assert.equal(L[4].p.view().list.length, 5); A.p.rule({ c: COURSES[0], cpu: false }); for (const q of L.slice(1)) q.p.ready(true); assert.ok(A.p.start([])); go(w, L);
+  assert.equal(F.p.view().full, true); assert.equal(L[4].p.view().list.length, 5); A.p.rule({ c: COURSES[0], cpu: false }); for (const q of L.slice(1)) q.p.ready(true); assert.ok(A.p.start(() => [])); go(w, L);
   for (const q of L) { assert.equal(q.last('grid').grid.length, 5); q.p.loaded(); } assert.equal(F.last('grid'), undefined); go(w, L); L.forEach((q, i) => { assert.ok(q.last('go') > 2); q.p.react(.1 + i / 10); }); go(w, L);
   for (const q of L) assert.deepEqual(q.last('run'), A.last('run')); assert.equal(new Set(A.last('run')).size, 5);
   for (const q of L) q.p.done([0, 1, 2, 3, 4], [1, 2, 3, 4, 5]); assert.equal(L[2].p.same(), true); assert.equal(A.p.view().list[0].pt, 5); A.p.back(); go(w, L); assert.equal(L[1].p.view().me.ok, false);
 });
 test('途中で抜けた人・黙ったままの人がいても、レースは始まる', () => {
-  const w = world(), A = seat(w, 'oya', true), B = seat(w, 'b', false), C = seat(w, 'c', false); w.t = 1000; A.p.rule({ c: COURSES[0], cpu: false }); B.p.ready(true); C.p.ready(true); go(w, [A, B, C]); assert.ok(A.p.start([])); go(w, [A, B, C]); A.p.loaded(); B.p.loaded(); B.p.close(); go(w, [A, C]); assert.equal(A.last('go'), undefined);
+  const w = world(), A = seat(w, 'oya', true), B = seat(w, 'b', false), C = seat(w, 'c', false); w.t = 1000; A.p.rule({ c: COURSES[0], cpu: false }); B.p.ready(true); C.p.ready(true); go(w, [A, B, C]); assert.ok(A.p.start(() => [])); go(w, [A, B, C]); A.p.loaded(); B.p.loaded(); B.p.close(); go(w, [A, C]); assert.equal(A.last('go'), undefined);
   w.t = 40000; go(w, [A, C]); A.p.react(.2); w.t = 60000; go(w, [A, C]); assert.equal(A.last('run').length, 3); assert.ok(C.last('run'));
 });
 test('親が抜けると、残った人に知らせる', () => { const w = world(), A = seat(w, 'oya', true), B = seat(w, 'b', false); w.t = 1; go(w, [A, B]); A.p.close(); w.t = 5000; B.p.look(); w.t = 12000; B.p.look(); assert.equal(B.last('end'), 'host'); });
@@ -30,7 +30,12 @@ test('こわれた状態やいたずらを受け取っても落ちない', () =>
   const h = w.all.get('oya').h; for (const bad of [{ ...h, c: { code: 'S' + 's'.repeat(400) } }, { ...h, who: 7, pt: [] }, { ...h, ph: 'grid', no: 9, grid: [{ i: 'b', c: 'x' }], course: null }, { ...h, ph: 'run', no: 10, rt: 3, grid: [{ i: 'b', c: encode(DEFAULT), l: 99 }] }]) { w.all.get('oya').h = bad; B.p.look(); B.p.view(); } assert.equal(B.last('grid'), undefined);
 });
 test('規格外のモーターを禁じると、その車は並べない', () => {
-  const k = TABLES.motor.findIndex(m => m.ban), bad = sanitize({ ...DEFAULT, motor: k }), w = world(), A = seat(w, 'oya', true), B = seat(w, 'b', false, encode(bad)); assert.equal(bad.motor, k); go(w, [A, B]); B.p.ready(true); A.p.rule({ c: COURSES[0], ban: true, cpu: false }); assert.equal(A.p.view().ready, 1); assert.equal(A.p.start([]), false); A.p.rule({ ban: false }); assert.equal(A.p.start([]), true);
+  const k = TABLES.motor.findIndex(m => m.ban), bad = sanitize({ ...DEFAULT, motor: k }), w = world(), A = seat(w, 'oya', true), B = seat(w, 'b', false, encode(bad)); assert.equal(bad.motor, k); go(w, [A, B]); B.p.ready(true); A.p.rule({ c: COURSES[0], reg: 'std', cpu: false }); assert.equal(A.p.view().ready, 1); assert.equal(A.p.start(() => []), false); A.p.rule({ reg: 'open' }); assert.equal(A.p.start(() => []), true);
+});
+test('届いた規定は決まった値だけに直す。規定に合わない車は並べない', () => {
+  const w = world(), A = seat(w, 'oya', true), B = seat(w, 'b', false, encode({ ...DEFAULT, motor: 5 })); go(w, [A, B]); B.p.ready(true); A.p.rule({ c: COURSES[0], cpu: false, reg: { id: 'own', yen: 3500, mot: 1, rol: 7, x: 1, name: '<b>' } }); go(w, [A, B]);
+  const v = B.p.view(); assert.deepEqual([v.reg.yen, v.reg.mot, v.reg.rol, v.reg.x, v.reg.name], [3500, 1, 0, undefined, '自分で決めた規定']); assert.equal(v.me.bad[0][0], 'motor'); assert.equal(A.p.start(() => []), false); B.p.car(encode({ ...DEFAULT, motor: 1 })); B.p.ready(true); assert.equal(A.p.start(() => []), true);
+  let ask; A.p.rule({ ph: 'lobby', cpu: true, reg: 'm0' }); B.p.ready(true); A.p.start((n, r) => { ask = [n, r.id]; return []; }); assert.deepEqual(ask, [4, 'm0']);
 });
 test('5レーンでも、全コースがぶつからずにつながり、5周で全員が全レーンを走る', () => { for (const c of COURSES) { assert.ok(inspect(c.code, 5).ok, c.name); const t = buildTrack(c.code, 5); assert.ok(t.lcs % 5, c.name); let a = 0; const seen = new Set(); for (let i = 0; i < 5; i++) { seen.add(a); a = t.slots[a]; } assert.equal(seen.size, 5); } });
 test('作り直した計算が、もとの計算と合う', () => { for (let i = 0; i < 4000; i++) { const x = (i - 2000) / 90, y = Math.sin(i) * 9; for (const [a, b] of [[N.sin(x), Math.sin(x)], [N.cos(x), Math.cos(x)], [N.exp(x / 4), Math.exp(x / 4)], [N.atan2(y, x), Math.atan2(y, x)]]) assert.ok(Math.abs(a - b) <= 1e-14 * Math.max(1, Math.abs(b)), `${x} ${a} ${b}`); } });

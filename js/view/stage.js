@@ -108,7 +108,7 @@ export class Stage {
       const m = this.cars[i], u = m.userData, a = this.race.acc; m.position.set(c.x[0] + c.v[0] * a, c.x[1] + c.v[1] * a, c.x[2] + c.v[2] * a); // 計算の刻みの端数ぶん先へ送る
       m.quaternion.set(c.q[0], c.q[1], c.q[2], c.q[3]);
       u.roll -= c.om * dt; for (const w of u.wheels) w.rotation.z = u.roll; for (const r of u.rollers) r.rotation.y += c.speed * dt * 60;
-      c.damp.forEach((d, j) => { if (u.weights[j]) u.weights[j].position.y = u.weights[j].userData.y + d.z * 1000; });
+      c.damp.forEach((d, j) => { const w = u.weights[j]; if (w) { if (w.userData.turn) w.rotation.z = d.z * 1000 * w.userData.turn; else w.position.y = w.userData.y + d.z * 1000; } }); for (const r of u.arms) r.h.position.z = r.z - Math.sign(r.z) * c.pts[r.i].g * 1000;
       { const t = this.track, k = c.ci * 3, U = tmp.set(t.U[k], t.U[k + 1], t.U[k + 2]), h = tmp2.copy(m.position).sub(tmp3.set(t.P[k], t.P[k + 1], t.P[k + 2])).dot(U), b = u.blob, o = c.out || h < -.02; const y = o ? m.position.y : h; if (o) U.set(0, 1, 0); b.position.copy(m.position).addScaledVector(U, .0016 - y); b.material.opacity = .8 * Math.max(0, 1 - Math.max(0, y - .02) / .16); b.visible = b.material.opacity > .02; tmp2.set(c.R[0], c.R[3], c.R[6]).addScaledVector(U, -(c.R[0] * U.x + c.R[3] * U.y + c.R[6] * U.z)); if (tmp2.lengthSq() > .05) { tmp2.normalize(); tmp3.crossVectors(tmp2, U).normalize(); b.quaternion.setFromRotationMatrix(MM.makeBasis(tmp2, U, tmp3)); } }
     });
   }
@@ -138,7 +138,7 @@ export class Stage {
     this.cull(); C.position.copy(this.eye); C.lookAt(this.look); if (C.fov !== this.fov) { C.fov = this.fov; C.updateProjectionMatrix(); }
   }
   // 部品棚や表に出す小さな写真
-  static key(spec) { return [spec.cfg.body, spec.cfg.c1, spec.cfg.c2, spec.cfg.c3, spec.cfg.pat, spec.cfg.fin, spec.cfg.num, spec.cfg.tire, spec.cfg.comp, spec.cfg.fr, spec.cfg.rr, spec.cfg.rh, spec.cfg.chassis, spec.cfg.rim, spec.cfg.stay, spec.cfg.resin].join(); }
+  static key(spec) { return [spec.cfg.body, spec.cfg.c1, spec.cfg.c2, spec.cfg.c3, spec.cfg.pat, spec.cfg.fin, spec.cfg.num, spec.cfg.tire, spec.cfg.comp, spec.cfg.fr, spec.cfg.rr, spec.cfg.fu, spec.cfg.ru, spec.cfg.ms, spec.cfg.stab, spec.cfg.flap, spec.cfg.euro, spec.cfg.chassis, spec.cfg.rim, spec.cfg.stay, spec.cfg.resin].join(); }
   async thumb(spec, w = 300, h = 190) {
     await loadBody(spec.parts.body.id);
     const s = new THREE.Scene(); s.environment = this.env('studio'); s.environmentIntensity = .6; s.add(new THREE.HemisphereLight('#fff', '#999', 1.2)); const l = new THREE.DirectionalLight('#fff', 2.2); l.position.set(.2, .5, .3); s.add(l); const c = buildCar(spec, false, 2); c.position.set(spec.cg[0] * .001, spec.cg[1] * .001, 0); s.add(c);
@@ -150,7 +150,7 @@ export class Stage {
   async partShot(slot, p, w = 192, h = 138) {
     const o = slot === 'chassis' ? this.chassisShot(p) : display(slot, p); if (!o) return null;
     const s = new THREE.Scene(); s.environment = this.env('studio'); s.environmentIntensity = .75; s.add(new THREE.HemisphereLight('#fff', '#aaa', 1.1)); const l = new THREE.DirectionalLight('#fff', 2.6); l.position.set(20, 60, 40); s.add(l, o);
-    const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new V3()), z = { motor: 44, gear: 40, bat: 62, tire: 74, comp: 42, fr: 46, rr: 46, fb: 60, rb: 60, damp: 50, chassis: 172, rim: 58, stay: 66, resin: 62, shaft: 58, axle: 30 }[slot], cam = new THREE.PerspectiveCamera(12, w / h, 1, 2000), D = z / (2 * Math.tan(Math.PI / 30)) / 1.25;
+    const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new V3()), z = { motor: 44, gear: 40, bat: 62, tire: 74, comp: 42, fr: 46, rr: 46, fb: 60, rb: 60, damp: 50, chassis: 172, rim: 58, stay: 66, resin: 62, shaft: 58, axle: 30, stab: 62, flap: 66, euro: 82 }[slot], cam = new THREE.PerspectiveCamera(12, w / h, 1, 2000), D = z / (2 * Math.tan(Math.PI / 30)) / 1.25;
     cam.position.copy(c).add((slot === 'chassis' ? new V3(.25, 1, .55) : new V3(.42, .5, .76)).normalize().multiplyScalar(D)); cam.lookAt(c); const u = await this.capture(s, cam, w, h); disposeCar(o); return u;
   }
   // 会場の箱がちょうど収まる距離と向き

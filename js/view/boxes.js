@@ -3,7 +3,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 import { TABLES, PAINTS, FINISH, assemble, sanitize } from '../data/parts.js';
 import { shell, paintTop } from './bodies.js';
 import { buildCar, disposeCar } from './carmesh.js';
-import { tex, lathe, mesh, group, poly, rod, rnd, slab, plastic, metal, rubber, paintMat, motor, gear, battery, wheel, roller, sponge, weight, pole, screw, chassisMesh, display, bake, stayPlate, shaftMesh, bearing, resinMat } from './partmesh.js';
+import { tex, lathe, mesh, group, poly, rod, rnd, slab, plastic, metal, rubber, paintMat, motor, gear, battery, wheel, roller, sponge, weight, pole, screw, chassisMesh, display, bake, stayPlate, shaftMesh, bearing, resinMat, stabHead, flapMesh, euroMesh } from './partmesh.js';
 
 const LOGO = '"Reggae One","Hiragino Kaku Gothic StdN",sans-serif', BIZ = '"BIZ UDPGothic",sans-serif';
 const drop = t => { t.userData.keep = 0; return t; };
@@ -129,6 +129,9 @@ export function contents(q, cfg) {
   if (s === 'fr') { const r = Math.min(9, p.d / 2 + 2); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) G.add(at(roller(p), a * r, 2, b * r - 8)); for (let i = 0; i < 4; i++) G.add(((o, x) => { o.rotation.z = Math.PI / 2; return at(o, 0, 1.6, x); })(screw(16), 14 + i * 5)); }
   if (s === 'fb') for (let i = 0; i < 3; i++) G.add(at(sponge(p, 46), (i - 1) * 13, 2, 0));
   if (s === 'damp') { const R = 4 + p.g * .16; for (const a of [-1, 1]) G.add(at(weight(R, 11, p.mat), a * (R + 2), 5.5, -10)); for (const a of [-1, 1]) { const o = pole(34); o.rotation.z = Math.PI / 2; G.add(at(o, 0, 2, a * 4 + 14)); } }
+  if (s === 'stab') p.at.forEach(([, y], i) => { for (const b of [-1, 1]) { const o = group(stabHead(p)); if (y > 20) o.add(at(pole(y - 9), 0, (9 - y) / 2, 0)); o.rotation.x = y > 20 ? Math.PI / 2 : 0; G.add(at(o, (i - (p.at.length - 1) / 2) * 24 + b * 6, y > 20 ? 4 : 3, y > 20 ? 14 : -22)); } });
+  if (s === 'flap') { G.add(p.k === 'b' ? display('flap', p) : at(flapMesh(p, { k: p.k, dir: 1, len: p.k === 'c' ? 100 : 36, z: p.k === 'c' ? 46 : 0 }), p.k === 'c' ? -50 : -18, 2, 0)); }
+  if (s === 'euro') for (let i = 0; i < (p.r ? 2 : 1); i++) { const o = euroMesh(p, 44, 1); G.add(at(o, i * 26 - (p.r ? 13 : 0), 3, 0)); }
   if (s === 'chassis') { const a = assemble(sanitize({ chassis: q.i })), o = chassisMesh(p, a.dim, TABLES.gear[a.cfg.gear]); o.scale.setScalar(.62); G.add(o); o.rotation.y = Math.PI / 2; }
   if (s === 'fin') { const m = sanitize({ ...cfg, fin: q.i, pat: q.i === 3 ? 1 : 0, c1: q.i === 2 || q.i === 10 ? 3 : q.i === 7 ? 17 : cfg?.c1 ?? 0 }), o = shell(m, TABLES.body[m.body].id, TABLES.body[m.body].name, 13, 40); o.scale.setScalar(.62); o.rotation.y = Math.PI / 2; G.add(o); }
   return G;
@@ -160,7 +163,7 @@ export function kitContents(kit, art) {
 // ---- 工具箱(部品ケース)。透明の身とふた、2段の皿。have(slot,i) が真の部品だけを入れる ----
 // 皿の仕切り: [slot, x, z, 幅, 奥行き, 1個ぶんの幅, 奥行き]。入りきらない数なら、並びをつめて少し縮める
 const TRAY = [
-  { y: 74, z: -46, h: 24, cells: [['fr', -73, 0, 140, 88, 31, 41], ['fb', 35, 0, 72, 88, 58, 26], ['damp', 107, 0, 68, 88, 25, 82]] },
+  { y: 74, z: -46, h: 24, cells: [['fr', -78, 0, 130, 88, 31, 41], ['fb', 18, 0, 58, 88, 58, 26], ['damp', 74, 0, 50, 88, 25, 82], ['stab', 122, 0, 40, 88, 20, 40]] },
   { y: 40, z: 30, h: 28, cells: [['motor', -84, 0, 118, 88, 29, 28], ['gear', 2, 0, 50, 88, 29, 21], ['bat', 56, 0, 54, 88, 54, 21], ['comp', 113, 0, 56, 88, 38, 17]] },
 ];
 const SIDE = [['rim', 98, -50, 88, 52, 30, 30], ['stay', 98, 5, 88, 52, 82, 10], ['shaft', 81, 55, 54, 38, 74, 5], ['axle', 126, 55, 30, 38, 20, 14]];
@@ -177,9 +180,9 @@ export function toolCase(have, cars) {
   // 皿と中身
   const cells = [], trays = TRAY.map(t => {
     const T = new THREE.Group(), Wt = 286, Dt = 92; T.add(mesh(slab(Wt, Dt, 2, 4), blue, 0, 1, 0)); wall(T, Wt, Dt, t.h, 1, blue, 2.2); wall(T, Wt + 4, Dt + 4, 2.4, t.h - 1, blue, 4); for (let i = 0; i < 30; i++) T.add(mesh(new THREE.BoxGeometry(Wt - 8, .5, .6), blue, 0, 2.2, (i - 14.5) * 2.9)); let x0 = -Wt / 2;
-    t.cells.forEach(([slot, x, z, w, d, cw, cd], i) => { if (i) T.add(mesh(slab(1.8, Dt - 3, t.h - 3, .6), blue, x - w / 2 - 1, t.h / 2, 0)); const C = new THREE.Group(); C.position.set(x, 2.4, z); T.add(C); const list = TABLES[slot].map((p, k) => k).filter(k => !(slot === 'fb' || slot === 'damp') || k), lay = layCells(list.length, w, d, cw, cd); list.forEach((k, j) => { if (!have(slot, k)) return; const p = TABLES[slot][k], [sc, PX, PZ] = lay(j), X = 0, Z = 0, CC = C, Cq = new THREE.Group(); Cq.position.set(PX, 0, PZ); Cq.scale.setScalar(sc); CC.add(Cq); let o;
+    t.cells.forEach(([slot, x, z, w, d, cw, cd], i) => { if (i) T.add(mesh(slab(1.8, Dt - 3, t.h - 3, .6), blue, x - w / 2 - 1, t.h / 2, 0)); const C = new THREE.Group(); C.position.set(x, 2.4, z); T.add(C); const list = TABLES[slot].map((p, k) => k).filter(k => !/^(fb|damp|stab)$/.test(slot) || k), lay = layCells(list.length, w, d, cw, cd); list.forEach((k, j) => { if (!have(slot, k)) return; const p = TABLES[slot][k], [sc, PX, PZ] = lay(j), X = 0, Z = 0, CC = C, Cq = new THREE.Group(); Cq.position.set(PX, 0, PZ); Cq.scale.setScalar(sc); CC.add(Cq); let o;
       if (slot === 'motor') { o = motor(p); o.rotation.y = Math.PI / 2; o.scale.setScalar(.84); at(o, X, 8, Z); o.rotation.y = Math.PI / 2 + .08; } if (slot === 'gear') { o = group(at(flat(gear(p.a[1], p.col[1])), 0, 2, 0), at(flat(gear(p.a[0], p.col[0], 4)), 3, 6, 3)); at(o, X, 1, Z); o.scale.setScalar(.82); } if (slot === 'bat') { o = at(battery(p), X, 7, Z - 5); const q = at(battery(p), X, 7, Z + 5.5); q.scale.setScalar(.72); o.scale.setScalar(.72); Cq.add(q); }
-      if (slot === 'comp') { const T3 = { d: 26, w: 10 }; o = group(...[-1, 1].map(s => at(tyre(T3, p), s * 9.5, 5, 0))); o.scale.setScalar(.66); at(o, X, 0, Z); } if (slot === 'fr') { o = group(at(roller(p), -p.d * .36, 2, -4), at(roller(p), p.d * .36, 5.5, 3)); at(o, X, 0, Z); } if (slot === 'fb') { o = group(...[0, 1].map(e => at(sponge(p, 46), 0, 2 + e * 5, e * 2))); o.rotation.y = Math.PI / 2; at(o, X, 0, Z); } if (slot === 'damp') { o = group(...[0, 1].map(e => at(weight(4 + p.g * .16, 11, p.mat), 0, 5.5, e * 16 - 26))); const s = pole(34); s.rotation.x = Math.PI / 2; at(s, 0, 2, 22); o.add(s); at(o, X, 0, Z); }
+      if (slot === 'comp') { const T3 = { d: 26, w: 10 }; o = group(...[-1, 1].map(s => at(tyre(T3, p), s * 9.5, 5, 0))); o.scale.setScalar(.66); at(o, X, 0, Z); } if (slot === 'fr') { o = group(at(roller(p), -p.d * .36, 2, -4), at(roller(p), p.d * .36, 5.5, 3)); at(o, X, 0, Z); } if (slot === 'fb') { o = group(...[0, 1].map(e => at(sponge(p, 46), 0, 2 + e * 5, e * 2))); o.rotation.y = Math.PI / 2; at(o, X, 0, Z); } if (slot === 'stab') { o = group(at(stabHead(p), 0, 4, -10), at(stabHead(p), 0, 4, 10)); at(o, X, 0, Z); } if (slot === 'damp') { o = group(...[0, 1].map(e => at(weight(4 + p.g * .16, 11, p.mat), 0, 5.5, e * 16 - 26))); const s = pole(34); s.rotation.x = Math.PI / 2; at(s, 0, 2, 22); o.add(s); at(o, X, 0, Z); }
       Cq.add(o); }); cells.push({ slot, C, w, d, T }); }); G.add(T); return T; });
   // 皿を支える腕
   const arms = []; for (const s of [1, -1]) for (const [i, z] of [[0, -30], [0, 14], [1, -26], [1, 22]]) { const a = mesh(slab(7, 3, 1, 1.4), blue); G.add(a); arms.push([a, i, z, s]); }

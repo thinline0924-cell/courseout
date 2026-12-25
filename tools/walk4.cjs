@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
   const rest = f => p.waitForFunction(f, null, { timeout: 25000 }), say = (q, m) => { if (!q) { console.log(kind, 'NG', m); process.exitCode = 1; } };
   await p.goto('http://localhost:8123/'); await p.waitForSelector('.tile', { timeout: 30000 }); await p.waitForFunction(() => !document.querySelector('.cars img[data-car]'), null, { timeout: 20000 }).catch(() => { }); await shot('garage');
   await p.evaluate(() => { document.querySelector('#main').scrollTop = 330; }); await p.waitForTimeout(400); await shot('garage2');
-  await tap('[data-a=apart]'); await rest(() => G().wide === 1 && !G().busy); await p.waitForTimeout(200); await shot('apart'); say((await p.evaluate(() => G().off.length)) === 14, '全部は外れていない');
+  await tap('[data-a=apart]'); await rest(() => G().wide === 1 && !G().busy); await p.waitForTimeout(200); await shot('apart'); say((await p.evaluate(() => G().off.length)) === 20, '全部は外れていない');
   await tap('#tags [data-v=motor]'); await shot('motor'); await tap('.pick[data-i="1"]'); await p.waitForTimeout(150); await shot('motor2'); await rest(() => !G().busy); await p.waitForTimeout(300); await shot('motor3'); say((await p.evaluate(() => G().car.motor)) === 1, 'モーターが替わらない');
   await tap('[data-a=back]'); await p.waitForTimeout(500); await tap('[data-a=close2]'); await rest(() => !G().busy && G().wide === 0); await shot('built'); say(!(await p.evaluate(() => G().off.length)), '組み上がらない');
   await tap('.tile[data-v=fr]'); await rest(() => !G().busy && G().wide === 1); await shot('roller'); await tap('[data-a=back]'); await rest(() => !G().busy && G().wide === 0);

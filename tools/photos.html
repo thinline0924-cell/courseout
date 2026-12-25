@@ -3,7 +3,7 @@
 import { Stage } from '../js/view/stage.js'; import { TABLES, DEFAULT, sanitize } from '../js/data/parts.js'; import { KITS, PACKS } from '../js/data/shop.js'; import { boxArt } from '../js/view/boxes.js'; import { loadAll } from '../js/view/bodies.js';
 await Promise.all(['30px "Reggae One"', '700 30px "BIZ UDPGothic"', '16px "BIZ UDPGothic"'].map(f => document.fonts.load(f, '雷轟7'))); await loadAll(); const S = new Stage(c); S.size(300, 200); const cfg = sanitize({ ...DEFAULT, c1: 3, c2: 0, c3: 0 });
 const L = [...KITS, ...PACKS].map(q => [q.id, () => S.shelfShot(q, q.kind === 'kit' ? cfg : { ...cfg, ...(q.slot === 'fin' ? { body: q.i * 5 % 18, c1: q.i * 3 % 11 } : {}) })]);
-for (const [k, n] of Object.entries({ chassis: 0, motor: 0, gear: 0, bat: 0, tire: 0, comp: 0, rim: 0, stay: 0, resin: 0, shaft: 0, axle: 0, fr: 'roller', fb: 'brake', damp: 0 })) for (const p of TABLES[k]) L.push([(n || k) + '-' + p.id, () => S.partShot(k, p)]);
+for (const [k, n] of Object.entries({ chassis: 0, motor: 0, gear: 0, bat: 0, tire: 0, comp: 0, rim: 0, stay: 0, resin: 0, shaft: 0, axle: 0, fr: 'roller', fb: 'brake', damp: 0, stab: 0, flap: 0, euro: 0 })) for (const p of TABLES[k]) L.push([(n || k) + '-' + p.id, () => S.partShot(k, p)]);
 for (const k of KITS) L.push(['art-' + k.id, () => boxArt(S, k).image]);
 window.names = L.map(l => l[0]); window.take = async i => { const v = await L[i][1](); return v && v.toDataURL('image/webp', .84); }; document.title = 'ready';
 </script>

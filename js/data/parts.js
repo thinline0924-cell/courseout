@@ -67,6 +67,12 @@ export const MOTORS = [
   mo('rv2', '回転型・改', 14700, 1.4, 7.4, '#49b3d6', '強化型の手前まで回る。出だしは弱い。', { two: [14700, 1.4, 7.4], can: '#e2ded2' }),
   mo('bl2', '中庸型・改', 14300, 1.6, 8.9, '#6a3a96', '扱いやすさのまま、一段速い。', { two: [14300, 1.6, 8.9], can: '#e2ded2' }),
   mo('hd1', '強化・初代', 15800, 1.4, 10.1, '#1749a0', '万能より少しおとなしい。飛びにくい。', { two: [15800, 1.4, 10.1], can: '#d8b13a' }),
+  mo('ss', '標準130・長持ち', 9800, 1.2, 5.6, '#9fd3ee', '回転は控えめで、少しだけ力がある。', { two: [9800, 1.2, 5.6] }),
+  mo('tq3', 'トルク型・極', 13200, 2.0, 11.4, '#a8481c', '中堅でいちばん力がある。重い車と急坂に。', { two: [13200, 2.0, 11.4], can: '#c9ccd0' }),
+  mo('rv3', '回転型・極', 15400, 1.3, 7.2, '#1d3f8f', '中堅でいちばん回る。上りでは大きく失速する。', { two: [15400, 1.3, 7.2], can: '#c9ccd0' }),
+  mo('hd2', '強化・万能改', 18300, 1.5, 12.2, '#8c1a3c', '万能を一段まわしたもの。', { two: [18300, 1.5, 12.2], can: '#d8b13a' }),
+  mo('ld2', '強化・軽量巻き', 16400, 1.2, 8.8, '#f4a3c0', '本体が1g軽い。力より軽さ。', { g: 16, two: [16400, 1.2, 8.8] }),
+  mo('md2', '強化・荒馬', 18800, 1.5, 12.8, '#1c8a5c', '両軸シャーシ用。早馬より力がある。', { g: 18, only2: 1, lab: '#f2f2ec', two: [18800, 1.5, 12.8] }),
 ];
 // a: [ピニオン側, 相手] の歯数(絵に使う)、col: [カウンター, スパー] の色
 export const GEARS = [
@@ -94,6 +100,9 @@ export const BATTERIES = [
   { id: 'nl', name: 'ニッケル水素・軽量', v: 2.55, peak: 0.13, drop: 0.55, ri: 0.085, g: 19, col: ['#1c8a4c', '#f3f3ef'], note: '容量を減らして軽くした。後半で落ちる。' },
   { id: 'nc', name: 'ニッカド', v: 2.52, peak: 0.24, drop: 1.0, ri: 0.04, g: 22, col: ['#1d6fc0', '#f6c915'], note: '昔の充電池。最初の一瞬がとても強い。' },
   { id: 'lt', name: 'リチウム乾電池', v: 3.1, peak: 0.1, drop: 0.45, ri: 0.16, g: 15, col: ['#a9adb3', '#17181c'], note: 'いちばん軽くて電圧も高い。強いモーターでは電圧が下がる。' },
+  { id: 'al2', name: 'アルカリ・長持ち', v: 2.88, peak: 0.08, drop: 0.45, ri: 0.2, g: 24, col: ['#2f8f9a', '#d9b24a'], note: 'へたりにくい乾電池。少し重い。' },
+  { id: 'nh2', name: 'ニッケル水素・大容量', v: 2.55, peak: 0.1, drop: 0.2, ri: 0.085, g: 29, col: ['#17181c', '#1c8a4c'], note: '最後まで電圧が変わらない。いちばん重い。' },
+  { id: 'np2', name: 'ニッケル水素・競技用', v: 2.66, peak: 0.24, drop: 1.05, ri: 0.036, g: 26, col: ['#d7261e', '#f6c915'], note: '電流がいちばん取れる。長いコースでは後半に落ちる。' },
 ];
 export const TIRES = [
   { id: 't24', name: '小径 24mm', d: 24, w: 10, g: 2.9, note: '加速がいい。重心も低い。' },
@@ -108,6 +117,11 @@ export const TIRES = [
   { id: 't28w', name: '中径幅広 28mm', d: 28, w: 14, g: 4.6, note: '幅14mmの中間サイズ。' },
   { id: 't30k', name: '中径ブロック 30mm', d: 30, w: 12, g: 4.6, tr: 'block', mx: 1.12, cx: 1.25, note: '深い溝の角ばったゴム。食いつくが転がりは重い。' },
   { id: 't33', name: '大径 33mm', d: 33, w: 10, g: 4.4, note: '超大径の一つ手前。' },
+  { id: 't23', name: '極小径 23mm', d: 23, w: 9, g: 2.5, note: '重心がいちばん低い。最高速は伸びない。' },
+  { id: 't27', name: '小径 27mm 丸断面', d: 27, w: 11, g: 3.3, tr: 'round', mx: .9, cx: .87, note: '26mmと28mmの間。角を落としてある。' },
+  { id: 't29n', name: '中径細身 29mm', d: 29, w: 8, g: 3.0, note: '細くて軽い中径。' },
+  { id: 't31', name: '大径 31mm', d: 31, w: 10, g: 4.0, note: '普通の幅の大径。' },
+  { id: 't34r', name: '大径丸断面 34mm', d: 34, w: 11, g: 4.7, tr: 'round', mx: .92, cx: .9, note: '背は高いが、角が引っかかりにくい。' },
 ];
 // ホイールの型と材質。g は1本の増減、k は固さ(着地の衝撃をどれだけ逃がすか)
 export const RIMS = [
@@ -120,6 +134,12 @@ export const RIMS = [
   { id: 'star', name: '五角星 メッキ', g: .1, k: 1, mat: 'chrome', note: '見た目のためのメッキ。性能は付属とほぼ同じ。' },
   { id: 'neon', name: '八本 蛍光樹脂', g: 0, k: 1, mat: 'neon', note: '明るく光って見える色。性能は付属と同じ。' },
   { id: 'gold', name: '網目 金メッキ', g: .2, k: .9, mat: 'gold', note: '金色の網目。わずかに重い。' },
+  { id: 'spin', name: '十二本 細スポーク', g: -.2, k: .97, mat: 'abs', note: '細い骨が十二本。少し軽い。' },
+  { id: 'fan', name: '送風型 七枚羽根', g: .1, k: 1.02, mat: 'abs', note: '羽根の形の骨。見た目が勝負。' },
+  { id: 'cmesh', name: '網目 炭素入り樹脂', g: -.35, k: 1.1, mat: 'cfrp', note: '軽くて固い網目。跳ねやすい。' },
+  { id: 'adish', name: '皿形 アルミ', g: 1.7, k: 1.18, mat: 'alu', note: '五本アルミより少し軽い。' },
+  { id: 'pdish', name: '皿形 やわらかポリカ', g: .3, k: .8, mat: 'pc', note: 'いちばんしなる。着地がおとなしい。' },
+  { id: 'cstar', name: '四本 メッキ', g: .1, k: 1, mat: 'chrome', note: '太い骨が四本。性能は付属とほぼ同じ。' },
 ];
 export const COMPOUNDS = [
   { id: 'soft', name: 'ソフト', mu: 1.25, crr: 0.034, k: 2600, rebound: 0.5, col: '#e8b43a', note: 'よく食いつく。コーナーで自分が抵抗になる。' },
@@ -131,6 +151,9 @@ export const COMPOUNDS = [
   { id: 'lf', name: '低摩擦', mu: 0.5, crr: 0.014, k: 6000, rebound: 0.44, col: '#8a4bb0', note: 'いちばん滑る。強いモーターの出だしは空転する。' },
   { id: 'sil', name: 'シリコン', mu: 1.36, crr: 0.043, k: 2200, rebound: 0.6, col: '#cfe4ea', note: '半透明のゴム。食いつきはスポンジに近い。' },
   { id: 'hsp', name: '固めスポンジ', mu: 1.12, crr: 0.038, k: 2300, rebound: 0.62, col: '#d8586a', note: 'スポンジより軽く転がる。' },
+  { id: 'xs', name: 'スーパーソフト', mu: 1.4, crr: 0.04, k: 2200, rebound: 0.55, col: '#f08a4a', note: 'ソフトよりさらに食いつく。' },
+  { id: 'shsp', name: '低反発スポンジ', mu: 1.3, crr: 0.047, k: 1400, rebound: 0.95, col: '#6a5a8c', note: '着地でほとんど跳ね返らない。転がりは重い。' },
+  { id: 'xlf', name: '超低摩擦 樹脂', mu: 0.42, crr: 0.012, k: 7000, rebound: 0.46, col: '#e8f0e0', note: 'ほぼ樹脂。止まった所からは、なかなか進まない。' },
 ];
 export const ROLLERS = [
   { id: 'p11', name: '11mm プラ', d: 11, mu: 0.24, crr: 0.115, g: 0.5, k: 7000, col: '#d7261e', note: '付属品。軽いが軸受けがなく回りが渋い。' },
@@ -150,6 +173,15 @@ export const ROLLERS = [
   { id: 'a13d', name: '13mm 二段アルミ', d: 13, mu: 0.31, crr: 0.03, g: 3.1, k: 11000, col: '#c5281f', note: '上下二か所で壁に当たる。食いつきは少し上。' },
   { id: 'a15', name: '15mm アルミベアリング', d: 15, mu: 0.28, crr: 0.024, g: 3.0, k: 11000, col: '#1c8a4c', note: '13mmと17mmの間。' },
   { id: 'r17', name: '17mm ゴムリング付', d: 17, mu: 0.48, crr: 0.066, g: 3.0, k: 5400, col: '#26262a', note: '押さえが強い。19mmより軽い。' },
+  { id: 'p9', name: '9mm プラ', d: 9, mu: 0.24, crr: 0.125, g: 0.4, k: 7000, col: '#1c8a4c', note: 'いちばん軽い。回りは渋い。' },
+  { id: 'p19', name: '19mm プラ', d: 19, mu: 0.22, crr: 0.09, g: 1.3, k: 6200, col: '#f6c915', note: '大きいのに軽い。' },
+  { id: 'p13s', name: '13mm 二段プラ', d: 13, mu: 0.2, crr: 0.082, g: 1.0, k: 7400, col: '#17181c', note: '背の高いローラー。傾いても壁から外れにくい。' },
+  { id: 'a12', name: '12mm アルミ細溝', d: 12, mu: 0.29, crr: 0.029, g: 2.1, k: 11000, col: '#e66f9c', note: '11mmと13mmの間。' },
+  { id: 'a13t', name: '13mm テーパーアルミ', d: 13, mu: 0.22, crr: 0.027, g: 2.3, k: 11000, col: '#49b3d6', note: '斜めに削ってあり、壁に引っかかりにくい。' },
+  { id: 'a16', name: '16mm アルミ肉抜き', d: 16, mu: 0.28, crr: 0.023, g: 2.7, k: 10500, col: '#e8762c', note: '15mmより軽い大きめ。' },
+  { id: 'a19l', name: '19mm アルミ肉抜き', d: 19, mu: 0.28, crr: 0.02, g: 3.7, k: 10500, col: '#6a3a96', note: '回転抵抗がいちばん小さい。先端は重い。' },
+  { id: 'at13', name: '13mm チタン', d: 13, mu: 0.25, crr: 0.028, g: 1.8, k: 12000, col: '#8fa0b8', note: '13mmの金属でいちばん軽い。' },
+  { id: 'r11', name: '11mm ゴムリング付', d: 11, mu: 0.52, crr: 0.1, g: 1.6, k: 5000, col: '#26262a', note: '小さなゴム。食いつきは最大、遅さも最大。' },
 ];
 export const BRAKES = [
   { id: 'none', name: 'なし', mu: 0, g: 0, col: '#ffffff', note: '坂で減速しない。' },
@@ -160,6 +192,10 @@ export const BRAKES = [
   { id: 'blu', name: '青スポンジ', mu: 0.4, g: 1.0, col: '#2f6fd0', note: '黒と赤の間。' },
   { id: 'wht', name: '白スポンジ(固め)', mu: 0.68, g: 1.1, col: '#efece2', note: '赤と灰の間。' },
   { id: 'rub', name: 'ゴム板', mu: 1.02, g: 1.9, col: '#26272b', look: 'plain', note: 'いちばん効く。速すぎる車の最後の手段。' },
+  { id: 'org', name: '橙スポンジ', mu: 0.6, g: 1.0, col: '#ef7d22', note: '赤より少し強い。' },
+  { id: 'grn', name: '緑スポンジ', mu: 0.34, g: 0.9, col: '#2f9a55', note: '黒と青の間。' },
+  { id: 'cop', name: '銅板', mu: 0.24, g: 2.6, col: '#b8693a', look: 'plain', note: 'すべる金属板。低い所の重りをかねる。' },
+  { id: 'fel', name: 'フェルト', mu: 0.46, g: 0.6, col: '#d8cfb8', look: 'plain', note: 'いちばん軽い。効きは中くらい。' },
 ];
 export const DAMPERS = [
   { id: 'none', name: 'なし', g: 0, note: '軽い。' },
@@ -170,6 +206,12 @@ export const DAMPERS = [
   { id: 'b7', name: '細身 真ちゅう 7g', g: 7, mat: 'brass', note: '小さい直径で重さをかせぐ。' },
   { id: 'h11', name: '六角 鋼 11g', g: 11, mat: 'hex', note: '中と大の間。' },
   { id: 'w18', name: '特大 タングステン 18g', g: 18, mat: 'dark', note: 'いちばん重い。遅くなるのを覚悟で。' },
+  { id: 'bl6', name: '首振り ボールリンク 6g', g: 6, mat: 'alu', c: 3.4, note: '玉の軸で首も振る。跳ね返りを消す力が少し強い。' },
+  { id: 'bl12', name: '首振り ボールリンク 12g', g: 12, mat: 'brass', c: 3.6, note: '重い首振り。着地がよく決まる。' },
+  { id: 'cu8', name: '銅 8g', g: 8, mat: 'cop', note: '中より少し軽い。' },
+  { id: 'sq10', name: '角形 鋼 10g', g: 10, mat: 'hex', st: 18, note: '動く幅が18mm。高いジャンプ向き。' },
+  { id: 'sp9', name: 'ばね入り 9g', g: 9, ks: 14, note: 'ばねで下へ押してある。小さな段差にも反応する。' },
+  { id: 'w24', name: '超重量 タングステン 24g', g: 24, mat: 'dark', note: 'とにかく落ち着かせたいときに。' },
 ];
 // 前後の腕に重ねる補強板。g は前後2枚の重さ、k は壁に当たったときの固さ
 export const STAYS = [
@@ -180,6 +222,10 @@ export const STAYS = [
   { id: 'pc', name: 'ポリカ板', g: 2.6, k: .78, note: 'しなって、当たりをやわらげる。' },
   { id: 'sus', name: 'ステンレス板', g: 7.8, k: 1.6, note: '重い。重心を下げたいときに。' },
   { id: 'col', name: '色つきFRP 赤', g: 3.4, k: 1.15, note: 'ガラス繊維板の赤いもの。効きは同じ。' },
+  { id: 'cfrp3', name: '炭素繊維板 3mm厚', g: 4.2, k: 1.55, note: 'ほとんどしならない。両端が少し重い。' },
+  { id: 'cfl', name: '炭素繊維板 肉抜き', g: 1.6, k: 1.2, note: 'いちばん軽い板。' },
+  { id: 'colb', name: '色つきFRP 青', g: 3.4, k: 1.15, note: 'ガラス繊維板の青いもの。効きは同じ。' },
+  { id: 'brs', name: '真ちゅう板', g: 9.4, k: 1.45, note: '低い所に積む重り。' },
 ];
 // シャーシを成形する樹脂。m は重さの倍率、e は駆動の効率の増減(ねじれないほどギヤのかみ合いがずれない)
 export const RESINS = [
@@ -195,6 +241,12 @@ export const RESINS = [
   { id: 'neg', name: '蛍光ABS 緑', m: 1, e: 0, col: ['#7be021', '#1c1d20'], glow: .35, note: '目立つ色。性能は標準と同じ。' },
   { id: 'lum', name: '蓄光ABS', m: 1.02, e: 0, col: ['#d6efc0', '#d6efc0'], glow: .3, note: '暗い会場でうっすら光る。' },
   { id: 'lit', name: '軽量発泡ABS', m: .9, e: -.018, col: ['#d9d3c2', '#8a8576'], rough: .85, note: '軽いが、ねじれて駆動の無駄が増える。' },
+  { id: 'pck', name: 'ポリカABS 黄', m: 1.03, e: .006, col: ['#f0c419', '#1c1d20'], note: '赤と同じ材料の色ちがい。' },
+  { id: 'pcg', name: 'ポリカABS 緑', m: 1.03, e: .006, col: ['#1c8a4c', '#1c1d20'], note: '赤と同じ材料の色ちがい。' },
+  { id: 'cfs', name: 'カーボン強化 銀', m: 1.04, e: .016, col: ['#8b9097', '#1a1b1e'], rough: .6, note: '黒と同じ固さの色ちがい。' },
+  { id: 'clb', name: '透明ポリカ 青', m: 1.05, e: -.006, col: ['#2f6fd0', '#2f6fd0'], op: .5, note: '青く透ける。すこし柔らかい。' },
+  { id: 'clr2', name: '透明ポリカ 赤', m: 1.05, e: -.006, col: ['#d7261e', '#d7261e'], op: .5, note: '赤く透ける。すこし柔らかい。' },
+  { id: 'nep', name: '蛍光ABS 桃', m: 1, e: 0, col: ['#ff4f9a', '#1c1d20'], glow: .35, note: '目立つ色。性能は標準と同じ。' },
 ];
 // 車軸。g は前後2本の増減、l は回転の抵抗の倍率
 export const SHAFTS = [
@@ -203,12 +255,58 @@ export const SHAFTS = [
   { id: 'sus', name: '中空ステンレス', g: -.9, l: .95, col: '#e2e5e8', note: '中が空洞で軽い。' },
   { id: 'ti', name: 'チタン', g: -.7, l: .92, col: '#8088a8', note: '軽くて曲がらない。' },
   { id: 'bk', name: '黒染め鋼', g: .1, l: .9, col: '#26282c', note: '表面がなめらか。回りがいちばん軽い。' },
+  { id: 'cbn', name: '炭素繊維', g: -1.2, l: .97, col: '#1f2125', note: 'いちばん軽い。わずかにしなる。' },
+  { id: 'gld', name: '窒化チタン処理 金', g: 0, l: .88, col: '#d9ac3c', note: '固い膜つき。抵抗がいちばん小さい。' },
+  { id: 'tun', name: 'タングステン鋼', g: 1.4, l: .91, col: '#5a6068', note: '重い。いちばん低い所の重りになる。' },
 ];
 export const AXLES = [
   { id: 'pl', name: '樹脂', g: 0, l: 1, col: '#e9e6da', note: '付属の軸受け。' },
   { id: 'cu', name: '含油青銅', g: .8, l: .9, col: '#c98a4b', note: '油がしみこんだ金属。樹脂より少し軽く回る。' },
   { id: 'bb', name: '丸穴ベアリング', g: 1.2, l: .72, col: '#cfd3d8', note: '玉が入っていて軽く回る。' },
   { id: 'hx', name: '六角穴ベアリング', g: 1.5, l: .66, col: '#8f959c', note: '軸がすべらない。抵抗がいちばん小さい。' },
+  { id: 'pom', name: '低摩擦樹脂', g: -.1, l: .94, col: '#f6f4ea', note: '付属と同じ軽さで、少し軽く回る。' },
+  { id: 'cer', name: 'セラミック玉ベアリング', g: 1.1, l: .6, col: '#eef0f2', note: '玉が焼き物。抵抗がいちばん小さい。' },
+];
+// 二段目・側面のローラー。0 は付けない。あとは ROLLERS と同じ並び(番号は1つずれる)
+export const EXTRA = [{ id: 'none', name: 'なし', g: 0, note: '付けない。' }, ...ROLLERS];
+// スタビライザー。壁の内側に沿わせた、回らない(または回る)頭。車が傾いたときだけ壁に触れて、乗り上げを止める
+// at: 付ける所 [前f・横m・後r, 高さ mm, 壁までの余裕 mm]
+export const STABS = [
+  { id: 'none', name: 'なし', g: 0, at: [], note: '付けない。' },
+  { id: 'fh', name: '前スタビヘッド 樹脂', g: 1.2, mu: .16, crr: .1, d: 7, col: '#d7261e', at: [['f', 42, 2.6]], note: '前の上側に丸い頭。頭が浮いても壁を越えにくい。' },
+  { id: 'fp', name: '前スタビポール 金属', g: 2.8, mu: .24, crr: .13, d: 5, col: '#cfd3d8', at: [['f', 45, 2.2]], note: '長い金属の棒。いちばん高い所で受ける。' },
+  { id: 'us', name: 'アンダースタビ 前', g: 1.4, mu: .22, crr: .1, d: 7, col: '#1749a0', at: [['f', 7, 1]], note: 'ローラーの下に付ける。前が浮いても、壁の中に残って引き戻す。' },
+  { id: 'sd', name: 'サイドスタビ', g: 1.8, mu: .22, crr: .1, d: 8, col: '#f6c915', at: [['m', 24, 2]], note: '車体の横。コーナーで横に倒れるのを止める。' },
+  { id: 'rh', name: '後ろスタビヘッド', g: 1.2, mu: .16, crr: .1, d: 7, col: '#1c8a4c', at: [['r', 42, 2.2]], note: '後ろの上側。着地でおしりが振れても残る。' },
+  { id: 'fr', name: '前後スタビヘッド', g: 2.4, mu: .16, crr: .1, d: 7, col: '#17181c', at: [['f', 42, 2.6], ['r', 42, 2.2]], note: '前と後ろの上側。くせのない組み合わせ。' },
+  { id: 'uu', name: 'アンダースタビ 前後', g: 2.8, mu: .22, crr: .1, d: 7, col: '#6a3a96', at: [['f', 7, 1], ['r', 7, 1]], note: '前後の下側。重心も少し下がる。' },
+  { id: 'bh', name: 'ベアリングスタビ 前', g: 3.6, mu: .22, crr: .035, d: 9, col: '#3b78c9', at: [['f', 43, .6]], note: '頭が回る。壁に触れても遅くなりにくい。重い。' },
+  { id: 'all', name: '全部入り 上下前後', g: 5.4, mu: .16, crr: .1, d: 7, col: '#e8762c', at: [['f', 43, 2.6], ['f', 7, 1], ['r', 43, 2.2], ['r', 7, 1]], note: '落ちないことだけを考えた。重い。' },
+];
+// 板やボディを丁番で動かす制振。着地のあとに遅れて車体を叩き、跳ね返りを打ち消す
+// k: 形 c=後ろから両脇へ伸びる板 l=前で揺れる板 h=後ろの低い板 b=ボディごと。st 動く幅mm ks ばね cs ねばり
+export const FLAPS = [
+  { id: 'none', name: 'なし', g: 0, note: '付けない。' },
+  { id: 'cat', name: 'キャッチャーダンパー', k: 'c', g: 5, st: 16, cs: .03, col: '#a4c0d0', note: '景品の入れ物のような、しなる透明板。両脇で跳ねを叩く。' },
+  { id: 'cat2', name: 'キャッチャーダンパー 厚板', k: 'c', g: 8, st: 14, cs: .03, col: '#6fa6d6', note: '厚い板。重いぶんよく効く。' },
+  { id: 'cat3', name: 'キャッチャーダンパー 重り付', k: 'c', g: 13, st: 16, cs: .03, col: '#a4c0d0', wt: 1, note: '板の先に真ちゅうの重り。大きいジャンプ向き。' },
+  { id: 'lan', name: '提灯', k: 'l', g: 4, st: 18, cs: .02, col: '#adbfca', note: '前の板が揺れて、着地で頭を押さえる。鼻先が重くなるので、前のめりに落ちるコースには向かない。' },
+  { id: 'lan2', name: '提灯 重り付', k: 'l', g: 7, st: 18, cs: .02, col: '#f1b9b4', wt: 1, note: '前にはっきり重りがかかる。後ろの重い車向き。軽い車だと頭から落ちる。' },
+  { id: 'hik', name: '低い後ろ振り', k: 'h', g: 9, st: 14, cs: .03, col: '#3a3c40', wt: 1, note: '後ろの低い所で揺れる。重心が上がらない。' },
+  { id: 'hiks', name: '低い後ろ振り ばね入り', k: 'h', g: 9, st: 12, ks: 16, cs: .04, col: '#c5281f', wt: 1, note: 'ばねで戻りを早くした。続けて跳ねる所に強い。' },
+  { id: 'toh', name: 'ボディ振り', k: 'b', g: 1.6, st: 11, cs: .04, note: 'ボディを丁番で留め、ボディそのものを重りにする。重さがほとんど増えない。' },
+];
+// 可動式のローラー受け。壁に当たると、ばねに逆らって腕が逃げる。k ばね N/m、c ねばり、m 動く幅 mm、top 壁の上に乗ったときの当たりの柔らかさ
+const yk = (k, c, m, top = 1) => ({ k, c, m, top });
+export const EUROS = [
+  { id: 'none', name: '固定', g: 0, note: 'ローラーは動かない。いちばん軽い。' },
+  { id: 'at', name: 'ATバンパー 前', g: 3.2, look: 'at', f: yk(5200, 26, 2.4, .3), col: '#17181c', note: '前の板が軸で首を振る。壁の上に乗っても、いなして戻る。' },
+  { id: 'at2', name: 'ATバンパー 前後', g: 6.2, look: 'at', f: yk(5200, 26, 2.4, .3), r: yk(5200, 26, 2.4, .3), col: '#17181c', note: '前後とも首を振る。' },
+  { id: 'slh', name: 'スライドダンパー 前 硬', g: 4.4, look: 'sl', f: yk(4200, 34, 3), col: '#c9ccd0', note: '板が横へすべって、当たりを受け流す。' },
+  { id: 'sls', name: 'スライドダンパー 前 柔', g: 4.4, look: 'sl', f: yk(1900, 34, 4), col: '#3b78c9', note: 'よく動く。コーナーの入口で少し遅くなる。' },
+  { id: 'slr', name: 'スライドダンパー 前後', g: 8.4, look: 'sl', f: yk(3000, 34, 3.5), r: yk(4200, 34, 3), col: '#d8b13a', note: '前後で受け流す。重い。' },
+  { id: 'eu', name: 'ユーロシステム 前', g: 3.8, look: 'eu', f: yk(3200, 20, 4.5, .55), col: '#1749a0', note: '左右の腕が別々に、ばねで後ろへ逃げる。片側だけ当たる所に強い。' },
+  { id: 'eu2', name: 'ユーロシステム 前後', g: 7.2, look: 'eu', f: yk(3200, 20, 4.5, .55), r: yk(4000, 22, 3.5, .55), col: '#c5281f', note: '4本の腕が別々に動く。継ぎ目でもばたつかない。' },
 ];
 export const DAMPER_POS = [
   { id: 'rear', name: '後ろ' }, { id: 'side', name: '両脇(低い)' }, { id: 'front', name: '前' },
@@ -219,6 +317,7 @@ export const PAINTS = [
   ['#a9adb3', '銀'], ['#b98a2d', '金'],
   ['#ff5a1f', '蛍光橙'], ['#8fd61f', '黄緑'], ['#0f7f86', '青緑'], ['#7a1020', '臙脂'], ['#0e1c44', '紺'], ['#6d5f4a', '土'],
   ['#4e5b3a', '国防'], ['#e9dcc0', '生成り'], ['#c9a6dc', '藤'], ['#5c6670', '鉄色'], ['#f2a7a0', '珊瑚'], ['#b7e3d0', '薄荷'],
+  ['#ff2e88', '蛍光桃'], ['#c4e600', '檸檬'], ['#2a1a5e', '茄子紺'], ['#a14a24', '煉瓦'], ['#7fa8c9', '浅葱鼠'], ['#8a8f4a', '鶯'], ['#d9c27a', '砂'], ['#3b4148', '墨'],
 ];
 export const PATTERNS = ['無地', '一本線', '二本線', '稲妻', '炎', '市松', '斜め割り', '迷彩', '水玉', '日の出', 'うろこ', '三本爪', '網目', '前後塗り分け', '走り線'];
 
@@ -231,19 +330,20 @@ export const TABLES = {
   body: BODIES, chassis: CHASSIS, motor: MOTORS, gear: GEARS, bat: BATTERIES, tire: TIRES, comp: COMPOUNDS,
   fr: ROLLERS, rr: ROLLERS, fb: BRAKES, rb: BRAKES, damp: DAMPERS, dpos: DAMPER_POS,
   rim: RIMS, stay: STAYS, resin: RESINS, shaft: SHAFTS, axle: AXLES,
+  fu: EXTRA, ru: EXTRA, ms: EXTRA, stab: STABS, flap: FLAPS, euro: EUROS,
 };
 // 数値で調整する項目 [最小, 最大, 刻み, 単位]
 export const DIALS = {
   fth: [0, 7, 1, '°', 'フロントのスラスト角', '前ローラーを前下がりに傾ける角度。壁に当たると車体を下へ押すが、そのぶん抵抗になる。'],
   fw: [95, 105, 1, 'mm', 'フロントローラー幅', '105mmが規則の上限。広いほどレーン内で暴れない。'],
   rw: [95, 105, 1, 'mm', 'リヤローラー幅', '前より狭いと、おしりが振れやすい。'],
-  rh: [0, 1, 1, '', 'リヤの段数', '二段にすると上のローラーが車体の傾きを止める。重心は上がる。'],
+  rth: [0, 3, 1, '°', 'リヤのスラスト角', '後ローラーを前下がりに傾ける角度。後ろが下がるぶん頭が浮き、飛びやすくなる。ふつうは0度。'],
   gap: [1, 6, 1, 'mm', 'ブレーキの高さ', '床からのすき間。低いほど早く、長く効く。'],
 };
 
 export const DEFAULT = {
   name: '一号車', body: 0, chassis: 0, motor: 0, gear: 2, bat: 1, tire: 1, comp: 1, fr: 0, rr: 0, fb: 0, rb: 0,
-  damp: 0, dpos: 0, fth: 2, fw: 105, rw: 105, rh: 0, gap: 3, c1: 0, c2: 3, c3: 4, pat: 1, num: 7, fin: 0, rim: 0, stay: 0, resin: 0, shaft: 0, axle: 0,
+  damp: 0, dpos: 0, fth: 2, fw: 105, rw: 105, rh: 0, rth: 0, fu: 0, ru: 0, ms: 0, stab: 0, flap: 0, euro: 0, gap: 3, c1: 0, c2: 3, c3: 4, pat: 1, num: 7, fin: 0, rim: 0, stay: 0, resin: 0, shaft: 0, axle: 0,
 };
 
 // ---- 組み立て: 部品表 → 剛体の諸元(SI) ----
@@ -265,13 +365,17 @@ export function assemble(m) {
   const frz = m.fw / 2 - P.fr.d / 2, rrz = m.rw / 2 - P.rr.d / 2, pf = fx - 3, pr = rx + 2;
   if (!ch.stay) add(4, rx + 5, ry + 1, 0, 6, 2, 90);
   if (P.stay.g) { add(P.stay.g / 2, fx - 2, 11, 0, 8, 2, 90); add(P.stay.g / 2, rx + 2, 11, 0, 8, 2, 90); }
-  const rollers = [];
-  const rol = (x, y, z, p, th) => { add(p.g + 0.4, x, y, z); rollers.push([x, y, z, p.d / 2, th, p.mu, p.crr, p.k * P.stay.k]); };
+  const rollers = [], E = P.euro, rol = (x, y, z, p, th, g = p.g + .4, r = p.d / 2, y0 = null) => { add(g, x, y, z); rollers.push({ x, y, z, r, th, mu: p.mu, crr: p.crr, k: (p.k || 6000) * P.stay.k, y0 }); };
+  const mz = 50 - P.ms.d / 2; // 側面のローラーは前後より2.5mm内側。カーブの内側の壁をこすらないため
   for (const s of [1, -1]) {
-    rol(fx, fy, s * frz, P.fr, m.fth);
-    rol(rx, ry, s * rrz, P.rr, 0);
-    if (m.rh) rol(rx, 37, s * rrz, P.rr, 0);
+    rol(fx, fy, s * frz, P.fr, m.fth, undefined, undefined, E.f);
+    rol(rx, ry, s * rrz, P.rr, m.rth, undefined, undefined, E.r);
+    if (P.ru.d) rol(rx, 37, s * (m.rw / 2 - P.ru.d / 2), P.ru, 0, undefined, undefined, E.r);
+    if (P.fu.d) rol(fx, 37, s * (m.fw / 2 - P.fu.d / 2), P.fu, m.fth, undefined, undefined, E.f);
+    if (P.ms.d) rol(0, 14, s * mz, P.ms, 0);
   }
+  const stabs = []; for (const [w, y, gap] of P.stab.at) for (const s of [1, -1]) { const q = P.stab, up = w === 'f' ? P.fu.d : w === 'r' ? P.ru.d : 0, y1 = up && y > 30 ? 45 : y, x = w === 'f' ? fx : w === 'r' ? rx : P.ms.d ? 17 : -4, z = s * ((w === 'f' ? m.fw : w === 'r' ? m.rw : 101) / 2 - gap - q.d / 2); stabs.push([x, y1, z, w]); rol(x, y1, z, q, 0, q.g / 2 / q.at.length, q.d / 2, w === 'f' ? E.f : w === 'r' ? E.r : null); }
+  if (E.g) { if (E.r) { add(E.g / 2, fx - 5, 11, 0, 8, 3, 80); add(E.g / 2, rx + 5, 11, 0, 8, 3, 80); } else add(E.g, fx - 5, 11, 0, 8, 3, 80); }
   add(P.fb.g, pf, 4, 0, 6, 4, 50); add(P.rb.g, pr, 4, 0, 6, 4, 50);
   const dg = P.damp.g, dampers = [];
   if (dg) {
@@ -281,6 +385,14 @@ export function assemble(m) {
     if (m.dpos === 2) dampers.push([dg, fx - 10, y, 0]);
     for (const d of dampers) add(d[0], d[1], d[2], d[3]);
     add(1.4, dampers[0][1], y - 3, 0); // 支柱
+    for (const d of dampers) d.push(P.damp.st || 14, P.damp.ks || 0, 0, P.damp.c || 2.2);
+  }
+  // 丁番で動く板。hx, hy が丁番、dir の向きへ len だけ伸びる
+  const fk = P.flap.k, lift = Math.max(0, r - 13) + Math.max(0, r - 16.6), fl = !fk ? null : { k: fk, ...(fk === 'c' ? { hx: rx + 7, hy: r + 14, dir: 1, len: 100, z: 46 } : fk === 'l' ? { hx: fx - 38, hy: r + 27, dir: 1, len: 36, z: 0 } : fk === 'h' ? { hx: rx + 26, hy: r + 9, dir: -1, len: 30, z: 0 } : { hx: -hw - 12, hy: r + 12 + lift, dir: 1, len: 70, z: 0 }) };
+  if (fl) {
+    const g = P.flap.g, t = [P.flap.st, P.flap.ks || 0, P.flap.cs || 0, 2.2];
+    if (fk === 'b') { add(g, fl.hx, fl.hy, 0); dampers.push([P.body.g * (FIN_G[m.fin | 0] || 1) * .85, -2, r + (P.body.top - r) * .45, 0, ...t]); }
+    else { const q = g * .85, x = fl.hx + fl.dir * fl.len * .75; add(g - q, fl.hx, fl.hy, 0); for (const z of fk === 'c' ? [fl.z, -fl.z] : [0]) { const w = fk === 'c' ? q / 2 : q; add(w, x, fl.hy, z, fk === 'c' ? 60 : 20, 1, fk === 'c' ? 8 : 44); dampers.push([w, x, fl.hy, z, ...t]); } }
   }
   let M = 0, cx = 0, cy = 0;
   for (const i of items) { M += i[0]; cx += i[0] * i[1]; cy += i[0] * i[2]; }
@@ -298,12 +410,12 @@ export function assemble(m) {
   const spec = {
     parts: P, cfg: m, mass: M * mm, I: [Ix * 1e-9, Iy * 1e-9, Iz * 1e-9], cg: [cx, cy], wb: ch.wb, r: r * mm, tw: P.tire.w * mm,
     wheels: [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => L(a * hw, r, b * (a > 0 ? tzf : tzr))),
-    rollers: rollers.map(q => ({ p: L(q[0], q[1], q[2]), r: q[3] * mm, th: q[4] * Math.PI / 180, mu: q[5], crr: q[6], k: q[7] })),
-    pads: [], hull: [], dampers: dampers.map(d => ({ m: d[0] * mm, p: L(d[1], d[2], d[3]) })),
+    rollers: rollers.map(q => ({ p: L(q.x, q.y, q.z), r: q.r * mm, th: q.th * Math.PI / 180, mu: q.mu, crr: q.crr, k: q.k, g: 0, yk: q.y0?.k || 0, yc: q.y0?.c || 1, ym: (q.y0?.m || 0) * mm, top: q.y0?.top ?? 1 })),
+    pads: [], hull: [], dampers: dampers.map(d => ({ m: d[0] * mm, p: L(d[1], d[2], d[3]), st: d[4] * mm, ks: d[5], cs: d[6], c: d[7] })),
     mu: P.comp.mu * (P.tire.w > 11 ? 1.05 : 1) * (P.tire.mx || 1), crr: P.comp.crr * (P.tire.w > 11 ? 1.12 : 1) * (P.tire.cx || 1), kt: P.comp.k * (P.tire.w > 11 ? 1.2 : 1) * P.rim.k, zt: P.comp.rebound,
     gear: P.gear.r, eta: ch.eta + P.resin.e, tl: ch.loss * P.shaft.l * P.axle.l * 1e-3, Ke, Kt, Rm, Ri: P.bat.ri, V0: P.bat.v, Vp: P.bat.peak, Vd: P.bat.drop,
     Jw: wheelJ, J: wheelJ + 1.7e-7 * P.gear.r * P.gear.r, cda: P.body.cd * 0.0042, cla: P.body.cl * 0.0042,
-    dim: { fx, rx, fy, ry, r, tz, tzf, tzr, frz, rrz, hw, bot, mx, my, bx, by, pf, pr },
+    dim: { fx, rx, fy, ry, r, tz, tzf, tzr, frz, rrz, hw, bot, mx, my, bx, by, pf, pr, fuz: m.fw / 2 - (P.fu.d || 0) / 2, ruz: m.rw / 2 - (P.ru.d || 0) / 2, mz }, stabs, fl,
   };
   if (P.fb.mu) for (const s of [1, -1]) spec.pads.push({ p: L(pf, m.gap, s * 24), mu: P.fb.mu });
   if (P.rb.mu) for (const s of [1, -1]) spec.pads.push({ p: L(pr, m.gap, s * 24), mu: P.rb.mu });
@@ -325,27 +437,33 @@ export function assemble(m) {
 const FIELDS = [['fin', 4], ['ch2', 4], ['body', 16], ['chassis', 8], ['motor', 16], ['gear', 8], ['bat', 4], ['tire', 8], ['comp', 8], ['fr', 16], ['rr', 16], ['fb', 4], ['rb', 4], ['damp', 4], ['dpos', 4], ['fth', 8], ['fw', 16, 95], ['rw', 16, 95], ['rh', 2], ['gap', 8], ['c1', 16], ['c2', 16], ['c3', 16], ['pat', 8], ['num', 128]];
 // あとから増えた部品のぶん。どれか使っている車だけ、うしろに12文字のびる。h: 上の表に入りきらない番号の上の桁
 const MORE = [['rim', 16], ['stay', 8], ['resin', 32], ['shaft', 8], ['axle', 8], ...['body', 'motor', 'bat', 'tire', 'comp', 'fr', 'rr', 'fb', 'rb', 'damp', 'fin', 'c1', 'c2', 'c3', 'pat'].map(k => ['h_' + k, 4])];
-const LOW = Object.fromEntries(FIELDS), A32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+// さらに増えた部品のぶん。使っている車だけ、もう12文字のびる
+const EXT = [['fu', 64], ['ru', 64], ['ms', 64], ['stab', 16], ['flap', 16], ['euro', 16], ['rth', 4], ...[['gear', 2], ['stay', 4], ['shaft', 4], ['axle', 4], ['rim', 2]].map(([k, n]) => ['h_' + k, n])];
+const LOW = Object.fromEntries([...FIELDS, ...MORE]), A32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const pack = (F, m) => { let b = 0n; for (const [k, n, o = 0] of F) b = b * BigInt(n) + BigInt(Math.max(0, Math.min(n - 1, (m[k] | 0) - o))); return b; }, str = (b, l) => { let s = ''; for (let i = 0; i < l; i++) { s = A32[Number(b & 31n)] + s; b >>= 5n; } return s; }, sum = s => { let c = 7; for (const ch of s) c = (c * 33 + A32.indexOf(ch)) % 1021; return A32[c >> 5] + A32[c & 31]; };
 export function encode(m0) {
-  const m = { ...m0, ch2: m0.chassis >> 3, chassis: m0.chassis & 7 }; for (const [k] of MORE) if (k[1] === '_') { const q = k.slice(2); m[k] = Math.floor((m0[q] | 0) / LOW[q]); m[q] = (m0[q] | 0) % LOW[q]; }
-  const e = pack(MORE, m); let s = str(pack(FIELDS, m), 16); if (e) s += str(e, 12); return (s + sum(s)).match(/.{1,6}/g).join('-');
+  const m = { ...m0, ch2: m0.chassis >> 3, chassis: m0.chassis & 7 }; if (m0.ru && m0.ru === m0.rr + 1) { m.rh = 1; m.ru = 0; } // 後ろの上下が同じなら、前からある「二段」の印で書く
+  for (const [k] of [...MORE, ...EXT]) if (k[1] === '_') { const q = k.slice(2); m[k] = Math.floor((m0[q] | 0) / LOW[q]); m[q] = (m0[q] | 0) % LOW[q]; }
+  const e = pack(MORE, m), x = pack(EXT, m); let s = str(pack(FIELDS, m), 16); if (e || x) s += str(e, 12); if (x) s += str(x, 12); return (s + sum(s)).match(/.{1,6}/g).join('-');
 }
 export function decode(txt) {
   const s = (txt || '').toUpperCase().normalize('NFKC').replace(/O/g, '0').replace(/[IL]/g, '1').replace(/[^0-9A-Z]/g, ''), l = s.length - 2;
-  if ((l !== 16 && l !== 28) || [...s].some(c => !A32.includes(c)) || sum(s.slice(0, l)) !== s.slice(l)) return null;
+  if ((l !== 16 && l !== 28 && l !== 40) || [...s].some(c => !A32.includes(c)) || sum(s.slice(0, l)) !== s.slice(l)) return null;
   const m = { ...DEFAULT }, un = (t, F) => { let b = 0n; for (const ch of t) b = b * 32n + BigInt(A32.indexOf(ch)); for (let i = F.length - 1; i >= 0; i--) { const [k, n, o = 0] = F[i]; m[k] = Number(b % BigInt(n)) + o; b /= BigInt(n); } };
-  un(s.slice(0, 16), FIELDS); m.chassis += m.ch2 * 8; delete m.ch2; if (l > 16) { un(s.slice(16, 28), MORE); for (const [k] of MORE) if (k[1] === '_') { const q = k.slice(2); m[q] += m[k] * LOW[q]; delete m[k]; } } return sanitize(m);
+  un(s.slice(0, 16), FIELDS); m.chassis += m.ch2 * 8; delete m.ch2; if (l > 16) un(s.slice(16, 28), MORE); if (l > 28) un(s.slice(28, 40), EXT);
+  for (const [k] of [...MORE, ...EXT]) if (k[1] === '_' && k in m) { const q = k.slice(2); m[q] += m[k] * LOW[q]; delete m[k]; } return sanitize(m);
 }
 export function sanitize(m) {
   const r = { ...DEFAULT, ...m };
   for (const k in TABLES) if (!(r[k] >= 0 && r[k] < TABLES[k].length && Number.isInteger(r[k]))) r[k] = DEFAULT[k];
+  if (r.rh && !r.ru) r.ru = r.rr + 1; r.rh = 0; // 前の版の「二段」は、上の段にも同じローラーを付けた車
   // 組めない組み合わせは、いちばん近いものへ置きかえる
   const c = CHASSIS[r.chassis]; if (!c.gears.includes(r.gear)) r.gear = c.gears.reduce((a, b) => Math.abs(GEARS[b].r - GEARS[r.gear].r) < Math.abs(GEARS[a].r - GEARS[r.gear].r) ? b : a);
   if (misfit(r, 'motor', r.motor)) r.motor = c.pos === 'mid' ? 8 : 7;
   for (const k in DIALS) { const [a, b] = DIALS[k]; r[k] = Math.max(a, Math.min(b, Math.round(+r[k]) || 0)); }
   for (const k of ['c1', 'c2', 'c3']) if (!PAINTS[r[k]]) r[k] = DEFAULT[k];
   if (!PATTERNS[r.pat]) r.pat = 0; if (!FINISH[r.fin]) r.fin = 0;
+  { const f = FLAPS[r.flap].k, to = { c: [[0, 1], 2], h: [[0], 1], l: [[2], 0] }[f]; if (to && r.damp && to[0].includes(r.dpos)) r.dpos = to[1]; } // 板とぶつからない所へ重りを移す
   r.num = Math.max(0, Math.min(99, r.num | 0));
   r.name = String(r.name || '無名').slice(0, 12);
   return r;

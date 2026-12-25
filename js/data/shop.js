@@ -26,11 +26,11 @@ export const KITS = [
 export const kitOf = body => KITS[body];
 
 // 同じ部品を前後で使うものは、1つの袋にまとめる
-export const slotKey = (slot, i) => ({ rr: 'fr', rb: 'fb' }[slot] || slot) + ':' + i;
-const FREE = new Set(['fb:0', 'damp:0', 'fin:0', 'rim:0', 'stay:0', 'resin:0', 'shaft:0', 'axle:0']);
+export const slotKey = (slot, i) => /^(fu|ru|ms)$/.test(slot) ? i ? 'fr:' + (i - 1) : 'fu:0' : ({ rr: 'fr', rb: 'fb' }[slot] || slot) + ':' + i;
+const FREE = new Set(['fb:0', 'damp:0', 'fin:0', 'rim:0', 'stay:0', 'resin:0', 'shaft:0', 'axle:0', 'fu:0', 'stab:0', 'flap:0', 'euro:0', 'dpos:0', 'dpos:1', 'dpos:2']);
 const CAT = [
   ['motor', 'モーター', '#d7261e', '#fff'], ['gear', 'ギヤ', '#f6c915', '#17181c'], ['bat', '電池', '#e8762c', '#fff'], ['tire', 'タイヤの径', '#1749a0', '#fff'], ['rim', 'ホイール', '#49b3d6', '#17181c'], ['comp', 'タイヤゴム', '#17181c', '#fff'],
-  ['fr', 'ローラー', '#1c8a4c', '#fff'], ['stay', '補強板', '#4e5b3a', '#fff'], ['shaft', '車軸', '#5c6670', '#fff'], ['axle', '軸受け', '#b87a2a', '#fff'], ['fb', 'ブレーキ', '#6a3a96', '#fff'], ['damp', 'マスダンパー', '#5c6a70', '#fff'], ['chassis', 'シャーシ', '#0d6f86', '#fff'], ['resin', 'シャーシの樹脂', '#e66f9c', '#17181c'], ['fin', 'ボディセット', '#b98a2d', '#fff'],
+  ['fr', 'ローラー', '#1c8a4c', '#fff'], ['stay', '補強板', '#4e5b3a', '#fff'], ['shaft', '車軸', '#5c6670', '#fff'], ['axle', '軸受け', '#b87a2a', '#fff'], ['fb', 'ブレーキ', '#6a3a96', '#fff'], ['damp', 'マスダンパー', '#5c6a70', '#fff'], ['stab', 'スタビライザー', '#138a4b', '#fff'], ['flap', 'キャッチャーダンパー', '#3b78c9', '#fff'], ['euro', '可動バンパー', '#a8481c', '#fff'], ['chassis', 'シャーシ', '#0d6f86', '#fff'], ['resin', 'シャーシの樹脂', '#e66f9c', '#17181c'], ['fin', 'ボディセット', '#b98a2d', '#fff'],
 ];
 const FIN = [null, ['細かい金属粉が光る塗り。', 'どのボディもメタリックで塗れる。'], ['周りが映りこむ銀色の膜。', 'どのボディもメッキにできる。色を選ぶと色つきメッキ。'], ['', 'どのボディも透明の材料で作れる。'], ['', '光をはね返さない塗り。色が深く見える。'], ['', '白く光る粒の入った、やわらかいつや。'], ['', '炭素繊維を貼り固めたボディ。重さは樹脂の約8割。'], ['', '薄い木を曲げて作るボディ。樹脂より少し軽い。'], ['', '光をためる粉を混ぜた樹脂。暗い会場でうっすら光る。'], ['', '見る向きで色が変わる塗り。'], ['', '薄い鉄板を打ち出したボディ。重さは樹脂の約1.5倍。'], ['', '革を貼ったボディ。少し重い。']];
 export const CATS = CAT.map(([slot, name, bg, fg], c) => ({
@@ -44,6 +44,6 @@ export const gives = q => q.kind === 'kit' ? KIT_SLOTS.map(s => slotKey(s, q.cfg
 export const has = (got, slot, i) => { const k = slotKey(slot, i); return FREE.has(k) || !!got[k]; };
 export const grant = (got, q) => { const n = gives(q).filter(k => !got[k]); for (const k of n) got[k] = 1; return n; };
 // 組んである車の部品は、もう開けたものとする
-export const grantCar = (got, m) => { for (const s of ['body', 'chassis', 'motor', 'gear', 'bat', 'tire', 'comp', 'fr', 'rr', 'fb', 'rb', 'damp', 'rim', 'stay', 'resin', 'shaft', 'axle']) got[slotKey(s, m[s])] = 1; if (m.fin) got['fin:' + m.fin] = 1; };
+export const grantCar = (got, m) => { for (const s of ['body', 'chassis', 'motor', 'gear', 'bat', 'tire', 'comp', 'fr', 'rr', 'fb', 'rb', 'damp', 'rim', 'stay', 'resin', 'shaft', 'axle', 'fu', 'ru', 'ms', 'stab', 'flap', 'euro']) if (m[s] || !/^(fu|ru|ms|stab|flap|euro)$/.test(s)) got[slotKey(s, m[s])] = 1; if (m.fin) got['fin:' + m.fin] = 1; };
 // その部品が入っている箱か袋
 export const sourceOf = (slot, i) => PACKS.find(q => slotKey(q.slot, q.i) === slotKey(slot, i)) || KITS.find(k => gives(k).includes(slotKey(slot, i)));

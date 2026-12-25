@@ -43,6 +43,7 @@ import { invite } from './net/config.js';
 import { door, lobby, WHY } from './ui/net.js';
 import { Sound } from './ui/sound.js';
 import { STEP } from './ui/music.js';
+import { renew } from './ui/renew.js';
 import { esc, partSvg, planSvg } from './ui/draw.js';
 
 const $ = s => document.querySelector(s), main = $('#main'), hud = $('#hud');
@@ -172,7 +173,7 @@ const codeBox = m => `<div class="block"><b>この車のコード</b><div class=
 // ---- 最初の画面 ----
 function home(keep) {
   const m = car(), s = assemble(m), T = stage.toTown(s), got = st.daily.key === dayKey() ? Object.keys(st.daily.got).length : 0;
-  put(homeHtml(st, { snap: snapCar, days: Math.max(0, 3 - got), fresh: st.free !== dayKey() }), keep); T.onMove = () => { spots(); const p = T.car && T.toyAt(); if (p) snd.toy(p, document.hidden ? 0 : 1); }; stage.onTrain = () => { if (view === 'home') snd.train(); }; spotKey = '';
+  put(homeHtml(st, { snap: snapCar, days: Math.max(0, 3 - got), fresh: st.free !== dayKey(), neu: app?.ready }), keep); T.onMove = () => { spots(); const p = T.car && T.toyAt(); if (p) snd.toy(p, document.hidden ? 0 : 1); }; stage.onTrain = () => { if (view === 'home') snd.train(); }; spotKey = '';
   loadBody(s.parts.body.id).then(() => { if (view === 'home') T.setCar(s); });
 }
 // 建物の札を、街の上の位置に合わせる
@@ -534,7 +535,7 @@ const act = {
   dial: d => { snd.fx('dial'); const [a, b, s] = DIALS[d.v]; car()[d.v] = Math.max(a, Math.min(b, car()[d.v] + s * +d.d)); garage(1); },
   code: () => { codeOpen = !codeOpen; garage(); }, load: () => { const m0 = decode($('#incode').value), { m, n } = m0 ? mineOnly(m0) : {}; if (!m) return toast('コードが読めません。18、30、42、54文字のどれかです。もう一度確かめてください'); let i = st.cars.findIndex((c, k) => !c && k < 8); if (i < 0) i = st.cars.length < 8 ? st.cars.length : -1; if (i < 0) return toast('車の置き場所がいっぱいです。不要な車を解体してください'); st.cars[i] = { ...m, name: 'もらった車' }; grantCar(st.got, m); st.cur = i; codeOpen = false; garage(); toast(n ? `${i + 1}台目に組みました。手元にない物は、近い物に替えました` : `${i + 1}台目に組みました`); },
   scrap: async () => { const n = car().name || '名称未設定', L = back(car()); shut(); await settle(); st.cars[st.cur] = null; while (st.cars.length && !st.cars.at(-1)) st.cars.pop(); st.cur = st.cars.findIndex(Boolean); st.p2 = st.cars[st.p2] ? st.p2 : st.cur; codeOpen = false; pick = null; snd.fx('pick'); view === 'home' ? home() : show('garage'); toast(`「${n}」を解体しました。パーツ${L.length}点はパーツケースに戻しました`); },
-  sellsheet: () => st.cars.filter(Boolean).length < 2 ? toast('最後の1台は解体できません。先に別の車を追加してください') : openSheet(() => sellHtml(st, back(car()), snapCar)), shut, more: () => openSheet(() => moreHtml(st, snd.on, !inApp() && !window.claude?.use)), begin,
+  sellsheet: () => st.cars.filter(Boolean).length < 2 ? toast('最後の1台は解体できません。先に別の車を追加してください') : openSheet(() => sellHtml(st, back(car()), snapCar)), shut, renew: () => app.apply(), newcheck: async () => { const w = await app.check(); if (app.ready) { if (sheetOf) openSheet(sheetOf); return; } toast({ same: '最新版です', load: '新しい版を読み込んでいます。終わると「更新」が出ます' }[w] || '確認できませんでした。電波のある所でもう一度ためしてください'); }, more: () => openSheet(() => moreHtml(st, snd.on, !inApp() && !window.claude?.use, app)), begin,
   cellsheet: () => openSheet(() => cellHtml(st, (p, i) => pic('bat', p, i))), cellput: d => { setBat(+d.v); shut(); }, cellbuy: d => { const i = +d.v, y = priceOf('bat', i); if (st.yen < y) return; st.yen -= y; addCell(st, i, 1); setBat(i); shut(); toast(`${TABLES.bat[i].name}を1組買って、入れました`); },
   setvol: d => { st[d.k] = +d.v; volume(); openSheet(sheetOf); }, pickmine: () => choose?.('mine'), pickcloud: () => choose?.('cloud'), install: async () => { if (!askApp) return openSheet(() => installHtml()); const e = askApp; askApp = null; shut(); await e?.prompt?.(); }, regopen: () => { regOpen = !regOpen; },
   savesheet: async () => { save.now(); const [i, c] = [await where(), await toCode(st)]; openSheet(() => saveHtml(st, i + (cloud?.say || ''), c)); }, savefile: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([$('#savecode').value], { type: 'text/plain' })); a.download = `courseout-${dayKey()}.txt`; a.click(); toast('ファイルに残しました。出てこないときは、文字をコピーしてください'); }, saveload: () => restore($('#loadcode').value),
@@ -564,7 +565,7 @@ async function restore(t) { const d = await fromCode(t || ''); if (!d) return to
 function useSave(d) { shut(); reset(); try { take(d); } catch { return toast('このセーブデータは読めませんでした'); } if (!st.cars[st.cur]) st.cur = st.cars.findIndex(Boolean); firstCells(st); for (const c of st.cars) if (c) grantCar(st.got, c); save.now(); volume(); show('home'); toast('セーブデータを戻しました'); }
 // ブラウザが「アプリとして入れる」を用意できたときだけ、ボタンを出す
 const inApp = () => navigator.standalone || matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches; let askApp = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); askApp = e; });
-let ready = false; document.addEventListener('visibilitychange', () => snd.sleep(document.hidden));
+let app = null; let ready = false; document.addEventListener('visibilitychange', () => snd.sleep(document.hidden));
 function begin() { if (!ready || view !== 'title') return; snd.boot(); snd.fx('start'); keepSave(); main.classList.add('bye'); view = 'leaving'; setTimeout(() => show('home'), 200); }
 const volume = () => { const f = k => STEP[st[k] ?? (st.mute ? 0 : 2)]; snd.music.level(f('vbgm')); snd.level(f('vse')); };
 async function boot() {
@@ -578,7 +579,7 @@ async function boot() {
   addEventListener('hashchange', () => { if (hashCode() && !party && !run) show('net'); }); if (hashCode()) show('net'); else main.innerHTML = titleHtml(true);
   // 日付が変わったら、開いたままの画面も新しくする
   let key = dayKey(); setInterval(() => { if (dayKey() !== key) { key = dayKey(); if (/^(home|day|shop)$/.test(view)) refresh(); } }, 2e4);
-  if ('serviceWorker' in navigator && location.protocol === 'https:') { const S = navigator.serviceWorker, had = !!S.controller; let gone = 0; S.addEventListener('controllerchange', () => { if (had && !gone && view === 'title') { gone = 1; location.reload(); } }); S.register('sw.js').then(r => { const go = () => { if (had && view === 'title') r.waiting?.postMessage('now'); }; go(); r.addEventListener('updatefound', () => r.installing?.addEventListener('statechange', go)); return r; }).then(() => navigator.serviceWorker.ready).then(r => { if (inApp()) r.active.postMessage('all'); }).catch(() => { }); }
+  app = renew({ title: () => view === 'title', idle: () => view === 'title' || view === 'home' && !sheetOf && !party && !run, keep: () => save.now(), tell: () => { if (view === 'home') refresh(); } }); if (inApp()) app.all();
   // バックアップを確かめる。食い違ったら、作業台に戻ったときに本人に選んでもらう
   const calm = () => new Promise(ok => { const t = setInterval(() => { if (view === 'home' && !$('#sheet').innerHTML) { clearInterval(t); ok(); } }, 400); });
   cloud = await openCloud({ get: () => st, had: () => !!saved || view !== 'title', take: async d => { if (view !== 'title') await calm(); const v = view; useSave(d); if (v === 'title') { view = 'title'; nohead(true); $('#top').hidden = true; main.className = 'title'; main.innerHTML = titleHtml(true); } }, ask: async (d, at) => { await calm(); return new Promise(ok => { choose = v => { choose = null; shut(); ok(v); }; openSheet(() => bothHtml(st, d, at, saved?.at)); }); } });

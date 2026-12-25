@@ -1,4 +1,4 @@
-// 車庫と分解を操作して撮影する: node tools/walk4.cjs <出力先> <pc|sp|yoko>
+// ガレージと分解を操作して撮影する: node tools/walk4.cjs <出力先> <pc|sp|yoko>
 const { chromium } = require('playwright');
 (async () => {
   const [, , dir, kind] = process.argv, size = { pc: [1280, 760], sp: [390, 800], yoko: [780, 360] }[kind], b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: size[0], height: size[1] }, hasTouch: kind !== 'pc' }); let n = 0;
@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
   // 遅い描画でも動きが進むように、1コマで進める時間の上限をゆるめる
   await p.route('**/js/main.js', async r => { const x = await r.fetch(); r.fulfill({ response: x, body: (await x.text()).replace('Math.min(.05, avg', 'Math.min(.2, avg').replace('Math.min(dt, .05)', 'Math.min(dt, .2)').replace('dt > .25', 'dt > 2') + ';window.G=()=>({pick,lent,off:[...(stage.bench?.off||[])],busy:!!stage.bench?.busy,wide:stage.bench?.wide,car:car()});' }); });
   const rest = f => p.waitForFunction(f, null, { timeout: 25000 }), say = (q, m) => { if (!q) { console.log(kind, 'NG', m); process.exitCode = 1; } };
-  await p.goto('http://localhost:8123/'); await p.waitForSelector('.press.ok', { timeout: 45000 }); await p.click('.press'); await p.waitForSelector('.hm', { timeout: 20000 }); await p.click('.dr[data-v=garage]'); await p.locator('#nav [data-v=garage]').click(); await p.waitForSelector('.tile', { timeout: 30000 }); await p.waitForFunction(() => !document.querySelector('.cars img[data-car]'), null, { timeout: 20000 }).catch(() => { }); await shot('garage');
+  await p.goto('http://localhost:8123/'); await p.waitForSelector('.press.ok', { timeout: 45000 }); await p.click('.press'); await p.waitForSelector('.nm', { timeout: 45000 }); await p.evaluate(() => document.querySelector('#spots [data-v=garage]').click()); await p.locator('#nav [data-v=garage]').click(); await p.waitForSelector('.tile', { timeout: 30000 }); await p.waitForFunction(() => !document.querySelector('.cars img[data-car]'), null, { timeout: 20000 }).catch(() => { }); await shot('garage');
   await p.evaluate(() => { document.querySelector('#main').scrollTop = 330; }); await p.waitForTimeout(400); await shot('garage2');
   await tap('[data-a=apart]'); await rest(() => G().wide === 1 && !G().busy); await p.waitForTimeout(200); await shot('apart'); say((await p.evaluate(() => G().off.length)) === 20, '全部は外れていない');
   await tap('#tags [data-v=motor]'); await shot('motor'); await tap('.pick[data-i="1"]'); await p.waitForTimeout(150); await shot('motor2'); await rest(() => !G().busy); await p.waitForTimeout(300); await shot('motor3'); say((await p.evaluate(() => G().car.motor)) === 1, 'モーターが替わらない');

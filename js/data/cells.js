@@ -6,7 +6,7 @@ export const FULL = i => ({ n: 1, left: 1 });
 const bats = TABLES.bat;
 export const cellHas = (st, i) => !i || (st.cells?.[i]?.n || 0) > 0;
 export const cellLeft = (st, i) => !i ? 1 : st.cells?.[i]?.n ? st.cells[i].left : 0;
-// 持ち物の印(got)は、組が残っているあいだだけ付ける。車庫や部品箱は、この印だけを見ればよい
+// 持ち物の印(got)は、組が残っているあいだだけ付ける。ガレージやパーツケースは、この印だけを見ればよい
 const mark = (st, i) => { if (!i) return; if (cellHas(st, i)) st.got['bat:' + i] = 1; else delete st.got['bat:' + i]; };
 export function addCell(st, i, n = 1) { if (!i || !bats[i]) return; const c = (st.cells ??= {})[i] ??= { n: 0, left: 1 }; if (!c.n) c.left = 1; c.n = Math.min(99, c.n + n); mark(st, i); }
 // amp 秒ぶん使う。1組を使い切ると、残っていれば次の組へ替わる。ease は充電器を持っているときの減り方

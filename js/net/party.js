@@ -1,4 +1,4 @@
-// 通信対戦の進行。部屋を作った人(親)が、コース・レーン・合図の長さ・乱数の種を決める。
+// オンライン対戦の進行。ホスト(親)が、コース・レーン・合図の長さ・乱数の種を決める。
 // レースそのものは送らない。全員の反応時間がそろったら、同じ条件から全員の端末が同じレースを計算する(sim/num.js)
 import { decode } from '../data/parts.js';
 import { check, cleanReg } from '../data/regs.js';
@@ -55,7 +55,7 @@ export class Party {
     for (let i = n - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [p[i], p[j]] = [p[j], p[i]]; } this.put({ mode: 'tour', tour: { n, k: 0, w: [], p } }); return true;
   }
   tourEnd() { if (this.host) this.put({ tour: null, ph: 'lobby' }); }
-  // 次の回の出走表。いま手もとの車が規定に合わない人は、組み合わせを決めたときの車で走る
+  // 次の回の出走表。いま手もとの車がレギュレーションに合わない人は、組み合わせを決めたときの車で走る
   tourGrid(rnd = Math.random) { const v = this.view(), t = v.tour, lanes = [0, 1, 2, 3, 4]; if (!t || t.over) return null; for (let i = 4; i > 0; i--) { const j = rnd() * (i + 1) | 0; [lanes[i], lanes[j]] = [lanes[j], lanes[i]]; } const st = this.link.peers(); return t.next.map((k, i) => { const q = t.P[k], u = q.here && v.list.find(x => x.id === q.i), c = u?.m && !u.bad.length ? st.find(x => x.id === q.i).st.c : q.c, on = !!u; return { i: on ? q.i : '', n: q.n, c, l: lanes[i], e: k, ...(on ? {} : { r: +(.16 + rnd() * .16).toFixed(3) }) }; }); }
   tourStart(rnd = Math.random) { const v = this.view(), grid = this.tourGrid(rnd); if (!this.host || v.ph !== 'lobby' || !v.course || !grid) return false; this.t0 = this.now(); this.put({ ph: 'grid', no: this.no + 1, seed: rnd() * 1e6 | 0, hold: +(2.9 + rnd() * 1.3).toFixed(2), grid, rt: null, course: v.course, dist: v.laps }); this.look(); return true; }
   // 走った順(grid の番号)から勝者を決めて、次の回へ進める

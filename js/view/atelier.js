@@ -1,4 +1,4 @@
-// 作業机。木の天板、カッターマット、工具、塗料びん、部品箱、いじっている車の箱。寸法は mm(親で 0.001 倍)。画面の奥が -z
+// 作業机。木の天板、カッターマット、工具、塗料びん、パーツケース、いじっている車の箱。寸法は mm(親で 0.001 倍)。画面の奥が -z
 import * as THREE from '../../vendor/three.module.min.js';
 import { tex, mesh, group, rod, slab, lathe, metal, plastic, rubber, battery, bake, thin } from './partmesh.js';
 import { toolCase, kitBox } from './boxes.js';
@@ -6,7 +6,7 @@ import { decoOf } from './deco.js';
 import { BENCHES, MATS, DECOS } from '../data/prize.js';
 import { TABLES, PAINTS } from '../data/parts.js';
 
-const LOGO = '"Reggae One",sans-serif', BIZ = '"BIZ UDPGothic",sans-serif', rng = s => () => (s = s * 16807 % 2147483647) / 2147483647;
+const LOGO = '"Reggae One",sans-serif', BIZ = '"Noto",sans-serif', rng = s => () => (s = s * 16807 % 2147483647) / 2147483647;
 const at = (o, x, y, z, ry = 0) => { o.position.set(x, y, z); o.rotation.y = ry; return o; }, std = (color, roughness = .6, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...o });
 export const MAT = [640, 480];
 // 使い込んだ机の板
@@ -86,7 +86,7 @@ export class Atelier {
     const cloth = mesh(slab(120, 92, 2, 6), std('#d9a520', .95), 236, 1, -56); cloth.rotation.y = .3; cloth.receiveShadow = true; S.add(cloth); for (const q of S.children) if (q !== cloth && q.position.x > 170 && q.position.z < 0) q.position.y += 2;
     bake(B); bake(S); this.back.add(B); this.side.add(S);
   }
-  // 部品箱の中身と、いじっている車を入れ替える
+  // パーツケースの中身と、いじっている車を入れ替える
   fill(have, key, skin = 0) { key += '/' + skin; if (this.key === key) return; this.key = key; if (this.box) { this.back.remove(this.box); this.box.traverse(o => { if (o.isMesh && !o.geometry.userData.keep) o.geometry.dispose(); }); } const b = this.box = thin(toolCase(have, [], skin)); b.userData.pose(1); b.scale.setScalar(.6); at(b, -118, 0, -262, .3); this.back.add(b); this.S.dirty = true; this.S.sun.shadow.needsUpdate = true; }
   // 作業台、マット、飾りを、いまの選び方に合わせる。b: 作業台の番号、m: マットの番号、d: 飾りの番号の並び
   style(b, m, d) {

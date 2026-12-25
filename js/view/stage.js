@@ -8,6 +8,8 @@ import { buildVenue } from './venue.js';
 import { Trail } from './trail.js';
 import { checker, tower, LIFT } from './lab.js';
 import { Shop } from './shop.js';
+import { Town } from './town.js';
+import { Booth } from './booth.js';
 import { Desk } from './desk.js';
 import { Bench } from './bench.js';
 import { dress } from './dress.js';
@@ -44,7 +46,7 @@ export class Stage {
     for (const n of ['pointerup', 'pointercancel']) canvas.addEventListener(n, e => { pt.delete(e.pointerId); gap = 0; });
     let drag = null, moved = 0, vx = 0, vy = 0, vt = 0; canvas.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; moved = 0; this.spin = 0; vx = vy = 0; canvas.setPointerCapture(e.pointerId); });
     canvas.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag[0], dy = e.clientY - drag[1]; drag = [e.clientX, e.clientY]; moved += Math.abs(dx) + Math.abs(dy); if (this.mode === 'desk') { this.dirty = true; this.desk.drag(dx, dy); } else if (this.mode === 'shop') this.shop.drag(dx, dy); else if (this.mode === 'garage') { const n = e.timeStamp, q = Math.max(1, n - vt); vt = n; vx += (dx / q - vx) * .4; vy += (dy / q - vy) * .4; this.turn(dx, dy); } else { this.oy = (this.oy || 0) + dx * .008; this.op = Math.max(-.3, Math.min(.5, (this.op || 0) + dy * .003)); } });
-    const up = e => { this.dirty = true; if (this.mode === 'garage' && drag && e.timeStamp - vt < 60) this.turn(vx * 130, vy * 60); if (this.mode === 'desk' && drag) { if (moved < 8) { if (this.desk.free) this.desk.tap?.(e.clientX / this.w * 2 - 1, 1 - e.clientY / this.h * 2); else this.desk.auto(); } else this.desk.release(); } if (this.mode === 'garage' && drag && moved < 8 && e.type === 'pointerup' && this.bench?.act) this.bench.fast = 5; else if (this.mode === 'garage' && drag && moved < 8 && e.type === 'pointerup') this.onTap?.(this.prop(e.clientX, e.clientY) || this.touch(e.clientX, e.clientY)); drag = null; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+    const up = e => { this.dirty = true; if (this.mode === 'garage' && drag && e.timeStamp - vt < 60) this.turn(vx * 130, vy * 60); if (this.mode === 'desk' && drag) { if (moved < 8) { if (this.desk.free) this.desk.tap?.(e.clientX / this.w * 2 - 1, 1 - e.clientY / this.h * 2); else this.desk.auto(); } else this.desk.release(); } if (this.mode === 'booth' && drag && moved < 8 && e.type === 'pointerup') this.booth.skip(); if (this.mode === 'town' && drag && moved < 8 && e.type === 'pointerup') { const k = this.town.tap(e.clientX / this.vis[0] * 2 - 1, 1 - (e.clientY - (this.inset.t || 0)) / this.vis[1] * 2); if (k) this.onSpot?.(k); } if (this.mode === 'garage' && drag && moved < 8 && e.type === 'pointerup' && this.bench?.act) this.bench.fast = 5; else if (this.mode === 'garage' && drag && moved < 8 && e.type === 'pointerup') this.onTap?.(this.prop(e.clientX, e.clientY) || this.touch(e.clientX, e.clientY)); drag = null; }; canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   }
   get top2() { return this.camMode > 2; }
   turn(dx, dy) { this.ty += dx * .009; this.tp = Math.max(.08, Math.min(1.35, this.tp + dy * .006)); if (this.bench?.open) { const c = this.front(); this.ty = Math.max(c - .6, Math.min(c + .6, this.ty)); this.tp = Math.max(.5, this.tp); } }
@@ -102,6 +104,11 @@ export class Stage {
   }
   // 机の場面(開封・工具箱)へ切り替える
   toDesk() { this.desk ??= new Desk(this); this.mode = 'desk'; this.dirty = true; return this.desk; }
+  // メインメニューの街
+  toTown(spec) { this.town ??= new Town(this); this.mode = 'town'; this.town.go = null; this.town.hold = 0; this.town.setCar(spec); this.dirty = true; return this.town; }
+  // 塗装ブース。終わると、もとの場面に戻す
+  toBooth(a, b, id, on) { this.booth ??= new Booth(this); this.mode = 'booth'; this.dirty = true; return this.booth.start(a, b, id, on); }
+  shadeDisc() { const b = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .73).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shade(), transparent: true, depthWrite: false, opacity: .8 })); return b; }
   // 模型店の中
   toShop(k, snap) { if (!this.shop) snap = true; this.shop ??= new Shop(this); this.mode = 'shop'; this.shop.go(k, snap); }
   // 立体を2次元の絵(箱絵や側面の図)に写し込む。背景は、いまそこに描いてある絵
@@ -235,10 +242,12 @@ export class Stage {
     const k = cut && kind !== 'go' ? 1 : 1 - Math.exp(-dt * 5); this.eye.lerp(this.goal, k); this.look.lerp(this.aimAt, k); this.fov = cut && kind !== 'go' ? fov : this.fov + (fov - this.fov) * k; C.position.copy(this.eye); C.lookAt(this.look); C.fov = this.fov; C.updateProjectionMatrix(); this.snap = this.top2; if (kind === 'go' && !this.top2) { this.tv.kind = 'low'; this.tv.age = 0; this.tv.dur = 2.4; }
   }
   // raw: 前のコマからの実際の間隔(ミリ秒)。止まっている画面は描かない
-  render(dt, raw = 0) { if (this.mode !== 'shop') this.cam.near = .01; if (this.mode === 'race') this.sky?.step(dt, this.cam);
+  render(dt, raw = 0) { if (this.mode !== 'shop') { this.cam.near = .01; this.cam.far = 60; } if (this.mode === 'race') this.sky?.step(dt, this.cam);
     if (raw) this.pace(raw); // 解像度を変えると画面が消えるので、描く前に決める
     if (this.mode === 'desk') { const mv = this.desk.update(Math.min(dt, .05)); if (!mv && !this.dirty) return void (this.ms.length = 0); this.dirty = false; const h = stance(this.desk.scene); if (h !== this.deskH) { this.deskH = h; this.desk.sun.shadow.needsUpdate = true; } this.r.render(this.desk.scene, this.cam); }
     else if (this.mode === 'shop') { const mv = this.shop.update(Math.min(dt, .15)); if (!mv && !this.dirty) return void (this.ms.length = 0); this.dirty = false; this.r.render(this.shop.scene, this.cam); }
+    else if (this.mode === 'town') { this.town.update(Math.min(dt, .05)); this.r.render(this.town.scene, this.cam); }
+    else if (this.mode === 'booth') { this.booth.update(Math.min(dt, .05)); this.r.render(this.booth.scene, this.cam); }
     else if (this.mode === 'garage') {
       const g = this.goalAim; if (g) { const A = this.aimed ??= { ...g }, q = this.bench.wide ? 1 - Math.exp(-dt * 7) : 1; let d = 0; for (const n in g) { d += Math.abs(g[n] - A[n]); A[n] += (g[n] - A[n]) * q; } if (d > .3) this.dirty = true; else { Object.assign(A, g); this.goalAim = null; } }
       const B = this.bench, on = B && (B.open || B.busy); if (this.want) { if (on) { B.load(this.want); this.held = this.want; this.want = null; this.dirty = true; } else this.putCar(); } if (!this.car && !on) return; if (this.play1) this.labStep(Math.min(dt, .05)); if (this.fall) this.fallStep(Math.min(dt, .033));

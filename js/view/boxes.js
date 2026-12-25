@@ -8,7 +8,7 @@ import { PLAN, eyeOf, layer, pose, paint, kick, twinkle } from './art.js';
 import { buildCar, disposeCar } from './carmesh.js';
 import { tex, lathe, mesh, group, poly, rod, rnd, slab, plastic, metal, rubber, paintMat, motor, gear, battery, wheel, roller, sponge, weight, pole, screw, chassisMesh, display, bake, stayPlate, shaftMesh, bearing, resinMat, stabHead, flapMesh, euroMesh, carbonMat } from './partmesh.js';
 
-const LOGO = '"Reggae One","Hiragino Kaku Gothic StdN",sans-serif', BIZ = '"BIZ UDPGothic",sans-serif';
+const LOGO = '"Reggae One","Hiragino Kaku Gothic StdN",sans-serif', BIZ = '"Noto",sans-serif';
 const drop = t => { t.userData.keep = 0; return t; };
 const paper = (map, o = {}) => new THREE.MeshPhysicalMaterial({ map, roughness: .42, clearcoat: .5, clearcoatRoughness: .22, ...o });
 const card = memo1(() => new THREE.MeshStandardMaterial({ color: '#d9d2c2', roughness: .95 })), white = memo1(() => new THREE.MeshStandardMaterial({ color: '#f1efe8', roughness: .85 }));
@@ -179,7 +179,7 @@ export function toolCase(have, cars, skin = 0) {
   const wall = (g, w, d, h, y, m, t = 2) => { for (const s of [1, -1]) { g.add(mesh(slab(w, t, h, .8), m, 0, y + h / 2, s * (d / 2 - t / 2)), mesh(slab(t, d - 2 * t, h, .8), m, s * (w / 2 - t / 2), y + h / 2, 0)); } };
   const base = new THREE.Group(); base.add(mesh(slab(W, D, 2.4, 8), cl, 0, 1.2, 0)); wall(base, W, D, H, 2, cl, 2.4); base.add(mesh(slab(W - 8, D - 8, 9, 5), blk, 0, 7, 0)); wall(base, W + 6, D + 6, 5, H - 3, clear({ opacity: .34 }), 5); base.traverse(q => { if (q.material === cl) q.castShadow = false; });
   const latch = group(mesh(slab(42, 5, 32, 3), knob, 0, 0, 0), mesh(slab(34, 3, 12, 2), knob, 0, 9, 3)); latch.position.set(0, H - 8, D / 2 + 5); base.add(latch); G.add(base);
-  { const t = drop(tex(1024, 160, g => { g.clearRect(0, 0, 1024, 160); g.fillStyle = '#fff'; g.font = `74px ${LOGO}`; g.textBaseline = 'middle'; g.save(); g.transform(1, 0, -.15, 1, 20, 0); g.fillText('部品箱', 20, 66); g.restore(); g.font = `700 26px ${BIZ}`; g.fillText('四輪駆動レーサーと改造部品を、まとめて運ぶ箱', 24, 132); crest(g, 840, 24, 92); })); const p = mesh(new THREE.PlaneGeometry(210, 33), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .4 }), -40, 38, D / 2 + .4); p.castShadow = false; base.add(p); }
+  { const t = drop(tex(1024, 160, g => { g.clearRect(0, 0, 1024, 160); g.fillStyle = '#fff'; g.font = `74px ${LOGO}`; g.textBaseline = 'middle'; g.save(); g.transform(1, 0, -.15, 1, 20, 0); g.fillText('パーツケース', 20, 66); g.restore(); g.font = `700 26px ${BIZ}`; g.fillText('四輪駆動レーサーと改造部品を、まとめて運ぶ箱', 24, 132); crest(g, 840, 24, 92); })); const p = mesh(new THREE.PlaneGeometry(210, 33), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .4 }), -40, 38, D / 2 + .4); p.castShadow = false; base.add(p); }
   // ふた
   const lid = new THREE.Group(), lg = new THREE.Group(); lg.add(mesh(slab(W + 4, D + 4, 2.4, 10), cl, 0, 34, 0)); wall(lg, W + 6, D + 6, 33, 0, cl, 2.4); lg.add(mesh(rod([-52, 40, 0], [52, 40, 0], 4), knob)); for (const s of [1, -1]) lg.add(mesh(rod([s * 52, 34, 0], [s * 52, 41, 0], 4), knob)); lg.position.z = D / 2 + 2; lid.add(lg); lid.position.set(0, H + 2, -D / 2 - 2); lg.traverse(q => { if (q.material === cl) { q.castShadow = false; q.renderOrder = 4; } }); G.add(lid);
   // 皿と中身

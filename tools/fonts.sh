@@ -9,8 +9,5 @@ s|={chr(c) for c in range(0x20,0x7f)}|{chr(c) for c in range(0x3041,0x30ff)}
 print(''.join(sorted(c for c in s if c>=' ')))
 P
 F=$1/@fontsource
-pyftsubset $F/zen-kaku-gothic-new/files/zen-kaku-gothic-new-japanese-900-normal.woff2 --text-file=/tmp/_chars.txt --flavor=woff2 --output-file=fonts/zen.woff2
-pyftsubset $F/dela-gothic-one/files/dela-gothic-one-japanese-400-normal.woff2 --text='コースアウト上等ツルヤ模型一二三四五回枚小箱券説明書優勝着並上特' --flavor=woff2 --output-file=fonts/dela.woff2
-cp $F/barlow-condensed/files/barlow-condensed-latin-600-normal.woff2 fonts/barlow.woff2
+for w in 400 700; do pyftsubset $F/noto-sans-jp/files/noto-sans-jp-japanese-$w-normal.woff2 --text-file=/tmp/_chars.txt --flavor=woff2 --output-file=fonts/noto-$w.woff2; done
 pyftsubset $F/reggae-one/files/reggae-one-japanese-400-normal.woff2 --text-file=/tmp/_chars.txt --flavor=woff2 --output-file=fonts/reggae.woff2
-for w in 400 700; do pyftsubset $F/biz-udpgothic/files/biz-udpgothic-japanese-$w-normal.woff2 --text-file=/tmp/_chars.txt --flavor=woff2 --output-file=fonts/biz-$w.woff2; done

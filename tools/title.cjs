@@ -1,0 +1,4 @@
+// タイトル画面の下に敷く街の写真を撮る。引数: ポート
+const { chromium } = require('playwright'), fs = require('fs');
+(async () => { const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), run = async ([n, w, h]) => { const p = await b.newPage({ viewport: { width: w, height: h } }); await p.goto(`http://localhost:${process.argv[2] || 8000}/`); await p.waitForSelector('.press.ok', { timeout: 60000 }); await p.click('.press'); await p.waitForSelector('#spots.on', { timeout: 30000 }); await p.addStyleTag({ content: '#main,#toast{visibility:hidden!important}#spots button{visibility:hidden!important}' }); await p.waitForTimeout(1500); const s = await p.screenshot({ type: 'png' }); fs.writeFileSync(`/tmp/${n}.png`, s); };
+  await Promise.all([['title', 1600, 900], ['title-p', 900, 1100]].map(run)); await b.close(); })();

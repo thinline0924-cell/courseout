@@ -1,7 +1,7 @@
 // 作業台。車を部品ごとにばらして、まわりのマットに並べる。寸法は mm、前が +x、画面の手前が +z
 import * as THREE from '../../vendor/three.module.min.js';
 import { PAINTS } from '../data/parts.js';
-import { shell, hasBody } from './bodies.js';
+import { shell, hasBody, dodge } from './bodies.js';
 import { fitSound } from '../ui/sound.js';
 import { metal, group, mesh, chassisMesh, wheel, roller, screw, sponge, weight, pole, damperSize, damperPlate, dye, bolts, idOf, stayPlate, shaftMesh, bearing, bake, fitMotor, fitBats, fitGears, axleAt, slab, carbonMat, stabHead, flapMesh, euroMesh } from './partmesh.js';
 
@@ -9,7 +9,7 @@ const V = THREE.Vector3, Q = THREE.Quaternion, cl = v => v < 0 ? 0 : v > 1 ? 1 :
 // ばらす順。組むときは逆
 export const SLOTS = ['flap', 'stab', 'fu', 'ru', 'ms', 'body', 'damp', 'rr', 'fr', 'rb', 'fb', 'euro', 'stay', 'tire', 'rim', 'shaft', 'axle', 'bat', 'motor', 'gear'];
 // その部品を外す前に、外しておかないと手が届かない物
-const NEED = { bat: ['body'], motor: ['body'], gear: ['body'], rim: ['tire'], shaft: ['tire', 'rim'], axle: ['shaft'], stay: ['fr', 'rr', 'euro'], euro: ['fr', 'rr'], fr: ['fu', 'stab'], rr: ['ru', 'stab'], fu: ['stab'], ru: ['stab'], ms: ['stab'], body: ['flap'] };
+const NEED = { bat: ['body'], motor: ['body'], gear: ['body'], rim: ['tire'], shaft: ['body', 'tire', 'rim'], axle: ['body', 'shaft'], stay: ['fr', 'rr', 'euro'], euro: ['fr', 'rr'], fr: ['fu', 'stab'], rr: ['ru', 'stab'], fu: ['stab'], ru: ['stab'], ms: ['stab'], body: ['flap'] };
 // 並べる場所 [x, z] と、札を付ける手前の端 z
 export const SPOT = { body: [-78, -118, -74], tire: [44, -118, -74], rim: [116, -118, -74], fr: [205, -118, -92], fu: [205, -62, -38], stab: [205, -8, 16], stay: [205, 88, 142], fb: [132, -46, -18], ms: [132, 4, 28], euro: [132, 60, 84], rr: [-205, -118, -92], ru: [-205, -62, -38], damp: [-205, -4, 26], rb: [-132, -20, 10], flap: [-195, 100, 146], motor: [-112, 106, 128], bat: [-58, 106, 128], gear: [10, 106, 128], shaft: [82, 98, 110], axle: [82, 132, 144], chassis: [0, 0, 62] };
 export const FIELD = { w: 486, h: 326, z: 6 };
@@ -50,8 +50,8 @@ export class Bench {
     else if (slot === 'rb' && P.rb.mu) put(sponge(P.rb, 46), d.pr, m.gap + 1.7, 0, [-30, 0, 0]);
     else if (slot === 'damp' && P.damp.g) {
       const [R, w] = damperSize(P.damp);
-      for (const [x, y, z] of s.wts) { put(weight(R, w, P.damp.mat, P.damp.pnt), x, y, z, [0, 40, 0], none, 0, Math.sign(z) * 14, 14); put(pole(32), x, y + 8, z, [0, 46, 0], new Q().setFromAxisAngle(new V(1, 0, 0), Math.PI / 2), 18, Math.sign(z) * 14 * .6, 14); }
-      { const q = damperPlate(s.wts, m.dpos, d), { x, y } = q.position; q.position.set(0, 0, 0); put(q, x, y, 0, [0, 40, 0], none, -20, 0); }
+      const DW = dodge(P.body.id, 'rsf'[m.dpos]), W = s.wts.map(([x, y, z]) => [x + DW[0], y, z + Math.sign(z) * DW[1]]); for (const [x, y, z] of W) { put(weight(R, w, P.damp.mat, P.damp.pnt), x, y, z, [0, 40, 0], none, 0, Math.sign(z) * 14, 14); put(pole(32), x, y + 8, z, [0, 46, 0], new Q().setFromAxisAngle(new V(1, 0, 0), Math.PI / 2), 18, Math.sign(z) * 14 * .6, 14); }
+      { const q = damperPlate(W, m.dpos, d), { x, y } = q.position; q.position.set(0, 0, 0); put(q, x, y, 0, [0, 40, 0], none, -20, 0); }
     }
     return L;
   }

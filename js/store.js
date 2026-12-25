@@ -15,7 +15,7 @@ export function saver(get) {
   const f = () => { timer ||= setTimeout(flush, 350); }; f.now = flush; return f;
 }
 export const keep = () => navigator.storage?.persist?.().catch(() => false);
-export const where = async () => { let p = false; try { p = await navigator.storage.persisted(); } catch { } return okL ? `この端末に自動で保存しています。${p ? '空き容量が減っても、消されない場所に置いてあります。' : 'ブラウザの履歴やサイトのデータを消すと、いっしょに消えます。'}` : 'この画面では、端末に保存できません。閉じる前に、下の文字を写して残してください。'; };
+export const where = async () => { let p = false; try { p = await navigator.storage.persisted(); } catch { } return okL ? `この端末に自動で保存しています。${p ? '空き容量が減っても、消されない場所に置いてあります。' : 'ブラウザの履歴やサイトのデータを消すと、いっしょに消えます。'}` : 'この画面では、端末に保存できません。閉じる前に、下の文字をコピーして残してください。'; };
 // 文字にする・文字から戻す。圧縮が使えないブラウザでは、そのまま
 const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
 const pipe = async (u, S) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(S)).arrayBuffer());

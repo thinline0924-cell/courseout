@@ -1,4 +1,4 @@
-// 部品とコースの線画(SVG)。部品どうしの大きさの比は実寸どおり
+// パーツとコースの線画(SVG)。パーツどうしの大きさの比は実寸どおり
 import { buildTrack, DIRS } from '../sim/track.js';
 import { pieceColors } from '../view/world.js';
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

@@ -1,7 +1,7 @@
-// 車庫の計測台。落下試験(目盛りの柱)と、速度計。車と同じ向きで置くので、指で回すと車といっしょに回る。寸法 mm
+// ガレージの計測台。落下試験(目盛りの柱)と、速度計。車と同じ向きで置くので、指で回すと車といっしょに回る。寸法 mm
 import * as THREE from '../../vendor/three.module.min.js';
 import { mesh, group, slab, lathe, metal, plastic, rubber, rod } from './partmesh.js';
-const LOGO = '"Reggae One",sans-serif', BIZ = '"BIZ UDPGothic",sans-serif', std = (color, roughness = .6, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...o });
+const LOGO = '"Reggae One",sans-serif', BIZ = '"Noto",sans-serif', std = (color, roughness = .6, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...o });
 const screen = (w, h, k, f, lit) => { const c = document.createElement('canvas'); c.width = w * k; c.height = h * k; const g = c.getContext('2d'); g.scale(k, k); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = mesh(new THREE.PlaneGeometry(w, h), lit ? new THREE.MeshBasicMaterial({ map: t, toneMapped: false }) : std('#fff', .35, { map: t })); m.castShadow = false; m.userData.draw = (...a) => { g.save(); f(g, w, h, ...a); g.restore(); t.needsUpdate = true; }; m.userData.draw(0); return m; };
 export const LIFT = 24; // 速度計に載せた車の高さ
 // 速度計。kind 0: 針 1: 数字 2: 光る大型

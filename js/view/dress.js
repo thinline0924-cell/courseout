@@ -4,7 +4,7 @@ import { LANE_COLORS, LANE_INK } from './world.js';
 
 // 位置・法線・絵の座標だけを持つ1つの形にまとめる
 const mergeGeometries = L => { const N = L.map(g => g.index ? g.toNonIndexed() : g), o = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2]]) { const a = new Float32Array(N.reduce((s, g) => s + g.attributes.position.count * n, 0)); let i = 0; for (const g of N) { if (g.attributes[k]) a.set(g.attributes[k].array, i); i += g.attributes.position.count * n; } o.setAttribute(k, new THREE.BufferAttribute(a, n)); } return o; };
-const LOGO = '"Reggae One",sans-serif', BIZ = '"BIZ UDPGothic",sans-serif', V3 = THREE.Vector3;
+const LOGO = '"Reggae One",sans-serif', BIZ = '"Noto",sans-serif', V3 = THREE.Vector3;
 const rng = s => () => (s = s * 16807 % 2147483647) / 2147483647, cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
 const T = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }, M = (color, r = .7, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: r, ...o });
 // [敷物の色, 縁の線, 旗の2色]

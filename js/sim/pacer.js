@@ -4,7 +4,7 @@ import { exp, sin } from './num.js';
 export const PACERS = {
   train: { name: '模型電車', note: '遅いが、一度も速さを変えない', lift: 0, a: .8, v: () => 3.5 },
   drone: { name: '小型ドローン', note: '壁も坂も関係なく、浮いて飛ぶ', lift: .13, a: 1.6, v: (c, turn) => turn ? 4.1 : 5.4 },
-  beetle: { name: 'ぜんまいカブト', note: '出だしは速い。ぜんまいがほどけるまで', lift: 0, a: 9, v: c => 1.9 + 5.2 * exp(-c.go * .035) },
+  beetle: { name: 'ぜんまいカブト', note: '加速は速い。ぜんまいがほどけるまで', lift: 0, a: 9, v: c => 1.9 + 5.2 * exp(-c.go * .035) },
   truck: { name: '大きなラジコン', note: '直線は速い。コーナーは苦手', lift: 0, a: 3.2, v: (c, turn) => turn ? 2.5 : 8.2 },
   cat: { name: '店のねこ', note: 'とても速い。気が向けば', lift: 0, a: 11, v: c => c.go % 34 > 31 && c.nap < 2.6 ? 0 : 6.6 },
 };

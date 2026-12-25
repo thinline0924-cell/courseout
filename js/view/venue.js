@@ -6,7 +6,7 @@ import { TABLES, PAINTS, sanitize, assemble } from '../data/parts.js';
 import { crest } from './boxes.js';
 import { buildCar } from './carmesh.js';
 
-const LOGO = '"Reggae One","Hiragino Kaku Gothic StdN",sans-serif', BIZ = '"BIZ UDPGothic",sans-serif', TAU = Math.PI * 2;
+const LOGO = '"Reggae One","Hiragino Kaku Gothic StdN",sans-serif', BIZ = '"Noto",sans-serif', TAU = Math.PI * 2;
 const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); return c; };
 const T = (c, rep, srgb = true) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); } return t; };

@@ -3,32 +3,33 @@
 <head>
 <meta charset="utf-8">
 <title>コースアウト上等</title>
-<meta name="claude:search" content="電動の四輪駆動レーサー模型を組み立てて走らせる3D対戦ゲーム。モーター、ギヤ、ローラー、スタビライザー、可動バンパー、ブレーキなどを選び、車を部品ごとに分解して組み替え、物理計算で走るコースで競う。番号やURLを知っている人と5人までの通信対戦(オンライン対戦)、部品代の上限やモーターの級などを決めた規定つきのレース、CPU戦、1台の端末での二人対戦、試走、コース作りができる。工具箱の鋼板と説明書の紙でできた画面。ミニ四駆風のレースシミュレーター。">
+<meta name="claude:search" content="電動の四輪駆動レーサー模型を組み立てて走らせる3D対戦ゲーム。モーター、ギヤ、ローラー、スタビライザー、ギミックバンパー、ブレーキなどを選び、車を部品ごとに分解して組み替え、物理計算で走るコースで競う。ルーム番号やURLを知っている人と5人までのオンライン対戦、パーツ代の上限やモーターの級などを決めたレギュレーション、CPU戦、1台の端末での2人対戦、テスト走行、コース作りができる。ミニ四駆風のレースシミュレーター。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#2b3033">
+<meta name="theme-color" content="#ffffff">
 <link rel="stylesheet" href="css/style.css">
 <link rel="manifest" href="app.webmanifest">
 <link rel="icon" href="img/app-192.png">
 <link rel="apple-touch-icon" href="img/app-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="上等">
 </head>
 <body>
 <canvas id="stage" aria-label="マシンとレースの立体表示"></canvas>
 <header id="top" hidden><nav id="nav">
-<button data-a="go" data-v="home"><img src="img/i-desk.webp" alt="" width="240" height="200"><span>作業台</span></button>
-<button data-a="go" data-v="garage"><img src="img/i-garage.webp" alt="" width="240" height="200"><span>車庫</span></button>
-<button data-a="case" data-v="case"><img src="img/i-case.webp" alt="" width="240" height="200"><span>部品箱</span></button>
-<button data-a="go" data-v="race"><img src="img/i-race.webp" alt="" width="240" height="200"><span>レース</span></button>
-<button data-a="go" data-v="net"><img src="img/i-net.webp" alt="" width="240" height="200"><span>通信</span></button>
-<button data-a="go" data-v="shop"><img src="img/i-shop.webp" alt="" width="240" height="200"><span>模型店</span></button>
+<button data-a="go" data-v="home">ホーム</button>
+<button data-a="go" data-v="garage">ガレージ</button>
+<button data-a="case" data-v="case">パーツケース</button>
+<button data-a="go" data-v="race">レース</button>
+<button data-a="go" data-v="net">オンライン</button>
+<button data-a="go" data-v="shop">ショップ</button>
 </nav></header>
 <main id="main" class="title"></main>
 <div id="bay" hidden></div>
 <div id="tags" hidden></div>
 <div id="hud" hidden></div>
 <div id="desk" hidden></div>
+<div id="booth" hidden></div>
 <div id="sheet" hidden></div>
 <p id="toast" role="status"></p>
 <script type="module" src="js/main.js"></script>

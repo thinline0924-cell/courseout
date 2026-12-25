@@ -1,8 +1,8 @@
-// 部屋どうしのつなぎ方。どれも同じ形にそろえてある。
+// ルームどうしのつなぎ方。どれも同じ形にそろえてある。
 //   me             自分の番号
 //   set(patch)     自分の状態を書きかえて、全員に知らせる
 //   peers()        [{ id, st }] 自分もふくむ全員の、いまの状態
-//   leave()        部屋を出る
+//   leave()        ルームを出る
 //   on.change()    だれかの状態が変わった   on.end(理由)  つながりが切れた
 // 送るのは「できごと」ではなく「いまの状態」。途中の1通が届かなくても、次の1通で追いつく。
 import { SIGNAL, STALE } from './config.js';
@@ -20,10 +20,10 @@ async function roomLink(code, host, on) {
   const L = { set: p => { Object.assign(mine, p); r.presence(p).catch(() => { }); }, peers: () => r.peers().filter(p => p.kind === 'viewer').map(p => ({ id: p.peer, st: p.sameTab ? mine : p.presence })), leave: () => { open = false; if (host) hallRoom.presence({ open: null }).catch(() => { }); r.leave().catch(() => { }); }, sign: o => hallRoom.presence({ open: o }).catch(() => { }), on };
   r.onPeers(() => open && L.on.change?.(), () => open && L.on.end?.('lost')); let off; r.onConnection(c => { clearTimeout(off); if (!c) off = setTimeout(() => open && L.on.end?.('lost'), 15000); }); for (let i = 0; i < 50 && !me(); i++) await wait(100); L.me = me(); if (!L.me) throw new Error('closed'); return L;
 }
-// いま開いている部屋の一覧。同じページを開いている人の中から探す(claude.ai に置いたときだけ)
+// いま開いているルームの一覧。同じページを開いている人の中から探す(claude.ai に置いたときだけ)
 export async function watchHall(f) { if (!window.claude?.use) return; try { const r = await getHall(); r.onPeers(({ peers }) => f(peers.filter(p => !p.sameTab && p.presence.open && readCode(String(p.presence.open.c))).map(p => ({ code: readCode(String(p.presence.open.c)), n: String(p.presence.open.n || '').slice(0, 12), k: Math.min(5, p.presence.open.k | 0) }))), () => f([])); } catch { hall = null; } }
 
-// 自分の場所に置いたとき。はじめの引き合わせだけ中継サーバーに頼み、あとは端末どうしで直接やりとりする。部屋を作った人が中心
+// 自分の場所に置いたとき。はじめの引き合わせだけ中継サーバーに頼み、あとは端末どうしで直接やりとりする。ホストが中心
 async function peerLink(code, host, on) {
   if (!window.RTCPeerConnection) throw new Error('nortc'); if (!window.Peer) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = new URL('../../vendor/peerjs.min.js', import.meta.url); s.onload = ok; s.onerror = no; document.head.append(s); });
   const P = new window.Peer(...(host ? ['courseout-' + code] : []), { ...SIGNAL(), debug: 0 }), all = new Map(), wires = new Map(), mine = {}; let open = true, queued = 0;

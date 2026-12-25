@@ -29,12 +29,12 @@ test('こわれた状態やいたずらを受け取っても落ちない', () =>
   const w = world(), A = seat(w, 'oya', true), B = seat(w, 'b', false); for (const bad of [{ v: VER, n: { a: 1 }, c: 5, t: 'x' }, { v: VER, n: '\u202e<b>', c: 'zzz', ok: 1, rt: 'x', up: {} }, { v: VER, h: null }]) { w.all.set('x', bad); go(w, [A, B]); A.p.view(); B.p.view(); }
   const h = w.all.get('oya').h; for (const bad of [{ ...h, c: { code: 'S' + 's'.repeat(400) } }, { ...h, who: 7, pt: [] }, { ...h, ph: 'grid', no: 9, grid: [{ i: 'b', c: 'x' }], course: null }, { ...h, ph: 'run', no: 10, rt: 3, grid: [{ i: 'b', c: encode(DEFAULT), l: 99 }] }]) { w.all.get('oya').h = bad; B.p.look(); B.p.view(); } assert.equal(B.last('grid'), undefined);
 });
-test('規格外のモーターを禁じると、その車は並べない', () => {
+test('オープンクラスのモーターを禁じると、その車は並べない', () => {
   const k = TABLES.motor.findIndex(m => m.ban), bad = sanitize({ ...DEFAULT, motor: k }), w = world(), A = seat(w, 'oya', true), B = seat(w, 'b', false, encode(bad)); assert.equal(bad.motor, k); go(w, [A, B]); B.p.ready(true); A.p.rule({ c: COURSES[0], reg: 'std', cpu: false }); assert.equal(A.p.view().ready, 1); assert.equal(A.p.start(() => []), false); A.p.rule({ reg: 'open' }); assert.equal(A.p.start(() => []), true);
 });
-test('届いた規定は決まった値だけに直す。規定に合わない車は並べない', () => {
+test('届いたレギュレーションは決まった値だけに直す。レギュレーションに合わない車は並べない', () => {
   const w = world(), A = seat(w, 'oya', true), B = seat(w, 'b', false, encode({ ...DEFAULT, motor: 5 })); go(w, [A, B]); B.p.ready(true); A.p.rule({ c: COURSES[0], cpu: false, reg: { id: 'own', yen: 3500, mot: 1, rol: 7, x: 1, name: '<b>' } }); go(w, [A, B]);
-  const v = B.p.view(); assert.deepEqual([v.reg.yen, v.reg.mot, v.reg.rol, v.reg.x, v.reg.name], [3500, 1, 0, undefined, '自分で決めた規定']); assert.equal(v.me.bad[0][0], 'motor'); assert.equal(A.p.start(() => []), false); B.p.car(encode({ ...DEFAULT, motor: 1 })); B.p.ready(true); assert.equal(A.p.start(() => []), true);
+  const v = B.p.view(); assert.deepEqual([v.reg.yen, v.reg.mot, v.reg.rol, v.reg.x, v.reg.name], [3500, 1, 0, undefined, 'カスタムレギュレーション']); assert.equal(v.me.bad[0][0], 'motor'); assert.equal(A.p.start(() => []), false); B.p.car(encode({ ...DEFAULT, motor: 1 })); B.p.ready(true); assert.equal(A.p.start(() => []), true);
   let ask; A.p.rule({ ph: 'lobby', cpu: true, reg: 'm0' }); B.p.ready(true); A.p.start((n, r) => { ask = [n, r.id]; return []; }); assert.deepEqual(ask, [4, 'm0']);
 });
 test('5レーンでも、全コースがぶつからずにつながり、5周で全員が全レーンを走る', () => { for (const c of COURSES) { assert.ok(inspect(c.code, 5).ok, c.name); const t = buildTrack(c.code, 5); assert.ok(t.lcs % 5, c.name); let a = 0; const seen = new Set(); for (let i = 0; i < 5; i++) { seen.add(a); a = t.slots[a]; } assert.equal(seen.size, 5); } });

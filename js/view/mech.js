@@ -59,7 +59,7 @@ export const armRest = (R, z) => { const { look, e } = R.userData.rig; return lo
 // ---- 丁番で揺れる物 ----
 // f は spec.fl。原点は丁番。foot(x, z) は柱の根元の高さ(丁番からの差)。返す物の中の 'arm' を回す
 const knuckle = (R, A, w, y = 0) => { const st = metal('#c9ccd0', .22), br = metal('#aab0b7', .3), n = 5, l = 2 * w / n; put(R, mesh(new THREE.CylinderGeometry(.9, .9, 2 * w + 3, 12).rotateX(Math.PI / 2), st)); for (const s of [1, -1]) put(R, mesh(lathe([[0, -.7], [1.8, -.7], [1.8, .3], [1.1, .8], [0, .8]], 16).rotateX(s * Math.PI / 2), st), 0, 0, s * (w + 1.4)); for (let i = 0; i < n; i++) put(i % 2 ? A : R, mesh(new THREE.CylinderGeometry(2, 2, l - .3, 20).rotateX(Math.PI / 2), br), 0, 0, -w + l * (i + .5)); };
-export function flapRig(p, f, foot = () => -14) {
+export function flapRig(p, f, foot = () => -14, bare = false) {
   const R = new THREE.Group(), A = named(new THREE.Group(), 'arm'), D = f.dir, L = f.len, k = f.k, st = metal('#c9ccd0', .24), al = metal('#aab0b7', .3), dk = dark(), X = [A]; R.add(A); const cf = p.id === 'lanc' || p.id === 'hikt', W = (r, h, x, y, z) => { put(A, weight(r, h, p.pnt ? '' : 'brass', p.pnt || ''), x, y, z); put(A, screw(h + 5, st), x, y + .4, z); };
   if (k === 'l') {
     // 柱2本に丁番を渡し、腕2本の先に大きな板を付ける。板は自分の重さで寝ていて、跳ねると浮き、着地で上から叩く
@@ -78,7 +78,7 @@ export function flapRig(p, f, foot = () => -14) {
     if (p.ks) for (const s of [1, -1]) { put(R, pole(22), D * 7.5, 2, s * 8); const q = named(spring(2.3, 10, 6, p.id === 'hikt' ? '#8fa6d8' : '#dfe2e6'), 's' + (s > 0 ? 0 : 1)); put(R, q, D * 7.5, 0, s * 8); X.push(q); }
     for (const s of [1, -1]) put(R, lathe2([[0, -1.6], [2.4, -1.6], [2.4, 0], [0, .3]], rubber('#c5281f', { roughness: .6 })), D * 5, -1, s * 4);
   }
-  if (k === 'b') { // ボディを留める丁番。揺れるのはボディのほう
+  if (k === 'b' && !bare) { // ボディを留める丁番。揺れるのはボディのほう。車に付いているときは、ボディの内側に隠れるので描かない(bare)
     for (const s of [1, -1]) { put(R, mesh(poly([[-3.4, 2.6], [3.4, 2.6], [6.5, -9], [-6.5, -9]], 1.6, [[0, -4.6, 1.7]], .25).rotateX(Math.PI / 2), dk), 0, 0, s * 15); put(R, mesh(slab(13, 8, 1.4, 1.5, [[-4, 0, 1.1], [4, 0, 1.1]], .25), dk), 0, -8.8, s * 12.2); for (const x of [4, -4]) put(R, screw(5, st), x, -8, s * 12.2);
       const sp = metal('#dfe2e6', .2); for (let i = 0; i < 5; i++) put(R, mesh(new THREE.TorusGeometry(2.7, .38, 6, 24), sp), 0, 0, s * (6.6 + i * .8)); put(R, mesh(rod([0, 2.7, 0], [9 * D, 3.4, 0], .38), sp), 0, 0, s * 6.6);
       put(A, mesh(poly([[1, -4], [9, -4], [13, -1.5], [13, 1.5], [9, 4], [1, 4]].map(([x, z]) => [x * D, z]), 1.2, [[5 * D, 0, 1.1], [10 * D, 0, 1.1]], .2), metal('#d2a545', .24)), 0, 2, s * 9.5); for (const x of [5, 10]) put(A, screw(4, st), x * D, 2.2, s * 9.5); }

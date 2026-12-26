@@ -32,8 +32,8 @@ export class Race {
     });
   }
 }
-export function solo(track, spec, laps, lane = 1, seed = 1, max = 90) {
-  const r = new Race(track, [{ spec, lane }], laps, seed), c = r.cars[0];
+export function solo(track, spec, laps, lane = 1, seed = 1, max = 90, env) {
+  const r = new Race(track, [{ spec, lane }], laps, seed, env), c = r.cars[0];
   for (let i = 0; i < 300; i++) r.step();
   r.start();
   while (!c.finished && !c.dead && r.t < max) r.step();

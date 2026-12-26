@@ -5,6 +5,7 @@ import { KITS, SHELF, CATS } from '../data/shop.js';
 import { TABLES, PAINTS, sanitize, assemble } from '../data/parts.js';
 import { crest } from './boxes.js';
 import { buildCar } from './carmesh.js';
+import { buildWild, isWild } from './wild.js';
 
 const LOGO = '"Reggae One","Hiragino Kaku Gothic StdN",sans-serif', BIZ = '"Noto",sans-serif', TAU = Math.PI * 2;
 const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -61,6 +62,7 @@ const dome = (stops, f) => { const m = new THREE.Mesh(new THREE.SphereGeometry(2
 const clouds = (g, w, h, R) => { for (let i = 0; i < 30; i++) { const d = R(), x = R() * w, y = h * (.47 - d * .3), s = 10 + d * 44; for (let k = 0; k < 90; k++) { const u = (R() + R() - 1), px = x + u * s * 3, py = y - R() * s * (1.1 - Math.abs(u)) , r = s * (.1 + R() * .3), z = g.createRadialGradient(px, py - r * .2, 0, px, py, r); const v = Math.round(226 + 29 * Math.min(1, (y - py) / s + .35)); z.addColorStop(0, `rgba(${v},${v + 2 > 255 ? 255 : v + 2},255,.62)`); z.addColorStop(.55, `rgba(${v},${v},255,.42)`); z.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = z; g.fillRect(px - r, py - r, 2 * r, 2 * r); } } };
 
 export function buildVenue(v, box, track, C) {
+  if (isWild(v)) return buildWild(v, box, track, groundShade(track, (box.x1 - box.x0) / 2 + 1.5, (box.z1 - box.z0) / 2 + 1.5, (box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2));
   const G = new THREE.Group(), cx = (box.x0 + box.x1) / 2, cz = (box.z0 + box.z1) / 2, hx = (box.x1 - box.x0) / 2 + 1.5, hz = (box.z1 - box.z0) / 2 + 1.5, R = seeded(1234), X = hx + 1.2, Z = hz + 1.2; G.position.set(cx, 0, cz);
   const f = floor(v); f.rotation.x = -Math.PI / 2; f.position.y = -.0065; f.receiveShadow = true; G.add(f, groundShade(track, hx, hz, cx, cz));
   // 置き場: [x, z] に向き ry で物をまとめて置く。まとめた単位で、手前にある時だけ消える

@@ -73,7 +73,7 @@ export const DECO = {
   juden() {
     const b = plastic('#24262b', .4), y = plastic('#f6c915', .35), g = group(mesh(slab(104, 80, 24, 6), b, 0, 12, 0), mesh(slab(96, 50, 3, 4), std('#121316', .7), 0, 24, 12)); for (let i = 0; i < 4; i++) { const x = -33 + i * 22; g.add(mesh(new THREE.CylinderGeometry(7.1, 7.1, 44, 28).rotateX(Math.PI / 2), plastic(i % 2 ? '#e8edf2' : '#127a42', .28), x, 28, 12), mesh(new THREE.CylinderGeometry(7.15, 7.15, 12, 28).rotateX(Math.PI / 2), metal('#d2a545', .2), x, 28, 26), mesh(new THREE.CylinderGeometry(2.6, 2.6, 3, 16).rotateX(Math.PI / 2), metal('#dfe3e7', .2), x, 28, 35.6), ball(2, glow(i < 3 ? '#4ae07a' : '#ff8a2a', 1.6), x, 25, -20)); } g.add(mesh(slab(104, 12, 6, 2), y, 0, 27, -32), mesh(new THREE.PlaneGeometry(70, 9).rotateX(-Math.PI / 2), print(70, 9, (c, w, h) => { c.fillStyle = '#f6c915'; c.fillRect(0, 0, w, h); c.fillStyle = '#17181c'; c.font = `8px ${LOGO}`; c.textAlign = 'center'; c.fillText('急速充電', w / 2, 7.4); }), 0, 30.1, -32)); return g;
   },
-  cup1() { return cupOf(.82, '#b87a4a', 'ローカルカップ', 0); }, cup2() { return cupOf(1, '#dfe4e8', '県大会', 1); }, cup3() { return cupOf(1.22, '#e3b23c', '全国優勝', 2); },
+  cup1() { return cupOf(.82, '#b87a4a', 'ローカルカップ', 0); }, cup2() { return cupOf(1, '#dfe4e8', '県大会', 1); }, cup3() { return cupOf(1.22, '#e3b23c', '全国優勝', 2); }, cup4() { return cupOf(1.3, '#2b2a31', '裏全制覇', 2); },
 };
 export const decoOf = id => { const g = DECO[id](); if (!g.userData.spin) bake(g); return g; };
 

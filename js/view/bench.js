@@ -118,8 +118,10 @@ export class Bench {
   }
   dent(k) { this.kick = k; this.kt = 0; }
   click(n, must) { const t = performance.now(); if (must || t - this.last > 55) { this.last = t; this.snd?.(n); } }
+  // ボディを留める丁番は、組み上がっているあいだはボディの内側なので見せない。外したとき、ボディを取ったときだけ見える
+  tuck() { if (this.spec?.fl?.k === 'b') for (const it of this.items.get('flap') || []) it.h.visible = !!(it.t || it.u > 0 || this.off.has('body')); }
   update(dt) {
-    dt *= this.fast || 1; if (this.act) this.run(dt); let mv = this.moved; this.moved = false; const mat = this.act?.step === 0 ? 1.7 : 1; for (const L of this.items.values()) for (const it of L) {
+    this.tuck(); dt *= this.fast || 1; if (this.act) this.run(dt); let mv = this.moved; this.moved = false; const mat = this.act?.step === 0 ? 1.7 : 1; for (const L of this.items.values()) for (const it of L) {
       if (it.fall) { it.fall = Math.max(0, it.fall - dt * 3.2); if (!it.fall) { this.click('put'); this.dent(.5); } this.pose(it); mv = true; }
       if (it.u !== undefined) { mv = true; if ((it.wait -= dt) > 0) continue; const was = it.u, n = it.slot, m = it.screw ? .9 : .7, snd = fitSound(n); it.u = Math.min(1, it.u + dt / it.dur); if (!was) { it.h.visible = true; this.click('pick'); } const at = it.screw ? .5 : n === 'motor' || n === 'shaft' || n === 'gear' || n === 'tire' || n === 'bat' || n === 'body' ? .57 : .69; if (was < at && it.u >= at) this.click(it.screw ? 'screw' : snd, 1); if (was < m && it.u >= m) { if (it.screw) this.click(snd, 1); this.dent(HEAVY[n] || .55); } if (it.u >= 1) { it.t = 0; this.land(it); this.pose(it); } else this.poseIn(it); continue; }
       if (it.t === it.goal) continue; mv = true; if ((it.wait -= dt) > 0) continue; if (!it.rang) { it.rang = true; if (it.goal) this.click('pick'); }

@@ -42,7 +42,7 @@ function build(spec, bare, lo) {
   // ---- マスダンパー ----
   const weights = at.map(([x, y, z, k]) => { const p = P[k], [R, wh] = damperSize(p), w = place(part(['w', idOf(p), wh].join(), lo, () => bake(group(weight(R, wh, p.mat, p.pnt)))), x, y, z); w.userData = { y }; return w; });
   // ---- 丁番で動く板 ----
-  if (spec.fl) { const f = spec.fl, [hy, foot] = flapSeat(f, lid, d), F = [14, -14].map(z => foot(0, z)), w = place(part(['fl', idOf(P.flap), f.len, F.map(v => v.toFixed(1)).join(), P.bolt].join(), lo, () => flapRig(P.flap, f, foot)), f.hx, hy, 0); if (hull) w.userData.hull = 1; weights.push(w); w.hull = hull; }
+  if (spec.fl) { const f = spec.fl, [hy, foot] = flapSeat(f, lid, d), F = [14, -14].map(z => foot(0, z)), w = place(part(['fl', idOf(P.flap), f.len, F.map(v => v.toFixed(1)).join(), P.bolt].join(), lo, () => flapRig(P.flap, f, foot, true)), f.hx, hy, 0); if (hull) w.userData.hull = 1; weights.push(w); w.hull = hull; }
   // ---- 車輪 ----
   const wheels = []; for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const w = part(['wh', P.tire.id, idOf(P.comp), idOf(P.rim), P.bolt, m.c3, sz].join(), lo, () => bake(group(wheel(P.tire, P.comp, PAINTS[m.c3][0], sz, P.rim)))); place(w, sx * hw, r, sz * (sx > 0 ? d.tzf : d.tzr)); wheels.push(w); }
   root.userData = { wheels, rollers, weights, rigs: rigs.filter(Boolean), spec, g }; return root;

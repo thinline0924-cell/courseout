@@ -3,7 +3,7 @@
 import { TABLES, PAINTS, PATTERNS, FINISH, DYES, sanitize } from './parts.js';
 import { slotKey } from './shop.js';
 
-export const TIER = ['', 'N', 'R', 'SR'], ODDS = [0, .58, .33, .09], SURE = 10; // 10個引くあいだに、特が残っていれば必ず1つ出る
+export const TIER = ['', 'N', 'R', 'SR'], ODDS = [0, .7, .26, .04], SURE = 20; // 20個引くあいだに、特が残っていれば必ず1つ出る
 const P1 = 32, PT1 = 15, F1 = 9; // ここから後ろの番号が、ガチャの景品
 const FNOTE = { 9: '見る向きで色が変わる塗装。', 10: '薄い鉄板のような質感。重さは樹脂の約1.5倍。', 11: '革を貼ったような質感。少し重い。', 12: '見る角度で虹色に変わる銀。', 13: '濃い色の中に、星が光る。', 14: '貝を割って貼ったような、青緑と桃のかけら。', 15: '長い年月で銅に出る、緑のさび。', 16: '炭素のかけらを型で押し固めた、まだらの黒。ベースカラーがうっすら乗る。', 17: '焼いて色を出した金属。金、紫、青が順に並ぶ。', 18: '薄い金箔を一枚ずつ貼り、はがれ目からベースカラーがのぞく。', 19: '溶けた銀が流れて、固まったような面。', 20: '暗いところで、パターンカラーの粒が光る。', 21: '前から後ろへ、ベースカラーがパターンカラーに変わっていく。' };
 const PNOTE = ['花びらが後ろへ流れる。', '基板の線とパーツ。', '波の模様をすき間なく並べる。', '一点からひびが走る。', '鼻先と後ろの角から糸を張る。', '市松の四角が、中ほどで消えていく。', '大小のギヤがかみ合って並ぶ。', '三色の三角で割った面。', '後ろから前へ、光の筋が集まる。', '左右から爪のような縞が入る。', '星を線で結んだ、三つの星座。', '山の地図のような輪。', '屋根いっぱいのゼッケンと、前の二本線。'];
@@ -29,7 +29,7 @@ export const DECOS = [
   { id: 'fan', name: '卓上扇風機', yen: 1000, note: '羽根がゆっくり回る。' }, { id: 'lamp', name: '腕の曲がる電気スタンド', yen: 1400, note: '手もとをあたたかい色で照らす。' }, { id: 'sign', name: '赤青の信号機', yen: 1600, note: 'スタートの信号の、小さな模型。' },
   { id: 'trophy', name: '銀のカップ', yen: 2500, note: '取っ手が二つ。台にプレイヤー名が付く。' }, { id: 'train', name: '蒸気機関車の置物', yen: 1800, note: '短い線路に乗せた、手のひら大の機関車。' }, { id: 'cola', name: '瓶とガラスのコップ', yen: 600, note: '休けい用。' }, { id: 'robo', name: 'ブリキのロボット', yen: 2000, note: '胸の窓が光る。' },
   { id: 'daruma', t: 1, name: '赤いだるま', note: '片目が入っている。勝ったらもう片方。' }, { id: 'rocket', t: 2, name: '銀のロケット', note: '赤い羽根が三枚。発射台つき。' }, { id: 'globe', t: 2, name: '光る地球儀', note: '夜の町の明かりがともり、ゆっくり回る。' }, { id: 'kabuto', t: 3, name: '黒漆の兜', note: '金の前立てが付いた、置物の兜。' },
-  { id: 'cup1', won: 'ローカルカップ', name: 'ローカルカップの優勝カップ', note: 'ローカルカップで優勝するともらえる。' }, { id: 'cup2', won: '県大会', name: '県大会の優勝杯', note: '県大会で優勝するともらえる。' }, { id: 'cup3', won: '全国大会', name: '全国の大優勝杯', note: '全国大会で優勝するともらえる。いちばん大きい。' },
+  { id: 'cup1', won: 'ローカルカップ', name: 'ローカルカップの優勝カップ', note: 'ローカルカップで優勝するともらえる。' }, { id: 'cup2', won: '県大会', name: '県大会の優勝杯', note: '県大会で優勝するともらえる。' }, { id: 'cup3', won: '全国大会', name: '全国の大優勝杯', note: '全国大会で優勝するともらえる。いちばん大きい。' }, { id: 'cup4', won: '裏ステージ', name: '黒い優勝杯', note: '裏ステージをすべて制覇するともらえる。' },
 ];
 export const CASES = [
   { id: 'blue', name: 'ブルー/クリヤー', note: '最初からあるパーツケース。' }, { id: 'red', name: 'レッド ツールボックス', yen: 1200, note: '赤い枠に、透明のふた。', c: ['#c81e1a', '#1c1d20'] }, { id: 'black', name: 'ブラック/ゴールド', yen: 2200, note: '黒い枠に、金の留め具。', c: ['#1a1b1e', '#d9a520'], tint: '#e8dcc0' },
@@ -70,13 +70,13 @@ CAPS.push(
   rep('y2', 2, '賞金', '1,500円', 'チケット3枚分の賞金。', { yen: 1500 }), rep('x2', 2, 'ガチャチケット', 'ガチャチケット 3枚', 'ガチャ3回分。', { tix: 3 }), rep('f2', 2, '交換メダル', '交換メダル 3枚', '好きなガチャの景品と交換できる。', { fuda: 3 }),
   rep('y3', 3, '賞金', '5,000円', 'チケット10枚分の賞金。', { yen: 5000 }), rep('x3', 3, 'ガチャチケット', 'ガチャチケット 11枚', 'ガチャ11回分。', { tix: 11 }), rep('f3', 3, '交換メダル', '交換メダル 10枚', '好きなガチャの景品と交換できる。', { fuda: 10 }),
 );
-export const COLL = CAPS.filter(c => !c.again), TOP = CAPS.filter(c => c.t === 3), AGAIN = [0, .55, .4, .25]; // AGAIN: 珍しさごとの、何度でも出る物の割合
+export const COLL = CAPS.filter(c => !c.again), TOP = CAPS.filter(c => c.t === 3), AGAIN = [0, .6, .5, .25]; // AGAIN: 珍しさごとの、何度でも出る物の割合
 // そのパーツが、カプセルでだけ出る物か
 export const isRare = (slot, i) => slot === 'fin' ? i >= F1 : slot === 'pat' ? i >= PT1 : slot === 'paint' ? i >= P1 : !!TABLES[slot]?.[i]?.rare;
 export const capOf = (slot, i) => { const k = slot === 'paint' || slot === 'pat' ? slot + ':' + i : slotKey(slot, i); return CAPS.find(c => c.key === k); };
 export const capHas = (got, slot, i) => !isRare(slot, i) || !!got[slot === 'paint' || slot === 'pat' ? slot + ':' + i : slotKey(slot, i)];
 
-// 1つ引く。miss は、特が出ないで続いている回数。同じ珍しさの中で、まだ持っていない物と、何度でも出る物とを、決まった割合で混ぜる。10個めの保証では、持っていない物を出す
+// 1つ引く。miss は、特が出ないで続いている回数。同じ珍しさの中で、まだ持っていない物と、何度でも出る物とを、決まった割合で混ぜる。20個めの保証では、持っていない物を出す
 export function draw(got, miss, rnd = Math.random) {
   const left = CAPS.filter(c => c.again || !got[c.key]), n = t => left.filter(c => c.t === t);
   const sure = miss >= SURE - 1; let L = sure ? n(3) : null, T = 3; if (!L) { const w = [1, 2, 3].map(t => n(t).length ? ODDS[t] : 0); let r = rnd() * w.reduce((a, b) => a + b, 0), t = 0; while (t < 2 && (r -= w[t]) >= 0) t++; while (!n(t + 1).length) t = (t + 2) % 3; L = n(T = t + 1); }

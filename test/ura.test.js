@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { URA, uraOpen, uraStep, uraCan, foesAt } from '../js/data/ura.js';
+import { COURSES } from '../js/data/courses.js';
+import { VENUES } from '../js/data/venues.js';
+import { PEOPLE } from '../js/data/people.js';
+import { REGS, check } from '../js/data/regs.js';
+import { assemble, decode, TABLES } from '../js/data/parts.js';
+import { buildTrack, inspect } from '../js/sim/track.js';
+import { Race } from '../js/sim/race.js';
+const ANS = JSON.parse(fs.readFileSync(new URL('./ura.json', import.meta.url)));
+test('裏ステージのコースはつながり、レーンが入れ替わり、ふつうのコースと重ならない', () => { for (const c of URA) { assert.ok(inspect(c.code).ok, c.name); assert.ok(buildTrack(c.code).lcs % 3, c.name); assert.equal(c.laps % 3, 0); assert.ok(VENUES[c.venue], c.venue); assert.ok(!COURSES.some(q => q.id === c.id || q.code === c.code)); } });
+test('全国大会を走り終えるまで現れず、1つ勝つごとに次が開く', () => { const st = { won: {}, got: {} }; assert.equal(uraOpen(st), false); assert.equal(uraCan(st, 'u1'), false); st.gpWon = { ken: 0 }; assert.equal(uraOpen(st), false); st.gpWon.zen = 2; assert.ok(uraOpen(st)); assert.ok(uraCan(st, 'u1')); assert.ok(!uraCan(st, 'u2')); st.won.u1 = 1; assert.equal(uraStep(st), 1); assert.ok(uraCan(st, 'u2') && !uraCan(st, 'u3')); assert.ok(uraOpen({ got: { 'deco:cup3': 1 } })); });
+test('相手は2人ずつ。車検に通り、ガチャ限定パーツは使っていない', () => { for (const c of URA) { const L = foesAt(c.id); assert.equal(L.length, 2, c.id); for (const [w, k] of L) { assert.ok(PEOPLE[w]); const m = decode(k); assert.equal(check(m, REGS[0]).length, 0); for (const s of Object.keys(TABLES)) if (s !== 'body') assert.ok(!TABLES[s][m[s]]?.rare, c.id + s); } } });
+for (const c of URA) test(`${c.name}: 店で買えるパーツだけの車で勝てる`, () => { const t = buildTrack(c.code, 3), me = decode(ANS[c.id]); let win = 0, foe = 0; for (const [i, lanes] of [[0, 1, 2], [1, 2, 0], [2, 0, 1]].entries()) { const r = new Race(t, [me, ...foesAt(c.id).map(q => decode(q[1]))].map((m, k) => ({ spec: assemble(m), lane: lanes[k] })), c.laps, 5 + i * 3, c.env); for (let q = 0; q < 300; q++) r.step(); r.start([.18, .1, .1]); while (!r.over) r.step(); if (r.ranking()[0] === 0 && r.cars[0].finished) win++; foe += r.cars.slice(1).filter(q => q.finished).length; } assert.ok(win, '1回も勝てない'); assert.ok(foe >= 4, '相手が走りきらない ' + foe); });

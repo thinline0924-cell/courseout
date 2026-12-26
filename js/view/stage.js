@@ -32,6 +32,8 @@ const tofu = s => { const g = new THREE.Group(), m = new THREE.MeshPhysicalMater
 const thuds = d => { const L = []; let was = true, p = d.F[0]; for (const f of d.F) { const on = f[8] < .35; if (on && !was) L.push([f[0], Math.min(1, Math.max(.08, (p[2] - f[2]) / .008 / 1.1))]); was = on; p = f; } if (!L.length) L.push([d.hit, .8]); return L; };
 // 重りや板を、mm だけ浮かせる
 const bob = (w, z) => { if (w.userData.flap) { swing(w, z); if (w.hull) w.hull.rotation.z = z * w.userData.flap.turn; } else if (w.userData.turn) w.rotation.z = z * w.userData.turn; else w.position.y = w.userData.y + z; };
+// 凹凸の計算は、面が画素より小さいと 0 で割って壊れる。壊れた1画素が映り込みに入ると、映り込みを使う物がすべて真っ黒になるので、そのときは元の向きを使う
+{ const k = 'bumpmap_pars_fragment', a = 'return normalize( abs( fDet ) * surf_norm - vGrad );', c = THREE.ShaderChunk[k]; if (c.includes(a)) THREE.ShaderChunk[k] = c.replace(a, 'vec3 nB = abs( fDet ) * surf_norm - vGrad; float lB = dot( nB, nB ); return lB > 1e-30 && lB < 1e30 ? nB / sqrt( lB ) : surf_norm;'); else console.warn('bump'); }
 export class Stage {
   constructor(canvas) {
     this.cv = canvas; this.small = Math.min(innerWidth, innerHeight) < 600;
@@ -260,7 +262,7 @@ export class Stage {
     const k = cut && kind !== 'go' ? 1 : 1 - Math.exp(-dt * 5); this.eye.lerp(this.goal, k); this.look.lerp(this.aimAt, k); this.fov = cut && kind !== 'go' ? fov : this.fov + (fov - this.fov) * k; C.position.copy(this.eye); C.lookAt(this.look); C.fov = this.fov; C.updateProjectionMatrix(); this.snap = this.top2; if (kind === 'go' && !this.top2) { this.tv.kind = 'low'; this.tv.age = 0; this.tv.dur = 2.4; }
   }
   // raw: 前のコマからの実際の間隔(ミリ秒)。止まっている画面は描かない
-  render(dt, raw = 0) { if (this.mode !== 'shop') { this.cam.near = .01; this.cam.far = 60; } if (this.mode === 'race') this.sky?.step(dt, this.cam); this.rest();
+  render(dt, raw = 0) { if (this.mode !== 'shop') { this.cam.near = .01; this.cam.far = 60; } if (this.mode === 'race') { this.sky?.step(dt, this.cam); this.venue?.userData.step?.(Math.min(dt, .1)); } this.rest();
     if (raw) this.pace(raw); // 解像度を変えると画面が消えるので、描く前に決める
     if (this.mode === 'desk') { const mv = this.desk.update(Math.min(dt, .05)); if (!mv && !this.dirty) return void (this.ms.length = 0); this.dirty = false; const h = stance(this.desk.scene); if (h !== this.deskH) { this.deskH = h; this.desk.sun.shadow.needsUpdate = true; } this.r.render(this.desk.scene, this.cam); }
     else if (this.mode === 'shop') { const mv = this.shop.update(Math.min(dt, .15)); if (!mv && !this.dirty) return void (this.ms.length = 0); this.dirty = false; this.r.render(this.shop.scene, this.cam); }

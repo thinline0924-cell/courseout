@@ -44,6 +44,8 @@ import { door, lobby, WHY } from './ui/net.js';
 import { Sound } from './ui/sound.js';
 import { STEP } from './ui/music.js';
 import { renew } from './ui/renew.js';
+import { bonusOpen, bonusTake } from './data/bonus.js';
+import { bonusHtml } from './ui/bonus.js';
 import { esc, partSvg, planSvg } from './ui/draw.js';
 
 const $ = s => document.querySelector(s), main = $('#main'), hud = $('#hud');
@@ -54,7 +56,7 @@ const START = [
   { name: 'デリバリー', body: 5, chassis: 1, motor: 3, bat: 2, tire: 2, fr: 5, rr: 3, fth: 5, rh: 1, rb: 2, gap: 2, dampm: 2, c1: 3, c2: 0, c3: 1, pat: 5, num: 24 },
   { name: 'ナイトライン', body: 9, chassis: 0, motor: 2, bat: 0, tire: 3, comp: 1, fr: 3, rr: 1, fth: 4, rh: 1, gear: 2, c1: 4, c2: 11, c3: 0, pat: 2, num: 3 },
 ];
-const st = { cars: START.map(sanitize), cur: 0, own: [], won: {}, best: {}, course: 'c0', edit: 'Ss', cpu: true, p2: 1, p2code: '', got: {}, q: 'auto', qs: 0, nick: '', net: 'c0', reg: 'std', my: null, yen: 1500, tix: 3, miss: 0, free: '', fuda: 0, care: {}, careUse: {}, room: 0, gp: null, look: { bench: 0, mat: 0, case: 0, deco: [], meter: 0, trail: 0 }, daily: { key: '', got: {} }, hist: {}, dayBest: {}, rec: 'c0' };
+const st = { cars: START.map(sanitize), cur: 0, own: [], won: {}, best: {}, course: 'c0', edit: 'Ss', cpu: true, p2: 1, p2code: '', got: {}, q: 'auto', qs: 0, nick: '', net: 'c0', reg: 'std', my: null, yen: 1500, tix: 3, miss: 0, free: '', fuda: 0, care: {}, careUse: {}, room: 0, gp: null, look: { bench: 0, mat: 0, case: 0, deco: [], meter: 0, trail: 0 }, daily: { key: '', got: {} }, log: { key: '', n: 0 }, hist: {}, dayBest: {}, rec: 'c0' };
 // v2: コースを実寸(1マス540mm)に直した。前の自作コースはパーツを足して同じ形に保つ
 const take = d => { Object.assign(st, d); if (!d.v) { const f = k => k.replace(/C/g, 'Cs').replace(/W/g, 'WW'); st.own = (d.own || []).map(c => ({ ...c, code: f(c.code) })); st.edit = f(d.edit || 'Ss'); st.best = {}; } st.cars = d.cars.map(c => c && sanitize(c)); };
 const saved = await loadSave(); if (saved) try { take(saved); } catch { }
@@ -176,7 +178,10 @@ function home(keep) {
   const m = car(), s = assemble(m), T = stage.toTown(s), got = st.daily.key === dayKey() ? Object.keys(st.daily.got).length : 0;
   put(homeHtml(st, { snap: snapCar, days: Math.max(0, 3 - got), fresh: st.free !== dayKey(), neu: app?.ready }), keep); T.onMove = () => { spots(); const p = T.car && T.toyAt(); if (p) snd.toy(p, document.hidden ? 0 : 1); }; stage.onTrain = () => { if (view === 'home') snd.train(); }; spotKey = '';
   loadBody(s.parts.body.id).then(() => { if (view === 'home') T.setCar(s); });
+  // その日はじめて街に来たら、ボーナスの紙を1回だけ出す
+  if (bonusOpen(st, dayKey()) && asked !== dayKey()) { asked = dayKey(); setTimeout(() => { if (view === 'home' && !sheetOf && !run && !party && !stage.town.go) act.bonus(); else asked = ''; }, 900); }
 }
+let asked = '';
 // 建物の札を、街の上の位置に合わせる
 let spotKey = ''; function spots() { const el = $('#spots'), T = stage.town; if (!el) return; el.classList.toggle('off', !!T.go || !!T.hold); const L = T.where(), k = L.map(q => q.map(v => v | 0)).join() + innerWidth; if (k === spotKey) return; spotKey = k; const put = []; for (const [n, x, y] of L.sort((p, q) => q[2] - p[2])) { const b = el.querySelector(`[data-v="${n}"]`); if (!b) continue; const w = b.offsetWidth, h = b.offsetHeight, X = Math.max(6, Math.min(innerWidth - w - 6, x - w / 2)), top = (stage.inset.t || 0) + 4; let Y = Math.max(top, y - h - 12); const hit = v => put.find(r => X < r[0] + r[2] + 3 && r[0] < X + w + 3 && v < r[1] + r[3] + 3 && r[1] < v + h + 3); for (let i = 0; i < 4; i++) { const r = hit(Y); if (!r) break; Y = r[1] - h - 4; } if (Y < top) { Y = top; for (let i = 0; i < 4; i++) { const r = hit(Y); if (!r) break; Y = r[1] + r[3] + 4; } } put.push([X, Y, w, h]); b.style.transform = `translate(${Math.round(X)}px,${Math.round(Y)}px)`; b.style.setProperty('--x', Math.round(x - X) + 'px'); } el.classList.add('on'); }
 const toSpot = k => { if (view !== 'home' || stage.town.go) return; shut(); stage.town.enter(k, () => { if (view !== 'home') return; if (k === 'case') goCase(); else if (k === 'test') act.test({}); else if (k === 'caps') { shopTab = 'caps'; show('shop'); } else if (k === 'shop') { shopTab = 'box'; show('shop'); } else show(k); save(); }); };
@@ -435,6 +440,7 @@ function guide(keep) {
   ['賞金とガチャ', 'レースやデイリーチャレンジに出ると、賞金がもらえます。使い道は、電池、ガチャチケット、作業台の飾り、メンテナンス用品、日替わりセール、車の置き場所の追加、グランプリの参加費です。どれも、使わなくても全部のレースに出られます。ガチャからは、ショップでは買えないボディやパーツ、塗料、柄、作業台、速度計、走行エフェクトが出ます。コレクション対象は重複しません。そのほかに、電池、メンテナンス用品、賞金、交換メダルが何度でも出るので、全部そろえたあとも引けます。メダルをためると、ショップの「日替わり」で好きなアイテムと交換できます。10回以内に必ず1つ「SR」が出ます。賞金もチケットもゲーム内だけのもので、実際のお金はかかりません。'],
   ['グランプリ', '3つの会場を続けて走り、着順の点の合計で決まります。途中で車を直してもかまいません。3位でも、参加費より多く戻ります。優勝すると作業台に置けるトロフィーがもらえ、次のグランプリに出られます。'], ['メンテナンス用品', '1つで3レースぶん使えます。ショップの「電池」で買い、「使う」にしておくと、ふつうのレースとグランプリで少しだけ効きます。'], ['車を解体する', '自宅の「解体」で、車を1台しまえます。付いていたパーツは全部パーツケースに戻り、使いかけの電池も残りのまま戻ります。'],
   ['セーブデータとアプリ', 'データは、この端末に自動で残ります。「メニュー」の「セーブデータ」で文字やファイルにすると、別の端末へ移せます。'],
+  ['ログインボーナス', '1日1回、毎朝5時(日本時間)から受け取れます。7日で1まわりし、7日目はチケット3枚と2,000円です。間があいても、続きの日から受け取れます。メニューからも開けます。'],
   ['デイリーチャレンジ', '毎朝5時(日本時間)に3つ、変わったレースが出ます。雨や氷、減りの早い電池、割れやすい車、パーツの欠けた車、車でない相手との競走などです。3段階の目標があり、賞金とチケットがもらえます。'],
   ['パーツの色', '塗装のページの下で、シャーシ、ローラー、プレート、ホイール、タイヤなど10か所の色を別々に変えられます。色は車のコードにも入ります。'],
   ['ランキング', 'コースごとのタイム、パーツ代のわりに速い車(コスパ)などで競います。記録は、送られた車で同じ計算をやり直し、合った物だけが載ります。自分の車を投稿して、ほかの人の車を借りて走ることもできます。'],
@@ -538,6 +544,7 @@ const act = {
   dial: d => { snd.fx('dial'); const [a, b, s] = DIALS[d.v]; car()[d.v] = Math.max(a, Math.min(b, car()[d.v] + s * +d.d)); garage(1); },
   code: () => { codeOpen = !codeOpen; garage(); }, load: () => { const m0 = decode($('#incode').value), { m, n } = m0 ? mineOnly(m0) : {}; if (!m) return toast('コードが読めません。18、30、42、54文字のどれかです。もう一度確かめてください'); let i = st.cars.findIndex((c, k) => !c && k < 8); if (i < 0) i = st.cars.length < 8 ? st.cars.length : -1; if (i < 0) return toast('車の置き場所がいっぱいです。不要な車を解体してください'); st.cars[i] = { ...m, name: 'もらった車' }; grantCar(st.got, m); st.cur = i; codeOpen = false; garage(); toast(n ? `${i + 1}台目に組みました。手元にない物は、近い物に替えました` : `${i + 1}台目に組みました`); },
   scrap: async () => { const n = car().name || '名称未設定', L = back(car()); shut(); await settle(); st.cars[st.cur] = null; while (st.cars.length && !st.cars.at(-1)) st.cars.pop(); st.cur = st.cars.findIndex(Boolean); st.p2 = st.cars[st.p2] ? st.p2 : st.cur; codeOpen = false; pick = null; snd.fx('pick'); view === 'home' ? home() : show('garage'); toast(`「${n}」を解体しました。パーツ${L.length}点はパーツケースに戻しました`); },
+  bonus: () => openSheet(() => bonusHtml(st, dayKey(), ph)), bonusget: () => { if (!bonusTake(st, dayKey())) return; save(); snd.fx('coin'); if (view === 'home') home(1); openSheet(() => bonusHtml(st, dayKey(), ph, 1)); sheetOf = () => bonusHtml(st, dayKey(), ph); },
   sellsheet: () => st.cars.filter(Boolean).length < 2 ? toast('最後の1台は解体できません。先に別の車を追加してください') : openSheet(() => sellHtml(st, back(car()), snapCar)), shut, renew: () => app.apply(), newcheck: async () => { const w = await app.check(); if (app.ready) { if (sheetOf) openSheet(sheetOf); return; } toast({ same: '最新版です', load: '新しい版を読み込んでいます。終わると「更新」が出ます' }[w] || '確認できませんでした。電波のある所でもう一度ためしてください'); }, more: () => openSheet(() => moreHtml(st, snd.on, !inApp() && !window.claude?.use, app)), begin,
   cellsheet: () => openSheet(() => cellHtml(st, (p, i) => pic('bat', p, i))), cellput: d => { setBat(+d.v); shut(); }, cellbuy: d => { const i = +d.v, y = priceOf('bat', i); if (st.yen < y) return; st.yen -= y; addCell(st, i, 1); setBat(i); shut(); toast(`${TABLES.bat[i].name}を1組買って、入れました`); },
   setvol: d => { st[d.k] = +d.v; volume(); openSheet(sheetOf); }, pickmine: () => choose?.('mine'), pickcloud: () => choose?.('cloud'), install: async () => { if (!askApp) return openSheet(() => installHtml()); const e = askApp; askApp = null; shut(); await e?.prompt?.(); }, regopen: () => { regOpen = !regOpen; },

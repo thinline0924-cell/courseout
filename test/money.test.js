@@ -4,6 +4,7 @@ import { CAPS, COLL, draw } from '../js/data/prize.js';
 import { assemble, DEFAULT, sanitize } from '../js/data/parts.js';
 import { GP, GPT, CARE, ROOMS, gain, gpAdd, gpRank, gpOpen, deals, freeSlot, roomOf, tended, spendCare, addCare } from '../js/data/money.js';
 import { COURSES } from '../js/data/courses.js';
+import { BONUS, bonusDay, bonusTake } from '../js/data/bonus.js';
 import { dayKey } from '../js/data/daily.js';
 import { openCloud } from '../js/net/cloud.js';
 import { toCode, fromCode } from '../js/store.js';
@@ -19,6 +20,10 @@ test('グランプリは3戦の点で決まり、3位でも参加費より多く
 test('メンテナンス用品は効きめがあり、使い切ると止まる', () => { const spec = assemble(sanitize({ ...DEFAULT })); for (const c of CARE) { const st = fresh(); addCare(st, c.id, 1); assert.deepEqual(tended(st, spec), spec); st.careUse[c.id] = 1; assert.notDeepEqual(tended(st, spec), spec); assert.equal(spendCare(st).length, 1); assert.deepEqual(tended(st, spec), spec); } });
 test('ガレージは広げただけ置ける', () => { const st = fresh(); st.cars = Array(ROOMS[0][0]).fill({}); assert.equal(freeSlot(st), -1); st.cars[3] = null; assert.equal(freeSlot(st), 3); st.cars[3] = {}; st.room = 1; assert.equal(freeSlot(st), ROOMS[0][0]); assert.equal(roomOf(st), ROOMS[1][0]); });
 
+test('ログインボーナスは1日1回。7日で1まわりし、間があいても続きから受け取れる', () => {
+  const st = fresh(); for (let d = 1; d <= 15; d++) { const k = `2026-01-${d * 2}`, a = JSON.stringify({ ...st, log: 0 }); assert.equal(bonusDay(st), (d - 1) % 7); assert.equal(bonusTake(st, k), BONUS[(d - 1) % 7]); assert.notEqual(JSON.stringify({ ...st, log: 0 }), a); const b = JSON.stringify(st); assert.equal(bonusTake(st, k), null); assert.equal(JSON.stringify(st), b); }
+  assert.equal(st.cells[2].n, 2); assert.equal(st.fuda, 2); assert.equal(st.tix, 12);
+});
 // バックアップの置き場のまね
 const shelf = v => { const D = { v, n: 0 }; return { D, doc: () => ({ get: async () => ({ exists: !!D.v, data: () => D.v, metadata: { fromCache: false } }), set: async q => { D.v = q; D.n++; } }) }; };
 const cloud = (db, st, o = {}) => openCloud({ db, uid: 'u1', get: () => st, had: () => true, take: () => assert.fail('取りこんだ'), ask: () => assert.fail('聞いた'), ...o });

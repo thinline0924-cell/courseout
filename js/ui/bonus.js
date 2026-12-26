@@ -1,0 +1,8 @@
+// ログインボーナスの紙。7日ぶんの台紙に判を押していく
+import { BONUS, bonusOpen } from '../data/bonus.js';
+const FACE = [['<b class="y">500<small>円</small></b>'], ['tix', 1], ['bat-nh', 1], ['<b class="y">1,000<small>円</small></b>'], ['care-oil', 4], ['tix', 2], ['tix', 3, '<b class="y">2,000<small>円</small></b>']];
+const TICKET = '<svg viewBox="0 0 84 50" aria-hidden="true"><path d="M2 4H82V18A7 7 0 0 0 82 32V46H2V32A7 7 0 0 0 2 18Z" fill="#cf2020"/><path d="M60 8V42" stroke="#fff" stroke-width="2" stroke-dasharray="4 4"/><circle cx="31" cy="25" r="12" fill="#fff"/><path d="M19 25H43" stroke="#cf2020" stroke-width="3"/><circle cx="31" cy="25" r="3.5" fill="#cf2020"/></svg>', STAMP = '<i class="hanko" aria-label="受け取り済み">済</i>';
+export function bonusHtml(st, key, ph, fresh) {
+  const open = bonusOpen(st, key), n = st.log?.n || 0, at = open ? n % 7 : (n - 1) % 7, face = ([a, c, more = '']) => a[0] === '<' ? a : `${a === 'tix' ? TICKET : ph(a, 76, 55)}${c > 1 ? `<em>×${c}</em>` : ''}${more}`;
+  return `<div class="sheet" role="dialog" aria-label="ログインボーナス"><header><h2>ログインボーナス</h2><button data-a="shut">閉じる</button></header><ol class="card7">${BONUS.map((b, i) => { const had = i < at || i === at && !open; return `<li class="${i === at ? 'now' : ''} ${had ? 'had' : ''} ${i === at && fresh ? 'pop' : ''}" aria-label="${i + 1}日目 ${b.name}"><small>${i + 1}日目</small><span>${face(FACE[i])}</span>${had ? STAMP : ''}</li>`; }).join('')}</ol><div class="bd"><p><b>${open ? '今日のボーナス' : '受け取りました'}</b><br>${BONUS[at].name}</p><div class="row">${open ? '<button class="btn go" data-a="bonusget">受け取る</button>' : '<button class="btn" data-a="shut">閉じる</button>'}</div><p class="s">毎朝5時(日本時間)に次の日へ進みます。間があいても、続きから受け取れます。</p></div></div>`;
+}

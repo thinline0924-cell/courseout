@@ -97,7 +97,7 @@ const LAND = {
   },
 };
 // ---- 街割り。箱 {q, x, z, w, d} と道 [x0, z0, x1, z1, 幅] に分ける ----
-const RIVER = 3.2, RAIL = 1.5;
+const RIVER = 3.2, RAIL = 1.5, VERGE = .9; // VERGE は、線路と手前の道のあいだの草地
 function plan([, W, H, T], R) {
   const L = [], roads = [], loops = []; let deep = 0;
   // ふつうの街を、でたらめな所で分けていく
@@ -109,9 +109,11 @@ function plan([, W, H, T], R) {
   };
   const x0 = -W / 2, z0 = -H / 2, S = 13, N = 11, B = 9, X = W / 2 + 1 + S, wild = (x, z, w, d) => cut(() => rough, x, z, w, d, 0); cut(T, x0, z0, W, H, 1);
   // まわりの街。奥には川と線路が通る
-  const top = z0 - 1 - RAIL, riv = top - RIVER, Z0 = riv - 1 - N, Z1 = z0 + H + 1 + B; wild(-X, z0, S, H + 1 + B); wild(W / 2 + 1, z0, S, H + 1 + B); wild(x0, z0 + H + 1, W, B); wild(-X, Z0, X * 2, N);
+  const top = z0 - 1 - VERGE - RAIL, riv = top - RIVER, Z0 = riv - 1 - N, Z1 = z0 + H + 1 + B; wild(-X, z0, S, H + 1 + B); wild(W / 2 + 1, z0, S, H + 1 + B); wild(x0, z0 + H + 1, W, B); wild(-X, Z0, X * 2, N);
   roads.push([-X, z0 - .5, X, z0 - .5, 1], [x0 - .5, z0, x0 - .5, Z1, 1], [-x0 + .5, z0, -x0 + .5, Z1, 1], [x0, z0 + H + .5, -x0, z0 + H + .5, 1], [-X, riv - .5, X, riv - .5, 1]);
-  return { W, H, X, Z0, Z1, L, roads, riv, top, x0, z0 };
+  // 川を渡る道は、手前の街の縦の道とまっすぐつなげる。近すぎる橋はかけない
+  const bridge = []; for (const x of [...roads.filter(r => r[0] === r[2] && r[4] >= 1 && Math.abs(r[1] - z0) < .01).map(r => r[0]).sort((a, b) => Math.abs(a) - Math.abs(b)), x0 - 9, -x0 + 9]) if (bridge.every(b => Math.abs(b - x) > 5)) bridge.push(x); bridge.sort((a, b) => a - b);
+  return { W, H, X, Z0, Z1, L, roads, riv, top, x0, z0, bridge };
 }
 // 区画の角を丸めた四角
 const plate = (g, x, z, w, d, r) => { g.beginPath(); g.roundRect(x, z, w, d, r); g.fill(); };
@@ -127,9 +129,14 @@ function ground(A, R, small) {
   }
   // 川。岸はゆるく曲がる
   const zz = A.riv + RIVER / 2, wave = (w, col) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); for (let x = -X; x <= X; x += .5) g.lineTo(x, zz + Math.sin(x * .17 + 1) * .28 + Math.sin(x * .07) * .3); g.stroke(); }; g.fillStyle = '#b4c19c'; g.fillRect(-X, A.riv, pw, RIVER); wave(2, '#d3d2cb'); wave(1.75, '#8fb3c2'); wave(1.1, '#9bbdca'); speck(-X, zz - .5, pw, 1, 300, 'rgba(255,255,255,.16)', 'rgba(20,60,80,.05)', .2);
-  A.bridge = [-X * .62, -A.W * .28, A.W * .36, X * .7]; for (const x of A.bridge) { g.fillStyle = '#a4a8a8'; g.fillRect(x - .4, A.riv, .8, RIVER); g.fillStyle = '#f1efe8'; for (const e of [-.5, .4]) g.fillRect(x + e, A.riv, .1, RIVER); }
   // 線路
   g.fillStyle = '#c0bbb0'; g.fillRect(-X, A.top, pw, RAIL); g.fillStyle = '#8f8a80'; for (let x = -X; x < X; x += .24) g.fillRect(x, A.top + .42, .09, .66); g.fillStyle = '#6f7476'; for (const z of [.56, .9]) g.fillRect(-X, A.top + z, pw, .045);
+  g.fillStyle = '#b4c19c'; g.fillRect(-X, A.top + RAIL, pw, VERGE); speck(-X, A.top + RAIL, pw, VERGE, pw * 14, 'rgba(40,60,20,.09)', 'rgba(230,240,180,.12)');
+  // 橋から踏切を通って、手前の道まで続く道。線路の所は、レールの溝だけ見せる
+  for (const x of A.bridge) {
+    const S = A.top + RAIL + VERGE; g.fillStyle = '#a4a8a8'; g.fillRect(x - .5, A.riv, 1, S - A.riv); g.fillStyle = '#d3d2cb'; for (const e of [-.58, .5]) g.fillRect(x + e, A.top + RAIL, .08, VERGE); g.fillStyle = '#b7b3a8'; g.fillRect(x - .5, A.top + .36, 1, .78); g.fillStyle = '#6f7476'; for (const z of [.56, .9]) g.fillRect(x - .5, A.top + z, 1, .05);
+    g.fillStyle = '#f2f2ee'; g.fillRect(x + .04, A.top + .1, .42, .07); g.fillRect(x - .46, A.top + 1.33, .42, .07); g.strokeStyle = '#f2f2ee'; g.lineWidth = .045; g.setLineDash([.34, .34]); for (const [p, q] of [[A.riv + .1, A.top - .1], [A.top + RAIL + .1, S - .1]]) { g.beginPath(); g.moveTo(x, p); g.lineTo(x, q); g.stroke(); } g.setLineDash([]);
+  }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph).rotateX(-Math.PI / 2).translate(0, 0, Z0 + ph / 2), new THREE.MeshStandardMaterial({ map: t, roughness: .95 })), big = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -.02, 0), new THREE.MeshStandardMaterial({ color: '#c6c8b8', roughness: 1 })); m.receiveShadow = true; m.add(big); return m;
 }
 // ふつうの街の1区画。広さに合わせて、家並み・事務所・集合住宅のどれかを敷きつめる
@@ -152,14 +159,17 @@ export class Town {
   build(asp) {
     const i = MAPS.findIndex(q => asp < q[0]); if (this.key === i) return; this.key = i; this.free(); const R = rng(911 + i * 7), A = plan(MAPS[i], R), { W, H } = A, g = this.g = new THREE.Group(), B = new Pile(), G = new Pile(), trees = [], X = [], v0 = new V3(); this.spots = []; const gd = ground(A, R, this.st.small);
     for (const { q, x, z, w, d, main } of A.L) {
-      const cx = x + w / 2, cz = z + d / 2, go = LAND[q], [fw, fd] = SIZE[q] || [w, d], sc = go ? Math.min(1.3, (w - .3) / fw, (d - .3) / fd) : 1; for (const p of [B, G]) { p.wash = go ? 0 : WASH; p.at(cx, 0, cz, 0, sc); } const M0 = B.m.clone(), tree = (a, b, s) => { v0.set(a, 0, b).applyMatrix4(M0); trees.push([v0.x, v0.z, s * sc * (.85 + R() * .3), !go]); };
+      const cx = x + w / 2, cz = z + d / 2, go = LAND[q], [fw, fd] = SIZE[q] || [w, d], sc = go ? Math.min(1.3, (w - .3) / fw, (d - .3) / fd) : 1; for (const p of [B, G]) { p.wash = go ? 0 : WASH; p.at(cx, 0, cz, 0, sc); } const M0 = B.m.clone(), tree = (a, b, s) => { v0.set(a, 0, b).applyMatrix4(M0); const h = s * sc * (.85 + R() * .3), r = h * 1.2, near = (v, p, n) => n < r * 2 ? p + n / 2 : Math.max(p + r, Math.min(p + n - r, v)); trees.push([near(v0.x, x, w), near(v0.z, z, d), h, !go]); };
       if (go) { const n = X.length; go(B, G, R, tree, X); for (const e of X.slice(n)) { v0.set(e[1], e[2], e[3]).applyMatrix4(M0); e.splice(1, 3, v0.x, v0.y, v0.z, sc); } this.spots.push({ k: SPOTS[q][0], name: SPOTS[q][1], p: new V3(q === 'N' ? -.75 : 0, TALL[q], q === 'N' ? .55 : q === 'S' ? -.35 : q === 'H' ? -.5 : 0).applyMatrix4(M0), w, d, c: new V3(cx, 0, cz) }); if (q === 'R') this.home = [x, z, w, d]; }
       else if (q === 'k') { for (let n = 0; n < w * d * 1.1; n++) { const a = (R() - .5) * (w - .8), b = (R() - .5) * (d - .8); if (Math.hypot((a / w + .2) * 2.2, (b / d + .2) * 2.6) > .62) tree(a, b, .2 + R() * .14); } }
       else lots(B, G, R, w, d, tree, main || z > H / 2);
     }
-    // 街路樹、信号、橋の欄干
-    for (const p of [B, G]) { p.wash = WASH; p.at(0, 0, 0); } for (const [a, b, u, v, w] of A.roads) { if (w < 1 || Math.abs(a) > W / 2 + 1 && a === u) continue; if (a !== u && Math.abs(b) < H / 2) for (let x = a + .9; x < u - .6; x += .9 + R() * .9) if (R() < .5) trees.push([x, b + (R() < .5 ? .62 : -.62), .12 + R() * .03, 1]); if (a === u) for (const [z, s] of [[b, 1], [v, -1]]) { B.cyl(.56, 0, z + s * .1, .02, .7, '#7b8184', .016, 8); B.box(.42, .64, z + s * .1, .28, .08, .05, '#3a4043'); } }
-    for (const x of A.bridge) for (const s of [-.45, .45]) B.box(x + s, 0, A.riv + RIVER / 2, .06, .15, RIVER, '#f1efe8'); B.box(0, 0, A.top + 1.42, A.X * 2, .12, .04, '#b8bcba'); B.wash = G.wash = 0;
+    // 街路樹、信号、橋の欄干。交わる道の上には植えない
+    const onRoad = (x, z, r) => A.roads.some(([a, b, u, v, w]) => x > Math.min(a, u) - (a === u ? w / 2 + r : 0) && x < Math.max(a, u) + (a === u ? w / 2 + r : 0) && z > Math.min(b, v) - (b === v ? w / 2 + r : 0) && z < Math.max(b, v) + (b === v ? w / 2 + r : 0));
+    for (const p of [B, G]) { p.wash = WASH; p.at(0, 0, 0); } for (const [a, b, u, v, w] of A.roads) { if (w < 1 || Math.abs(a) > W / 2 + 1 && a === u) continue; if (a !== u && Math.abs(b) < H / 2) for (let x = a + .9; x < u - .6; x += .9 + R() * .9) if (R() < .5) { const z = b + (R() < .5 ? .7 : -.7), s = .12 + R() * .03; if (!onRoad(x, z, s * 1.2)) trees.push([x, z, s, 1]); } if (a === u) for (const [z, s] of [[b, 1], [v, -1]]) { B.cyl(a + .56, 0, z + s * .1, .02, .7, '#7b8184', .016, 8); B.box(a + .42, .64, z + s * .1, .28, .08, .05, '#3a4043'); } }
+    for (const x of A.bridge) { for (const s of [-.55, .55]) { B.box(x + s, 0, A.riv + RIVER / 2, .08, .2, RIVER, '#f1efe8'); for (const z of [0, RIVER]) B.box(x + s, 0, A.riv + z + (z ? -.08 : .08), .14, .3, .16, '#cfcac0'); } }
+    for (const z of [A.top + .02, A.top + 1.48]) [-A.X, ...A.bridge, A.X].forEach((x, i, L) => { if (!i) return; const a = L[i - 1] + (i > 1 ? .68 : 0), b = x - (i < L.length - 1 ? .68 : 0); B.box((a + b) / 2, .1, z, b - a, .025, .02, '#b8bcba'); for (let q = a; q < b; q += .6) B.box(q, 0, z, .025, .13, .025, '#a4a8a6'); }); B.wash = G.wash = 0;
+    this.gates(A, B, g);
     const body = B.mesh(this.mat), glass = G.mesh(this.gm); glass.castShadow = false; g.add(gd, body, glass);
     { const geo = new THREE.IcosahedronGeometry(1, 3), p = geo.attributes.position, v = new V3(); for (let n = 0; n < p.count; n++) { v.fromBufferAttribute(p, n); const h = 1 + .16 * Math.sin(v.x * 7 + 1) * Math.sin(v.y * 8) * Math.sin(v.z * 7 + 2) + .07 * Math.sin(v.x * 19) * Math.sin(v.z * 17 + v.y * 13); p.setXYZ(n, v.x * h, v.y * h * .95, v.z * h); } geo.computeVertexNormals(); const T = new THREE.InstancedMesh(geo, this.leaf, trees.length), K = new THREE.InstancedMesh(new THREE.CylinderGeometry(.09, .12, 1, 7), new THREE.MeshStandardMaterial({ color: '#8a745f', roughness: 1 }), trees.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new V3(0, 1, 0); trees.forEach(([x, z, s, pale], n) => { q.setFromAxisAngle(up, R() * 6.3); m.compose(v.set(x, s * 1.75, z), q, new V3(s, s * (1 + R() * .3), s)); T.setMatrixAt(n, m); C0.setHSL(.24 + R() * .05, .34 + R() * .12, .24 + R() * .08); if (pale) C0.lerp(LEAF, .62); T.setColorAt(n, C0); m.compose(v.set(x, s * .5, z), q, new V3(s, s, s)); K.setMatrixAt(n, m); }); T.castShadow = T.receiveShadow = K.castShadow = true; g.add(T, K); }
     for (const [, x, y, z, s] of X) { const d = new THREE.Mesh(new THREE.CylinderGeometry(.82, .82, 1.27, 40, 1, true), this.dome); d.position.set(x, y + .64 * s, z); d.scale.setScalar(s); g.add(d); }
@@ -173,8 +183,17 @@ export class Town {
     this.train = one(b => { for (let n = 0; n < 5; n++) { const x = -n * 2.25; b.box(x, .12, 0, 2.15, .48, .42, '#f4f4f2'); b.box(x, .34, 0, 2.16, .15, .43, '#4d626e'); b.box(x, .18, 0, 2.16, .06, .43, '#d8562b'); b.box(x, .6, 0, 2, .05, .34, '#c4c9ca'); for (const a of [-.75, .75]) b.box(x + a, .02, 0, .5, .12, .3, '#34393c'); } }); this.train.position.z = A.top + .75; this.tr = { t: 4, x: A.X };
     this.scene.add(g); const L = Math.max(W, H) * .8, s = this.sun; s.position.set(-L * .75, L * 1.25, L * .55); const c = s.shadow.camera; c.left = c.bottom = -L * 1.15; c.right = c.top = L * 1.15; c.near = 1; c.far = L * 4; c.updateProjectionMatrix(); s.shadow.needsUpdate = true;
   }
+  // 踏切。棒と警報灯だけが動く
+  gates(A, B, g) {
+    const n = A.bridge.length, P = []; A.bridge.forEach((x, i) => { for (const [s, z] of [[1, .22], [-1, 1.28]]) { const X = x + s * .62, Z = A.top + z; B.cyl(X, 0, Z, .03, .62, '#e8c32a', .03, 10); for (const y of [.12, .3, .48]) B.cyl(X, y, Z, .032, .08, '#26292c', .032, 10); B.geo(new THREE.BoxGeometry(.3, .045, .02).rotateZ(.7), '#f0c21c', X, .7, Z); B.geo(new THREE.BoxGeometry(.3, .045, .02).rotateZ(-.7), '#26292c', X, .7, Z); B.box(X, .5, Z, .34, .05, .04, '#26292c'); B.box(X, 0, Z, .16, .2, .14, '#5b6468'); P.push([i, X, Z, s]); } });
+    const p = new Pile(); for (let i = 0; i < 6; i++) p.box(.09 + i * .165, -.018, 0, .165, .036, .036, i % 2 ? '#26292c' : '#f0c21c'); const arm = p.mesh(this.mat), M = this.arms = new THREE.InstancedMesh(arm.geometry, this.mat, n * 2), D = this.lamps = new THREE.InstancedMesh(new THREE.CylinderGeometry(.05, .05, .05, 14).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial(), n * 4); M.frustumCulled = D.frustumCulled = false; const m = new THREE.Matrix4(); P.forEach(([, X, Z], j) => { for (const q of [0, 1]) D.setMatrixAt(j * 2 + q, m.makeTranslation(X + (q ? .13 : -.13), .525, Z)); }); this.bar = { P, x: A.bridge, top: A.top, k: A.bridge.map(() => 0), shut: A.bridge.map(() => false), t: 0 }; g.add(M, D); this.cross(0);
+  }
+  cross(dt) {
+    const C = this.bar, T = this.tr; if (!C) return; C.t += dt; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), ax = new V3(0, 0, 1), one = new V3(1, 1, 1); C.x.forEach((x, i) => { C.shut[i] = !!T?.on && T.x > x - 9 && T.x - 11.4 < x + .9; C.k[i] += Math.max(-dt * 1.1, Math.min(dt * 1.1, (C.shut[i] ? 1 : 0) - C.k[i])); });
+    C.P.forEach(([i, X, Z, s], j) => { const a = (1 - C.k[i]) * 1.4; this.arms.setMatrixAt(j, m.compose(tmpV.set(X, .3, Z), q.setFromAxisAngle(ax, s > 0 ? Math.PI - a : a), one)); for (const n of [0, 1]) this.lamps.setColorAt(j * 2 + n, C0.set(C.shut[i] && (C.t * 2.4 | 0) % 2 === n ? '#ff2a1c' : '#5a2320')); }); this.arms.instanceMatrix.needsUpdate = this.lamps.instanceColor.needsUpdate = true;
+  }
   // 四方を広い道に囲まれた所だけを、車が回る輪にする
-  wide([, W, H, T], A) { const O = [[A.x0, A.z0, W, H]], cut = (n, x, z, w, d) => { if (typeof n === 'string') return; const [k, g, ...C] = n; if (g < 1) return; const v = k === 'v', all = (v ? w : d) - g * (C.length - 1), sum = C.reduce((a, c) => a + c[0], 0); let p = v ? x : z; for (const [m, c] of C) { const e = m / sum * all, r = v ? [p, z, e, d] : [x, p, w, e]; O.push(r); cut(c, ...r); p += e + g; } }; cut(T, A.x0, A.z0, W, H); return O.filter(r => r.some((v, i) => Math.abs(v - this.home[i]) > .01)).filter((r, i) => !i || r[2] * r[3] < 80); }
+  wide([, W, H, T], A) { const O = [[A.x0, A.z0, W, H]], cut = (n, x, z, w, d) => { if (typeof n === 'string') return; const [k, g, ...C] = n; if (g < 1) return; const v = k === 'v', all = (v ? w : d) - g * (C.length - 1), sum = C.reduce((a, c) => a + c[0], 0); let p = v ? x : z; for (const [m, c] of C) { const e = m / sum * all, r = v ? [p, z, e, d] : [x, p, w, e]; O.push(r); cut(c, ...r); p += e + g; } }; cut(T, A.x0, A.z0, W, H); const Y = A.bridge.slice(1).map((x, i) => [A.bridge[i] + .5, A.riv, x - A.bridge[i] - 1, A.z0 - 1 - A.riv]); return O.filter(r => r.some((v, i) => Math.abs(v - this.home[i]) > .01)).filter((r, i) => !i || r[2] * r[3] < 80).concat(Y.filter((_, i) => i % 2 === 0)); }
   setCar(spec) { if (this.spec === spec) return; this.spec = spec; if (this.car) { disposeCar(this.car); this.car.removeFromParent(); } const c = this.car = buildCar(spec, false, true); c.traverse(o => { o.castShadow = false; }); c.scale.setScalar(6.2); this.scene.add(c); if (!this.blob) { this.blob = this.st.shadeDisc(); this.scene.add(this.blob); } }
   fit() { // 見えている範囲に、街の中央がちょうど収まる距離
     const C = this.st.cam, a = C.aspect; this.build(a); const el = a < .8 ? 1.02 : a < 1.35 ? .92 : a < 2.25 ? .78 : .74, az = a < .8 ? .13 : .2; C.fov = 22; const t = Math.tan(11 * Math.PI / 180), dir = new V3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)), r = new V3(Math.cos(az), 0, -Math.sin(az)), u = dir.clone().cross(r); let D = 0, lo = 1e9, hi = -1e9; const at = new V3();
@@ -190,9 +209,9 @@ export class Town {
   }
   // 道の車、コースのミニ四駆、電車を動かす。前がつかえた車は待つ
   flow(dt) {
-    const me = this.car?.position, L = this.cars; for (let n = 0; n < L.length; n++) { const c = L[n], fx = Math.cos(c.a), fz = -Math.sin(c.a), near = (x, z, r) => { const a = x - c.x, b = z - c.z, f = a * fx + b * fz; return f > 0 && f < r && Math.abs(a * fz - b * fx) < .3; }; let stop = me && near(me.x, me.z, 1.5); for (let j = 0; j < L.length && !stop; j++) { if (j !== n && near(L[j].x, L[j].z, .85)) { const same = Math.cos(L[j].a - c.a) > .5; stop = same || j < n; } } c.wait = stop ? c.wait + dt : 0; if (c.wait > 2.5) { stop = false; if (c.wait > 3.6) c.wait = 0; } c.s = (c.s ?? 1) + ((stop ? 0 : 1) - (c.s ?? 1)) * Math.min(1, dt * 7); c.k = (c.k + dt * c.v * c.s) % c.sum; let q = c.k, i = 0; while (q > c.L[i] && i < c.L.length - 1) q -= c.L[i++]; const N = c.Q.length, p = c.Q[i], o = c.Q[(i + 1) % N], e = q / c.L[i]; c.x = p[0] + (o[0] - p[0]) * e; c.z = p[1] + (o[1] - p[1]) * e; const a = Math.atan2(p[1] - o[1], o[0] - p[0]); let da = a - c.a; da -= Math.round(da / 6.2832) * 6.2832; c.a += da * Math.min(1, dt * 12); c.m.position.set(c.x, 0, c.z); c.m.rotation.y = c.a; }
+    const me = this.car?.position, L = this.cars; for (let n = 0; n < L.length; n++) { const c = L[n], fx = Math.cos(c.a), fz = -Math.sin(c.a), near = (x, z, r) => { const a = x - c.x, b = z - c.z, f = a * fx + b * fz; return f > 0 && f < r && Math.abs(a * fz - b * fx) < .3; }; const K = this.bar, bi = K ? K.x.findIndex(x => Math.abs(x - c.x) < .5) : -1, dz = bi < 0 ? 9 : fz > 0 ? K.top - .02 - c.z : c.z - K.top - 1.52, bus = c.v < .9 ? .43 : .32, held = bi >= 0 && Math.abs(fz) > .8 && K.shut[bi] && dz > bus - .25 && dz < bus + .12; let stop = held || me && near(me.x, me.z, 1.5); for (let j = 0; j < L.length && !stop; j++) { if (j !== n && near(L[j].x, L[j].z, .85)) { const same = Math.cos(L[j].a - c.a) > .5; stop = same || j < n; } } c.wait = stop ? c.wait + dt : 0; if (c.wait > 2.5 && !held) { stop = false; if (c.wait > 3.6) c.wait = 0; } c.s = (c.s ?? 1) + ((stop ? 0 : 1) - (c.s ?? 1)) * Math.min(1, dt * 7); c.k = (c.k + dt * c.v * c.s) % c.sum; let q = c.k, i = 0; while (q > c.L[i] && i < c.L.length - 1) q -= c.L[i++]; const N = c.Q.length, p = c.Q[i], o = c.Q[(i + 1) % N], e = q / c.L[i]; c.x = p[0] + (o[0] - p[0]) * e; c.z = p[1] + (o[1] - p[1]) * e; const a = Math.atan2(p[1] - o[1], o[0] - p[0]); let da = a - c.a; da -= Math.round(da / 6.2832) * 6.2832; c.a += da * Math.min(1, dt * 12); c.m.position.set(c.x, 0, c.z); c.m.rotation.y = c.a; }
     for (const c of this.minis) { c.k = (c.k + dt * c.v / c.len) % 1; const N = c.pts.length - 1, t = c.k * N, i = t | 0, a = c.pts[i], b = c.pts[(i + 1) % N], x = b.x - a.x, z = b.z - a.z, l = Math.hypot(x, z) || 1; c.m.position.set(a.x + x * (t - i) - z / l * c.o, a.y + (b.y - a.y) * (t - i) + .005, a.z + z * (t - i) + x / l * c.o).applyMatrix4(c.M); c.m.rotation.set(0, Math.atan2(-z, x), Math.atan2(b.y - a.y, l), 'YXZ'); c.m.scale.setScalar(c.M.elements[5]); }
-    const T = this.tr, E = T.lim ??= 24; T.t -= dt; if (T.t < 0) { if (!T.on) this.st.onTrain?.(); T.x = T.on ? T.x + dt * 5 : -E; T.on = 1; if (T.x > E + 11) { T.on = 0; T.t = 7; } } this.train.visible = !!T.on; this.train.position.x = T.x;
+    const T = this.tr, E = T.lim ??= 24; T.t -= dt; if (T.t < 0) { if (!T.on) this.st.onTrain?.(); T.x = T.on ? T.x + dt * 5 : -E; T.on = 1; if (T.x > E + 11) { T.on = 0; T.t = 7; } } this.train.visible = !!T.on; this.train.position.x = T.x; this.cross(dt);
   }
   toyAt() { return tmpV.copy(this.car.position).project(this.st.view0()).x || .001; }
   // 札を付ける画面の位置

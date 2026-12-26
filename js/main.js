@@ -17,8 +17,8 @@ import { loadSave, saver, keep as keepSave, where, toCode, fromCode, getShot, pu
 import { DAILY, today, byId, seedOf, entries as dayEntries, mark, medal, GOAL, PAY, MEDAL, TIPS, okPart, dayKey } from './data/daily.js';
 import { GOALS } from './data/goals.js';
 import { PACERS } from './sim/pacer.js';
-import { boardHtml, table } from './ui/board.js';
-import { openBoard } from './net/board.js';
+import { boardHtml, table, profile } from './ui/board.js';
+import { openBoard, calling, meet } from './net/board.js';
 import { REC, recEntry, score, verify, merge, kinds } from './sim/record.js';
 import { dailyHtml } from './ui/daily.js';
 import { look, cards, cardHtml } from './ui/hint.js';
@@ -262,14 +262,19 @@ function dayResult(R) {
   return `<div class="score"><i class="med m${k}">${MEDAL[k] || 'なし'}</i><span><b>${txt}</b><p>${nx}${d.mark ? `。ねらいは${d.mark.toFixed(2)}秒` : ''}</p></span></div>${money}`;
 }
 // ---- ランキング ----
-let B = null, opening = false, recM = null, rv = { tab: 'rank', k: 't', plain: true, sort: 'new', say: '' }, bad = new Set(), okd = new Set(), testing = false;
+let B = null, opening = false, recM = null, rv = { tab: 'rank', k: 't', plain: true, sort: 'new', say: '', who: '' }, bad = new Set(), okd = new Set(), testing = false;
+// プレイヤーの紙面に載せる、いまの車とひとこと。at は載せた時刻
+const card = () => ({ c: encode(sanitize(car())), cn: car().name || '名称未設定', w: (st.bio || '').trim().slice(0, 60), at: Date.now() });
+const unsent = () => { if (!B?.can || !B.send) return false; const on = B.runs.find(q => q.me)?.r || {}; return Object.entries(B.mine.runs).some(([c, q]) => Object.keys(q).some(k => on[c]?.[k]?.join() !== q[k].join())); };
 const recCourse = () => ({ ...COURSES.find(c => c.id === st.rec) || COURSES[0] });
-function boardPage(keep) { put(boardHtml(st, B, { ...rv, plan: c => plan(c).html, snapCar, esc, bad, okd, car: car(), name: car().name || '名称未設定' }), keep); if (!B && !opening) { opening = true; openBoard(() => { if (view === 'board' && document.activeElement?.tagName !== 'INPUT') boardPage(1); recheck(); }).then(b => { B = b; if (view === 'board') boardPage(1); recheck(); }); } }
+function boardPage(keep) { B?.pull?.(); put(boardHtml(st, B, { ...rv, plan: c => plan(c).html, snapCar, esc, bad, okd, car: car(), name: car().name || '名称未設定', bio: st.bio || '', unsent: unsent() }), keep); if (!B && !opening) { opening = true; openBoard(() => { if (view === 'board' && document.activeElement?.tagName !== 'INPUT') boardPage(1); recheck(); }, () => view === 'board').then(b => { B = b; if (view === 'board') boardPage(1); recheck(); }); } else if (B && !testing) setTimeout(recheck); }
 // 画面に出ている上位の記録を、この端末でも計算し直す。合わない物はランキングから外す
+const toCheck = () => rv.who ? (B && profile(B, rv.who, bad)?.best || []).map(({ c, q }) => ({ q, k: 't', cid: c.id })) : rv.tab === 'who' ? COURSES.flatMap(c => table(B, c.id, 't', false, bad).slice(0, 3).map(q => ({ q, k: 't', cid: c.id }))) : rv.tab !== 'rank' ? [] : table(B, recCourse().id, rv.k, rv.plain, bad).slice(0, 20).map(q => ({ q, k: rv.k, cid: recCourse().id, plain: rv.plain }));
 async function recheck() {
-  if (testing || !B) return; testing = true; const { k, plain } = rv, cid = recCourse().id;
-  for (const q of table(B, cid, k, plain, bad).filter(q => !q.house).slice(0, 20)) { const key = cid + k + q.c + q.v; if (okd.has(key) || bad.has(key)) continue; await new Promise(f => setTimeout(f, 60)); if (view !== 'board') break; const w = verify(cid, q.c); (w && w[k] === q.v && (!plain || w.f) ? okd : bad).add(key); if (view === 'board') boardPage(1); }
-  testing = false; if (view === 'board' && (rv.k !== k || rv.plain !== plain || recCourse().id !== cid)) recheck();
+  if (testing || !B) return; testing = true; let fresh = 0;
+  while (view === 'board') {
+    const n = toCheck().find(({ q, k, cid }) => !q.house && !okd.has(cid + k + q.c + q.v) && !bad.has(cid + k + q.c + q.v)); if (!n) break; await new Promise(f => setTimeout(f, 60)); const { q, k, cid, plain } = n, w = verify(cid, q.c); (w && w[k] === q.v && (!plain || w.f) ? okd : bad).add(cid + k + q.c + q.v); fresh++; if (view === 'board' && document.activeElement?.tagName !== 'INPUT') boardPage(1);
+  } testing = false;
 }
 const sendErr = e => toast(e?.code === 'resource_exhausted' ? '混んでいます。1分ほど待ってから、もう一度送ってください' : e?.code === 'quota_exceeded' ? '置き場がいっぱいです。この端末には残しました' : B?.why || '送れませんでした。この端末には残しました');
 let recNow = null; function recResult(R) {
@@ -429,7 +434,8 @@ const netBadge = () => { const b = $('#nav [data-v=net]'), n = party?.view().lis
 async function enter(code, host) {
   if (busy2 || party) return; st.nick = ($('#netname')?.value ?? st.nick).trim().slice(0, 12); typed = code; busy2 = true; why = ''; netPage(1); let link;
   try { link = await openLink(code, host); } catch (e) { why = WHY[e.message] ? e.message : 'late'; busy2 = false; if (view === 'net') netPage(1); return; }
-  party = new Party(link, code, host, { n: st.nick, c: encode(car()) }, {
+  party = new Party(link, code, host, { n: st.nick, c: encode(car()), b: kind() === 'room' ? null : await calling(card()).catch(() => null) }, {
+    meet,
     change: () => { netBadge(); if (party?.host && !run && !arming && view !== 'result' && party.h?.ph === 'run') return party.back(); if (view === 'net') netPage(1); if (view === 'result') agree(); netWait(); },
     grid: g => { launch('net', g); },
     go: h => { const f = () => { if (run?.net && !run.wait && run.phase === 'grid') signal(h); else if (arming || run?.wait) setTimeout(f, 60); }; f(); },
@@ -468,7 +474,7 @@ function guide(keep) {
   ['ログインボーナス', '1日1回、毎朝5時(日本時間)から受け取れます。7日で1まわりし、7日目はチケット3枚と2,000円です。間があいても、続きの日から受け取れます。メニューからも開けます。'],
   ['デイリーチャレンジ', '毎朝5時(日本時間)に3つ、変わったレースが出ます。雨や氷、減りの早い電池、割れやすい車、パーツの欠けた車、車でない相手との競走などです。3段階の目標があり、賞金とチケットがもらえます。'],
   ['パーツの色', '塗装のページの下で、シャーシ、ローラー、プレート、ホイール、タイヤなど10か所の色を別々に変えられます。色は車のコードにも入ります。'],
-  ['ランキング', 'コースごとのタイム、パーツ代のわりに速い車(コスパ)などで競います。記録は、送られた車で同じ計算をやり直し、合った物だけが載ります。自分の車を投稿して、ほかの人の車を借りて走ることもできます。'],
+  ['ランキング', 'コースごとのタイム、パーツ代のわりに速い車(コスパ)などで競います。記録は、送られた車で同じ計算をやり直し、合った物だけが載ります。名前を押すと、その人の車と記録が見られます。オンラインの同じルームにいた人には、名前と車、ひとこと、自己最速が伝わり、ランキングにも出ます。自分の車を投稿して、ほかの人の車を借りて走ることもできます。'],
   ['この競技の決まり', 'スタートしたら車には触れません。3レーン(オンライン対戦は5レーン)のコースを走り、レーンチェンジで内と外が入れ替わります。レーンから飛び出した車はそこで終わりです。速い車ではなく、飛び出す寸前で踏みとどまる車が勝ちます。'],
   ['シャーシの選び方', '形は三通りあります。両軸モーターを真ん中に置く形は、前後をじかに回すので無駄が少なく、使えるギヤは3.5から4.0まで。モーターが前の形は、上り下りで頭が浮きにくい。モーターが後ろの形はいちばん種類が多く、ギヤも広く選べます。軸間が長くトレッドが広いほど直線で安定し、コーナーでは抵抗が増えます。床から低いシャーシは踏んばりますが、坂の折れ目で腹をこすります。'],
   ['モーターの選び方', '坂やコーナーが多ければ力のあるもの、直線が長ければ回転の高いもの。パワー系は速いぶん、レーンチェンジの橋で飛びやすくなります。「パワー トルク」と「パワー スピード」は片軸シャーシ専用、「パワー ツイン」は両軸シャーシ専用、「オープン」は大会では使えません。'],
@@ -537,9 +543,10 @@ let turnN = 0; function caseFit(L, was) { const n = ++turnN; stage.mode = 'garag
 const act = {
   qual: d => { st.q = d.v; st.qs = 0; stage.quality(d.v); if (sheetOf) return openSheet(sheetOf); const y = main.scrollTop; guide(1); main.scrollTop = y; },
   dayrun: d => { dayD = byId(d.v); const n = okPart(dayD, car(), TABLES); if (n.length) return toast(`${LABEL[n[0]] || n[0]}が、このチャレンジの条件に合いません`); launch('day'); }, daybad: d => toast(`${LABEL[okPart(byId(d.v), car(), TABLES)[0]]}が、このチャレンジの条件に合いません`), dayall: () => { dayAll = true; dayPage(1); },
-  rtab: d => { rv.tab = d.v; boardPage(); main.scrollTop = 0; }, rcourse: d => { st.rec = d.v; const x = $('.rcs')?.scrollLeft, y = $('.rcs')?.scrollTop; boardPage(1); if ($('.rcs')) { $('.rcs').scrollLeft = x; $('.rcs').scrollTop = y; } recheck(); }, rkind: d => { rv.k = d.v; boardPage(1); recheck(); }, rplain: d => { rv.plain = !!d.v; boardPage(1); recheck(); }, psort: d => { rv.sort = d.v; boardPage(1); },
+  rtab: d => { rv.tab = d.v; rv.who = ''; boardPage(); main.scrollTop = 0; recheck(); }, who: d => { rv.who = d.v; rv.y = main.scrollTop; boardPage(); main.scrollTop = 0; recheck(); }, whoback: () => { rv.who = ''; boardPage(); main.scrollTop = rv.y || 0; recheck(); }, watchat: d => { st.rec = d.c; act.watch(d); }, sendall: async () => { try { await B.run(st.nick || 'ななし', B.mine.runs, REC.ver, card()); toast('ランキングに載せました'); } catch (e) { sendErr(e); } if (view === 'board') { boardPage(1); recheck(); } },
+  sendme: async () => { if (!B) return; try { await B.run(st.nick || 'ななし', B.mine.runs, REC.ver, card()); toast(B.can ? '載せました' : 'この端末に残しました'); } catch (e) { sendErr(e); } if (view === 'board') boardPage(1); }, rcourse: d => { st.rec = d.v; const x = $('.rcs')?.scrollLeft, y = $('.rcs')?.scrollTop; boardPage(1); if ($('.rcs')) { $('.rcs').scrollLeft = x; $('.rcs').scrollTop = y; } recheck(); }, rkind: d => { rv.k = d.v; boardPage(1); recheck(); }, rplain: d => { rv.plain = !!d.v; boardPage(1); recheck(); }, psort: d => { rv.sort = d.v; boardPage(1); },
   recrun: () => { recM = sanitize(car()); recM.name = car().name; const L = check(recM, REGS[0]); if (L.length) return toast('標準の車検に合わない車は、ランキングに出られません'); launch('rec'); }, watch: d => { const m = decode(d.v); if (!m) return; m.name = '投稿の車'; const i = B?.cars.find(q => q.c === d.v), h = B && table(B, recCourse().id, rv.k, rv.plain, bad).find(q => q.c === d.v); m.name = i?.name && rv.tab === 'cars' ? i.name : h ? h.n + 'の車' : m.name; recM = m; launch('rec'); },
-  send: async () => { const q = recNow; if (!q || !B) return; recNow = null; const b = $('[data-a=send]'); if (b) b.disabled = true; let ok = true; try { await B.run(st.nick || 'ななし', q.runs, REC.ver); } catch (e) { ok = false; sendErr(e); } if (view === 'result') { const L = table(B, q.cid, 't', q.s.f, bad), n = L.findIndex(x => x.me) + 1; if (b) b.outerHTML = `<p class="note2">${ok && n ? `周回時間のランキングで${n}位です。` : ok ? '記録を送りました。' : 'この端末に残しました。'}</p>`; } },
+  send: async () => { const q = recNow; if (!q || !B) return; recNow = null; const b = $('[data-a=send]'); if (b) b.disabled = true; let ok = true; try { await B.run(st.nick || 'ななし', q.runs, REC.ver, card()); } catch (e) { ok = false; sendErr(e); } if (view === 'result') { const L = table(B, q.cid, 't', q.s.f, bad), n = L.findIndex(x => x.me) + 1; if (b) b.outerHTML = `<p class="note2">${ok && n ? `周回時間のランキングで${n}位です。` : ok ? '記録を送りました。' : 'この端末に残しました。'}</p>`; } },
   post: async () => { if (!B) return; const c = encode(sanitize(car())), L = B.mine.cars; if (L.some(q => q.c === c)) return toast('この車は、もう投稿してあります'); if (L.length >= 5) return toast('投稿は5台までです。どれかを取り下げてください'); const w = $('#say')?.value.trim().slice(0, 60) || ''; try { await B.post(st.nick || 'ななし', [{ id: B.newId(), c, name: car().name || '名称未設定', w, at: Date.now() }, ...L]); toast(B.can ? '投稿しました' : 'この端末に残しました'); rv.say = ''; } catch (e) { sendErr(e); } if (view === 'board') { $('#say') && ($('#say').value = ''); boardPage(1); } },
   unpost: async d => { try { await B.post(st.nick || 'ななし', B.mine.cars.filter(q => q.id !== d.v)); toast('取り下げました'); } catch (e) { sendErr(e); } if (view === 'board') boardPage(1); }, plike: async d => { if (!B) return; try { await B.like(d.v); } catch (e) { sendErr(e); } if (view === 'board') boardPage(1); },
   take: d => { const m0 = decode(d.v); if (!m0) return; const { m, n } = mineOnly(m0), q = B?.cars.find(x => x.c === d.v); m.name = q?.name || '借りた車'; let i = freeSlot(st); if (i < 0) return toast('車の置き場所がいっぱいです。不要な車を解体するか、ショップの「日替わり」で置き場所を増やしてください'); st.cars[i] = m; st.cur = i; grantCar(st.got, m); save(); toast(n ? '組みました。手元にない物は、近い物に替えました' : 'この設計で1台組みました'); show('garage'); },
@@ -593,7 +600,7 @@ document.addEventListener('pointerdown', e => { snd.boot(); const b = e.target.c
 let rep = 0; const stopRep = () => { clearTimeout(rep); clearInterval(rep); rep = 0; };
 document.addEventListener('pointerdown', e => { const b = e.target.closest('[data-a=dial],[data-a=num]'); if (!b) return; stopRep(); rep = setTimeout(() => { rep = setInterval(() => { act[b.dataset.a](b.dataset); save(); }, 85); }, 380); });
 for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, stopRep); document.addEventListener('scroll', stopRep, true);
-document.addEventListener('input', e => { const t = e.target; if (t.id === 'nick') { st.nick = t.value.trim().slice(0, 12); save(); } if (t.id === 'loadfile' && t.files[0]) t.files[0].text().then(restore); if (t.id === 'say') rv.say = t.value; if (t.id === 'carname') { car().name = t.value; save(); const e = bayEl.querySelector('.ttl b'); if (e) e.textContent = t.value || '名称未設定'; } if (t.id === 'netname') { st.nick = t.value; save(); } if (t.id === 'netcode') typed = t.value; if (t.id === 'ename') ed.name = t.value; if (t.id === 'evenue') ed.venue = t.value; if (t.id === 'elaps') ed.laps = +t.value; });
+document.addEventListener('input', e => { const t = e.target; if (t.id === 'nick') { st.nick = t.value.trim().slice(0, 12); save(); } if (t.id === 'loadfile' && t.files[0]) t.files[0].text().then(restore); if (t.id === 'say') rv.say = t.value; if (t.id === 'bio') { st.bio = t.value; save(); } if (t.id === 'carname') { car().name = t.value; save(); const e = bayEl.querySelector('.ttl b'); if (e) e.textContent = t.value || '名称未設定'; } if (t.id === 'netname') { st.nick = t.value; save(); } if (t.id === 'netcode') typed = t.value; if (t.id === 'ename') ed.name = t.value; if (t.id === 'evenue') ed.venue = t.value; if (t.id === 'elaps') ed.laps = +t.value; });
 document.addEventListener('keydown', e => { if (view === 'open' && !e.repeat) { if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); stage.desk.auto(); } if (e.key === 'Escape') act.leave(); } if (view === 'title' && !e.repeat && /^(Enter| )$/.test(e.key)) { e.preventDefault(); return begin(); } if (e.key === 'Escape' && sheetOf) return shut(); if (!run || e.repeat) return; const k = e.key.toLowerCase(); if (k === ' ' || k === 'f' || k === 'j') { e.preventDefault(); if (run.phase === 'grid') return act.ready(); if (k === 'j') press(byKey('p2')); else if (k === 'f' || run.mode !== 'vs') press(byKey('p1')); } if (k === 'c') act.cam(); if (k === 'escape') act.quit(); });
 addEventListener('resize', () => { if (atCar()) bay(); layout(); });
 

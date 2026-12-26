@@ -13,7 +13,7 @@ export class Party {
   // hook: change() 画面を直す / grid(レースの条件) / go(合図の長さ) / run(反応時間) / end(理由)
   constructor(link, code, host, me, hook, now = () => Date.now()) {
     this.link = link; this.code = code; this.host = host; this.hook = hook; this.now = now; this.no = 0; this.at = ''; link.on.change = () => this.look(); link.on.end = r => this.close(r);
-    link.set({ v: VER, t: now(), n: text(me.n, 12) || 'ななし', c: me.c, ok: host, no: 0, ...(host ? { h: { who: [link.me], c: null, laps: 5, reg: 'std', cpu: true, pt: {}, no: 0, ph: 'lobby' } } : {}) }); this.timer = setInterval(() => this.look(), 300);
+    link.set({ v: VER, t: now(), n: text(me.n, 12) || 'ななし', c: me.c, ...(me.b ? { b: me.b } : {}), ok: host, no: 0, ...(host ? { h: { who: [link.me], c: null, laps: 5, reg: 'std', cpu: true, pt: {}, no: 0, ph: 'lobby' } } : {}) }); this.timer = setInterval(() => this.look(), 300);
   }
   get mine() { return this.link.peers().find(p => p.id === this.link.me)?.st || {}; }
   get head() { return this.link.peers().filter(p => p.st.h && p.st.v).sort((a, b) => a.st.t - b.st.t)[0]; }
@@ -64,6 +64,7 @@ export class Party {
   // だれかの状態が変わるたびに、次へ進めるか調べる
   look() {
     if (this.dead) return; const h = this.h, L = this.link.peers(); if (!h) { if (this.met && !this.host) { this.gone ??= this.now(); if (this.now() - this.gone > 6000) this.close('host'); } this.hook.change?.(); return; } this.met = true; this.gone = null;
+    for (const p of L) if (p.id !== this.link.me && p.st.b && this.hook.meet) { const k = JSON.stringify([p.st.n, p.st.b]); this.cards ??= new Map(); if (this.cards.get(p.id) !== k) { this.cards.set(p.id, k); this.hook.meet(p.st.n, p.st.b); } } // 相手の記録と車。画面の側で確かめて残す
     if (this.host) this.drive(h, L); const g = this.h, inIt = Array.isArray(g.grid) && (g.grid.some(q => q.i === this.link.me) || (!!g.tour && Array.isArray(g.who) && g.who.includes(this.link.me)));
     if (inIt && g.no > this.no && g.ph === 'grid') { const c = course5(g.course), grid = g.grid.slice(0, MAX).map(q => ({ i: text(q.i, 64), n: text(q.n, 12) || 'ななし', m: decode(text(q.c, 80)), l: num(q.l, 0, 4, 0) | 0, r: num(q.r, 0, LATE, .2), e: num(q.e, 0, 7, 0) | 0 })); this.no = g.no; if (c && grid.every(q => q.m) && new Set(grid.map(q => q.l)).size === grid.length) { this.grid = grid; this.at = 'grid'; if (!this.host) this.link.set({ ok: false }); this.hook.grid({ grid, course: { ...c, id: 'net', laps: g.dist === 10 ? 10 : 5 }, seed: num(g.seed, 0, 1e6, 1) | 0, no: g.no, tour: cleanTour(g.tour, text) }); } else this.at = ''; }
     if (this.at && g.no === this.no) { if (this.at === 'grid' && (g.ph === 'go' || g.ph === 'run')) { this.at = 'go'; this.hook.go(num(g.hold, 2.4, 6, 3)); } if (this.at === 'go' && g.ph === 'run' && Array.isArray(g.rt)) { this.at = 'run'; this.hook.run(this.grid.map((q, i) => num(g.rt[i], 0, LATE, LATE))); } }

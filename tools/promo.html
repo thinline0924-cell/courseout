@@ -28,8 +28,16 @@ async function race(o) {
 }
 // 分解した車が組み上がる
 async function build(o) {
-  const m = mk(HERO); await loadBody(TABLES.body[m.body].id); S.showCar(assemble({ ...m, stab: 3, damp: 3 })); flushPaint(); S.spin = 0; dry = true; S.render(.016); S.bay().shape(false); S.work(b => b.takeAll()); for (let t = 0; t < 9; t += .05) S.render(.05); const go = () => S.work(b => b.fitAll()), hold = o.hold || 0; let on = !hold; if (on) go(); for (let t = 0; t < (o.t || 0); t += .02) S.render(.02); let clk = 0; const y0 = S.ty; lens = k => { k.fov = 26 - 3 * clk / o.dur; k.updateProjectionMatrix(); };
+  const m = mk({ ...HERO, ...(o.m || {}) }); await loadBody(TABLES.body[m.body].id); S.showCar(assemble({ ...m, stab: 3, damp: 3 })); flushPaint(); S.spin = 0; dry = true; S.render(.016); S.bay().shape(false); S.work(b => b.takeAll()); for (let t = 0; t < 9; t += .05) S.render(.05); const go = () => S.work(b => b.fitAll()), hold = o.hold || 0; let on = !hold; if (on) go(); for (let t = 0; t < (o.t || 0); t += .02) S.render(.02); let clk = 0; const y0 = S.ty; lens = k => { k.fov = 26 - 3 * clk / o.dur; k.updateProjectionMatrix(); };
   return { step(dt) { clk += dt; if (!on && clk >= hold) { on = true; go(); } if (!S.bench.open) { S.ty = y0 - 1.55 + (clk - hold) * .35; S.tp = .34; } S.dirty = true; S.render(dt * (on ? o.speed || 1 : 1)); } };
+}
+// 部品を1つはめるところの接写。on: 先に付けておく部品、slot: いま付ける部品、e/a: その部品から見たカメラと見る先(mm)
+async function fit(o) {
+  const m = mk({ ...HERO, ...(o.m || {}) }); await loadBody(TABLES.body[m.body].id); S.showCar(assemble({ ...m, stab: 3, damp: 3 })); flushPaint(); S.spin = 0; dry = true; S.render(.016); const b = S.bay(); b.shape(false); S.work(b => b.takeAll()); for (let t = 0; t < 9; t += .05) S.render(.05);
+  for (const s of o.on || []) { b.off.delete(s); for (const it of b.items.get(s) || []) { it.t = it.goal = 0; b.land(it); b.pose(it); } } for (const s of o.hide || []) for (const it of b.items.get(s) || []) it.h.visible = false;
+  for (const s of [].concat(o.slot)) { b.off.delete(s); b.hero(s); (b.items.get(s) || []).forEach((it, i) => { if (o.gap !== undefined) it.wait = i * o.gap; }); } const P = o.i === undefined ? new V3(...(o.p || [0, 0, 0])) : b.items.get([].concat(o.slot)[0])[o.i].A.clone(); for (let t = 0; t < (o.t || 0); t += 1 / 60) S.render(1 / 60);
+  let clk = 0; const K0 = new V3(), K1 = new V3(), at = (g, a, c, u) => b.g.localToWorld(g.set(...a.map((v, i) => v + ((c || a)[i] - v) * u)).add(P)); b.g.updateMatrixWorld(true); lens = k => { const u = clk / o.dur; at(K0, o.e, o.e2, u); at(K1, o.a || [0, 0, 0], o.a2, u); k.up.set(0, 1, 0); k.position.copy(K0); k.lookAt(K1); k.fov = o.f || 26; k.updateProjectionMatrix(); k.updateMatrixWorld(); };
+  return { step(dt) { clk += dt; S.dirty = true; S.render(dt * (o.speed || 1)); } };
 }
 // 塗装ブース
 async function paint(o) {
@@ -50,7 +58,7 @@ async function show(o) {
 // 題字の地
 async function card(o) { const cv = document.createElement('canvas'); cv.width = cv.height = 4; const g = cv.getContext('2d'); g.fillStyle = o.bg; g.fillRect(0, 0, 4, 4); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return { step() { if (!dry) flat(t); } }; }
 const F = new THREE.Scene(), FC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), FQ = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ toneMapped: false, depthTest: false, depthWrite: false })); F.add(FQ); const flat = t => { FQ.material.map = t; FQ.material.needsUpdate = true; S.r.clear(); draw(F, FC); S.r.clearDepth(); };
-const KIND = { race, build, paint, town, shop, show, card };
+const KIND = { race, build, fit, paint, town, shop, show, card };
 // 重ねる文字。地は1色の四角、角は丸めない
 const logo = new Image(); { const v = new DOMParser().parseFromString(titleHtml(1), 'text/html').querySelector('svg'); v.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); v.setAttribute('width', 1424); v.setAttribute('height', 612); logo.src = 'data:image/svg+xml,' + encodeURIComponent(v.outerHTML); await logo.decode(); }
 const u = H / 1080, INK = '#14171a'; function over(g, o, t) {

@@ -74,7 +74,7 @@ npx serve .
 | `js/view/bench.js` | 分解した部品の並べ方と動き |
 | `js/net/` | 通信対戦。部屋の進行(`party.js`)と、つなぎ方(`link.js`) |
 | `js/ui/`、`js/main.js` | 画面、音、線画 |
-| `tools/` | ライバル選び(`sweep.mjs` → `hard.mjs` → `rivals.mjs`)、フォント切り出し、画面撮影。`*.html` は立体だけを見る確認用ページ。宣伝映像は `promo.cjs` で場面を描き、`promo.py` でつなぐ |
+| `tools/` | ライバル選び(`sweep.mjs` → `hard.mjs` → `rivals.mjs`)、フォント切り出し、画面撮影。`*.html` は立体だけを見る確認用ページ。宣伝映像は `promo.cjs` で場面を描き、`promo_intro.py` で前奏を作り、`promo.py` でつなぐ |
 
 テスト:
 

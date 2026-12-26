@@ -1,5 +1,6 @@
 // パーツは実寸(mm)・実重量(g)で持つ。性能はここから計算で決まる。
 // note は「何が起きるか」を書く。数字と食い違うことは書かない。
+// 入手先は3つ。何も書いていない物ははじめから使える。buy は店で買う値段(賞金の円)、rare はガチャからだけ出る。like は、持っていないときに替わる番号
 export const BODIES = [
   { id: 'raigo', name: '雷轟', yomi: 'らいごう', g: 11, top: 48, cd: 0.52, cl: 0.25, note: '低く長いカウル。空気抵抗が小さい。' },
   { id: 'kabuto', name: '兜割', yomi: 'かぶとわり', g: 16, top: 54, cd: 0.66, cl: 0.45, note: '角つき重装。重いぶん跳ねにくい。' },
@@ -13,22 +14,22 @@ export const BODIES = [
   { id: 'hayate', name: '疾風迅雷', yomi: 'しっぷうじんらい', g: 12, top: 47, cd: 0.47, cl: 0.4, note: '長距離耐久車型。空力は一番きれい。' },
   { id: 'inazuma', name: '電光', yomi: 'でんこう', g: 9, top: 45, cd: 0.49, cl: 0.22, note: '面で割った一枚のくさび。軽くて抵抗も小さい。' },
   { id: 'kuma', name: '熊五郎', yomi: 'くまごろう', g: 13, top: 58, cd: 0.7, cl: 0.38, note: '白熊が運転するバギー。頭のぶん重心が高い。' },
-  { id: 'tanuki', name: '狸囃子', yomi: 'たぬきばやし', g: 14, top: 60, cd: 0.74, cl: 0.2, note: '狸と骨組みの屋根。風をよく受ける。' },
+  { id: 'tanuki', buy: 1200, like: 14, name: '狸囃子', yomi: 'たぬきばやし', g: 14, top: 60, cd: 0.74, cl: 0.2, note: '狸と骨組みの屋根。風をよく受ける。' },
   { id: 'nekomata', name: '猫又', yomi: 'ねこまた', g: 13, top: 58, cd: 0.7, cl: 0.42, note: '猫のバギー。立てた翼で少し押さえる。' },
   { id: 'kazaguruma', name: '風車', yomi: 'かざぐるま', g: 12, top: 50, cd: 0.68, cl: 0.06, note: '屋根のない二人乗り。見た目より風の抵抗がある。' },
   { id: 'tetsujin', name: '鉄人号', yomi: 'てつじんごう', g: 11, top: 48, cd: 0.62, cl: 0.02, note: '葉巻形の古いレーシングカー。細く、翼はない。' },
-  { id: 'dohyo', name: '土俵入', yomi: 'どひょういり', g: 19, top: 66, cd: 0.82, cl: 0.02, note: '石を積んだ大型ダンプ。とても重く、背が高い。' },
+  { id: 'dohyo', buy: 1400, like: 5, name: '土俵入', yomi: 'どひょういり', g: 19, top: 66, cd: 0.82, cl: 0.02, note: '石を積んだ大型ダンプ。とても重く、背が高い。' },
   { id: 'ryusei', name: '流星', yomi: 'りゅうせい', g: 13, top: 52, cd: 0.51, cl: 0.3, note: '低く流れる実車風クーペ。くせがない。' },
   { id: 'arashi', name: '嵐山', yomi: 'あらしやま', g: 15, top: 60, cd: 0.72, cl: 0.5, note: '張り出したフェンダーのオフロードレーサー。大きな翼でよく押さえる。' },
-  { id: 'kiteki', name: '汽笛', yomi: 'きてき', g: 18, top: 64, cd: 0.86, cl: 0.02, note: '煙突のある機関車。重くて風もよく受けるが、目立つ。' },
+  { id: 'kiteki', buy: 1600, like: 3, name: '汽笛', yomi: 'きてき', g: 18, top: 64, cd: 0.86, cl: 0.02, note: '煙突のある機関車。重くて風もよく受けるが、目立つ。' },
   { id: 'mougyu', name: '猛牛', yomi: 'もうぎゅう', g: 14, top: 52, cd: 0.62, cl: 0.12, note: '長い鼻からスーパーチャージャーが飛び出す。どっしりした実車風。' },
   { id: 'soudou', tail: 76, name: '双胴', yomi: 'そうどう', g: 12, top: 48, cd: 0.6, cl: 0.46, note: '左右の細い胴で車輪を包む。間を風が抜ける。' },
   { id: 'hayabusa', tail: 76, name: '隼', yomi: 'はやぶさ', g: 10, top: 47, cd: 0.58, cl: 0.58, note: '頭を守る輪のついた葉巻車。軽くて押さえもきく。' },
-  { id: 'dangan', tail: 70, name: '弾丸', yomi: 'だんがん', g: 16, top: 58, cd: 0.48, cl: 0.04, note: '高速列車の顔。背は高いが、風の抵抗は小さい。' },
+  { id: 'dangan', buy: 1500, like: 3, tail: 70, name: '弾丸', yomi: 'だんがん', g: 16, top: 58, cd: 0.48, cl: 0.04, note: '高速列車の顔。背は高いが、風の抵抗は小さい。' },
   { id: 'fuka', name: '鱶', yomi: 'ふか', g: 12, top: 52, cd: 0.55, cl: 0.16, note: '口を開けた鮫。背びれのぶん、わずかに重心が高い。' },
-  { id: 'hikeshi', name: '火消', yomi: 'ひけし', g: 20, top: 68, cd: 0.84, cl: 0.02, note: '梯子を積んだ消防車。いちばん重い。' },
+  { id: 'hikeshi', buy: 1500, like: 5, name: '火消', yomi: 'ひけし', g: 20, top: 68, cd: 0.84, cl: 0.02, note: '梯子を積んだ消防車。いちばん重い。' },
   { id: 'hien', tail: 80, name: '飛燕', yomi: 'ひえん', g: 11, top: 49, cd: 0.5, cl: 0.34, note: '短い翼のジェット機。軽くて、抵抗も小さい。' },
-  { id: 'iwaya', name: '岩屋', yomi: 'いわや', g: 17, top: 66, cd: 0.8, cl: 0.03, note: '替え車輪を背負った四駆。背が高く、傾きやすい。' },
+  { id: 'iwaya', buy: 1300, like: 8, name: '岩屋', yomi: 'いわや', g: 17, top: 66, cd: 0.8, cl: 0.03, note: '替え車輪を背負った四駆。背が高く、傾きやすい。' },
   { id: 'senei', tail: 92, rare: 3, like: 21, name: '閃影', yomi: 'せんえい', g: 10, top: 52, cd: 0.5, cl: 0.5, note: 'フロントフェンダーを胴から離し、間へ風を通す。軽いのに、上からよく押さえる。' },
   { id: 'gekko', rare: 3, like: 9, name: '月光', yomi: 'げっこう', g: 9, top: 45, cd: 0.42, cl: 0.36, note: '車輪まで包んだ長い尾。空気抵抗がいちばん小さい。' },
   { id: 'kokuyou', tail: 86, rare: 3, like: 1, name: '黒曜', yomi: 'こくよう', g: 13, top: 55, cd: 0.6, cl: 0.62, note: '平らな面だけで組んだ低い楔。風を受けて、地面へ強く押しつける。' },
@@ -36,6 +37,24 @@ export const BODIES = [
   { id: 'soujin', tail: 94, rare: 2, like: 22, name: '蒼刃', yomi: 'そうじん', g: 10, top: 50, cd: 0.49, cl: 0.42, note: '針のような鼻と、外へ開いた二枚の尾翼。軽くて、風をよく切る。' },
   { id: 'guren', tail: 95, rare: 2, like: 1, name: '紅蓮', yomi: 'ぐれん', g: 12, top: 53, cd: 0.56, cl: 0.56, note: '幅いっぱいに張り出した競技クーペ。大きな翼で、よく押さえる。' },
   { id: 'jinrai', tail: 90, rare: 3, like: 9, name: '迅雷', yomi: 'じんらい', g: 10, top: 48, cd: 0.46, cl: 0.52, note: 'コクピットが二つに割れた耐久レーシングカー。低くて軽く、押さえも強い。' },
+  { id: 'sajin', name: '砂塵', yomi: 'さじん', g: 10, top: 57, cd: 0.64, cl: 0.4, note: '骨組みを背負った一人乗りの砂漠バギー。細くて軽い。' },
+  { id: 'hayauma', name: '早馬', yomi: 'はやうま', g: 15, top: 61, cd: 0.76, cl: 0.04, note: '四角い鼻のピックアップ。荷台のぶん、後ろの風がよく乱れる。' },
+  { id: 'mameden', tail: 70, name: '豆電', yomi: 'まめでん', g: 13, top: 61, cd: 0.62, cl: 0.06, note: '丸目の小さな電気自動車。背は高いが、角が丸く風を受けにくい。' },
+  { id: 'bentoya', name: '弁当屋', yomi: 'べんとうや', g: 16, top: 65, cd: 0.8, cl: 0.03, note: '屋根に灯りを並べた配達車。横の面が広い。' },
+  { id: 'mikoshi', buy: 1600, like: 3, name: '神輿', yomi: 'みこし', g: 18, top: 70, cd: 0.84, cl: 0.02, note: '電球と旗で飾った乗合車。窓は吹きさらしで、重心が高い。' },
+  { id: 'ginmaku', buy: 1800, like: 9, tail: 79, name: '銀幕', yomi: 'ぎんまく', g: 13, top: 60, cd: 0.55, cl: 0.12, note: '丸い輪覆いが別に立つ、古い流線形。長い尾のわりに抵抗は並。' },
+  { id: 'dateotoko', buy: 1500, like: 6, name: '伊達男', yomi: 'だておとこ', g: 13, top: 50, cd: 0.7, cl: 0.08, note: '屋根を切り詰めた古い箱車。エンジンがむき出しで、低い。' },
+  { id: 'usagi', buy: 1200, like: 11, name: '兎跳', yomi: 'うさぎとび', g: 12, top: 66, cd: 0.72, cl: 0.1, note: '骨組みだけの二人乗り。兎が運転する。軽いが背は高い。' },
+  { id: 'kozou', buy: 1200, like: 14, name: '小象', yomi: 'こぞう', g: 13, top: 57, cd: 0.66, cl: 0.14, note: '象が運転する、丸い競走車。鼻はハンドルの上。' },
+  { id: 'ohgama', buy: 1400, like: 5, name: '大釜', yomi: 'おおがま', g: 20, top: 66, cd: 0.83, cl: 0.02, note: '大きな釜を回すミキサー車。とても重く、後ろ寄り。' },
+  { id: 'shiden', buy: 1600, like: 3, tail: 71, name: '市電', yomi: 'しでん', g: 18, top: 68, cd: 0.72, cl: 0.03, note: '前も後ろも丸い路面電車。重いが、風は箱形より流れる。' },
+  { id: 'yoiyami', buy: 2400, like: 9, tail: 74, name: '宵闇', yomi: 'よいやみ', g: 12, top: 48, cd: 0.49, cl: 0.38, note: '面で割った低いスーパーカー。抵抗が小さく、ほどよく押さえる。' },
+  { id: 'idaten', buy: 1800, like: 18, name: '韋駄天', yomi: 'いだてん', g: 12, top: 60, cd: 0.61, cl: 0.34, note: '補助灯を付けた小型の競技車。背は高めだが、屋根の翼が効く。' },
+  { id: 'mitsumata', buy: 2200, like: 6, tail: 91, name: '三叉', yomi: 'みつまた', g: 9, top: 48, cd: 0.51, cl: 0.44, note: '三本に分かれた鼻と、斜めの尾翼。軽くて、よく押さえる。' },
+  { id: 'tsuchigumo', tail: 78, rare: 2, like: 3, name: '土蜘蛛', yomi: 'つちぐも', g: 12, top: 54, cd: 0.6, cl: 0.42, note: '八本の脚が車輪をまたぐ。ふくらんだ背で、後ろを押さえる。' },
+  { id: 'taiga', tail: 90, rare: 2, like: 1, name: '大牙', yomi: 'たいが', g: 13, top: 54, cd: 0.57, cl: 0.52, note: '牙をむいた獣。爪の形の翼で、しっかり押さえる。' },
+  { id: 'getsumen', rare: 2, like: 3, name: '月面', yomi: 'げつめん', g: 12, top: 60, cd: 0.6, cl: 0.2, note: '丸い窓の探査車。燃料の瓶を積んでいるのに軽い。' },
+  { id: 'wadatsumi', tail: 90, rare: 3, like: 9, name: '海神', yomi: 'わたつみ', g: 11, top: 58, cd: 0.44, cl: 0.38, note: '丸い胴の潜水艦。空気も水のように分けて進む。' },
 ];
 // シャーシ。[全長, 全幅, 軸間, トレッド前, 同後, 完成重量g, 地上高, そのときのタイヤ半径] は実在する21型の公表値を参考にした。
 // eta/loss(駆動の効率と空転トルク)は公表値がないので、形式から見積もった値。
@@ -388,7 +407,7 @@ export const FLAPS = [
   { id: 'lan2', name: '提灯 ウェイト付き', k: 'l', g: 7, st: 18, cs: .02, col: '#f1b9b4', wt: 1, note: '前にはっきり重りがかかる。後ろの重い車向き。軽い車だと頭から落ちる。' },
   { id: 'hik', name: 'ローリヤ', k: 'h', g: 9, st: 14, cs: .03, col: '#3a3c40', wt: 1, note: '後ろの低い所で揺れる。重心が上がらない。' },
   { id: 'hiks', name: 'ローリヤ スプリング', k: 'h', g: 9, st: 12, ks: 16, cs: .04, col: '#c5281f', wt: 1, note: 'ばねで戻りを早くした。続けて跳ねる所に強い。' },
-  { id: 'toh', name: 'ボディ提灯', k: 'b', g: 1.6, st: 11, cs: .04, note: 'ボディをヒンジで留め、ボディそのものを重りにする。重さがほとんど増えない。' },
+  { id: 'toh', name: 'ボディ提灯', k: 'b', g: 1.6, st: 11, cs: .04, note: 'ボディの前をヒンジで留める。跳ねるとボディの後ろが持ち上がり、着地で上から叩く。重さがほとんど増えない。' },
   { id: 'lanc', rare: 2, like: 1, name: '提灯 カーボン', k: 'l', g: 3, st: 18, cs: .03, col: '#26282d', note: '前の板をカーボンにした提灯。軽いので、頭から落ちにくい。' },
   { id: 'hikt', rare: 2, like: 4, name: 'ローリヤ チタンスプリング', k: 'h', g: 7, st: 14, ks: 18, cs: .05, col: '#4a6fd0', wt: 1, note: '軽くて戻りが早い。続けて跳ねる所に、いちばん強い。' },
 ];
@@ -497,10 +516,10 @@ export function assemble(m) {
     for (const s of [1, -1]) { add(p.g / 2, x, y, s * z); add(.9, x, y, s * z); wts.push([x, y, s * z, k]); dampers.push([p.g / 2, x, y, s * z, p.st || 14, (p.ks || 0) / 2, 0, (p.c || 2.2) / 2]); } // 重りと、支柱と台
   }
   // ヒンジで動く板。hx, hy がヒンジ、dir の向きへ len だけ伸びる
-  const fk = P.flap.k, lift = Math.max(0, r - 13) + Math.max(0, r - 16.6), fl = !fk ? null : { k: fk, ...(fk === 'l' ? { hx: fx - 38, hy: r + 27, dir: 1, len: 36, z: 0 } : fk === 'h' ? { hx: rx + 26, hy: r + 9, dir: -1, len: 30, z: 0 } : { hx: -hw - 12, hy: r + 12 + lift, dir: 1, len: 70, z: 0 }) };
+  const fk = P.flap.k, lift = Math.max(0, r - 13) + Math.max(0, r - 16.6), fl = !fk ? null : { k: fk, ...(fk === 'l' ? { hx: fx - 38, hy: r + 27, dir: 1, len: 36, z: 0 } : fk === 'h' ? { hx: rx + 26, hy: r + 9, dir: -1, len: 30, z: 0 } : { hx: hw + 14, hy: r + 5 + lift, dir: -1, len: 70, z: 0 }) };
   if (fl) {
     const g = P.flap.g, t = [P.flap.st, P.flap.ks || 0, P.flap.cs || 0, 2.2];
-    if (fk === 'b') { add(g, fl.hx, fl.hy, 0); dampers.push([P.body.g * (FIN_G[m.fin | 0] || 1) * .85, -2, r + (P.body.top - r) * .45, 0, ...t]); }
+    if (fk === 'b') { add(g, -hw - 12, r + 12 + lift, 0); /* 金具1.6gの位置だけは、前の版で出した記録が合わなくならないよう、元の所で計算する */ dampers.push([P.body.g * (FIN_G[m.fin | 0] || 1) * .85, -2, r + (P.body.top - r) * .45, 0, ...t]); }
     else { const q = g * .85, x = fl.hx + fl.dir * fl.len * .75; add(g - q, fl.hx, fl.hy, 0); add(q, x, fl.hy, 0, 20, 1, 44); dampers.push([q, x, fl.hy, 0, ...t]); }
   }
   let M = 0, cx = 0, cy = 0;

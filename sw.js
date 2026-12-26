@@ -1,5 +1,5 @@
 // 端末に入れたゲームを、電波がなくても開けるようにする。ファイルは中身の印(sw-list.js)と組で置くので、古い物と新しい物が混ざらない
-const NO = '724344'; // 部品表の印。node tools/app.mjs が書き替える。ここが変わると、どのブラウザも新しい版に気づく
+const NO = 'f5cccc'; // 部品表の印。node tools/app.mjs が書き替える。ここが変わると、どのブラウザも新しい版に気づく
 importScripts('sw-list.js');
 const BOX = 'courseout2', LIST = { ...CORE, ...REST }, at = p => new URL(p, registration.scope).href, key = p => at(p) + '?' + LIST[p];
 // 届いた中身を印と照らす。配り始めの数分は古い物が届くことがあり、そのまま置くと次の更新まで直らない

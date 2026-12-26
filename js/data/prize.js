@@ -90,6 +90,7 @@ const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), nearPaint 
 export function plain(m, got = {}) {
   const o = { ...m }; let n = 0; const sw = (k, v) => { if (o[k] !== v) { o[k] = v; n++; } };
   for (const slot of Object.keys(TABLES)) if (!capHas(got, slot, o[slot])) { const f = /^(fu|ru|ms)$/.test(slot), p = TABLES[slot][o[slot]]; sw(slot, p.like + (f ? 1 : 0)); }
+  if (TABLES.body[o.body].buy && !got['body:' + o.body]) sw('body', TABLES.body[o.body].like); // 店で買うボディも、持っていなければ替える
   for (const k of ['c1', 'c2', 'c3']) if (!capHas(got, 'paint', o[k])) sw(k, nearPaint(o[k])); for (const [k] of DYES) if (o[k] && !capHas(got, 'paint', o[k] - 1)) sw(k, nearPaint(o[k] - 1) + 1);
   if (!capHas(got, 'pat', o.pat)) sw('pat', [14, 11, 9, 2, 11, 5, 8, 6, 14, 11, 8, 9, 2][o.pat - PT1]); if (!capHas(got, 'fin', o.fin)) sw('fin', [2, 1, 5, 11, 6, 9, 2, 2, 8, 5][o.fin - F1]); return { m: sanitize(o), n };
 }

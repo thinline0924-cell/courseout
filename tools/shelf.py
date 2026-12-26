@@ -3,11 +3,11 @@ import glob, re
 from PIL import Image
 W, H, D, K = 196, 46, 122, 1612 / 288
 n = sorted((int(re.search(r'art-k(\d+)', f)[1]), f) for f in glob.glob('photo/art-k*.webp'))
-o = Image.new('RGB', (7 * 292, 5 * 260), '#888')
+o = Image.new('RGB', (9 * 240, 6 * 208), '#888')
 for i, f in n:
-    a = Image.open(f).convert('RGB'); k = a.width / (W + 2 * H); x, y = i % 7 * 292, i // 7 * 260
-    o.paste(a.crop([round(v * k) for v in (H, H, H + W, H + D)]).resize((292, 182), Image.LANCZOS), (x, y))
-    o.paste(a.crop([round(v * k) for v in (H, H + D, H + W, H + D + H)]).resize((292, 70), Image.LANCZOS), (x, y + 182))
+    a = Image.open(f).convert('RGB'); k = a.width / (W + 2 * H); x, y = i % 9 * 240, i // 9 * 208
+    o.paste(a.crop([round(v * k) for v in (H, H, H + W, H + D)]).resize((240, 150), Image.LANCZOS), (x, y))
+    o.paste(a.crop([round(v * k) for v in (H, H + D, H + W, H + D + H)]).resize((240, 58), Image.LANCZOS), (x, y + 150))
 o.save('photo/shelf-kits.webp', quality=80)
 L = sorted(glob.glob('tools/p/p.*.webp'), key=lambda f: [int(t) if t.isdigit() else t for t in re.split(r'[.]', f)]); by = {}
 for f in L: by.setdefault(f.split('.')[1], []).append(f)

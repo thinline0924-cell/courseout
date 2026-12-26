@@ -247,5 +247,131 @@ export const META = {
   ],
   "name": -99,
   "bare": 1
+ },
+ "sajin": {
+  "num": [
+   44,
+   0
+  ],
+  "name": -99
+ },
+ "hayauma": {
+  "num": [
+   40,
+   0
+  ],
+  "name": -99
+ },
+ "mameden": {
+  "num": [
+   44,
+   0
+  ],
+  "name": -99
+ },
+ "bentoya": {
+  "num": [
+   -20,
+   0
+  ],
+  "name": -99
+ },
+ "mikoshi": {
+  "num": [
+   -99,
+   0
+  ],
+  "name": -99
+ },
+ "ginmaku": {
+  "num": [
+   -99,
+   0
+  ],
+  "name": -99
+ },
+ "dateotoko": {
+  "num": [
+   -99,
+   0
+  ],
+  "name": -99
+ },
+ "usagi": {
+  "num": [
+   46,
+   0
+  ],
+  "name": -99
+ },
+ "kozou": {
+  "num": [
+   44,
+   0
+  ],
+  "name": -99
+ },
+ "ohgama": {
+  "num": [
+   -99,
+   0
+  ],
+  "name": -99
+ },
+ "shiden": {
+  "num": [
+   -99,
+   0
+  ],
+  "name": -99
+ },
+ "yoiyami": {
+  "num": [
+   46,
+   0
+  ],
+  "name": -99
+ },
+ "idaten": {
+  "num": [
+   -10,
+   0
+  ],
+  "name": -99
+ },
+ "mitsumata": {
+  "num": [
+   28,
+   0
+  ],
+  "name": -99
+ },
+ "tsuchigumo": {
+  "num": [
+   -99,
+   0
+  ],
+  "name": -99
+ },
+ "taiga": {
+  "num": [
+   -99,
+   0
+  ],
+  "name": -99
+ },
+ "getsumen": {
+  "num": [
+   -99,
+   0
+  ],
+  "name": -99
+ },
+ "wadatsumi": {
+  "num": [
+   -99,
+   0
+  ],
+  "name": -99
  }
 };

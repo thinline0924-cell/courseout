@@ -20,7 +20,9 @@ function fits(F, u, v, r) {
   for (let y = Math.ceil(Y - R); y <= Y + R; y += 1) for (let x = Math.ceil(X - R); x <= X + R; x += 1) { const a = x - X, b = y - Y; if (a * a + b * b > R * R) continue; N++; if (x < 0 || y < 0 || x >= W || y >= H) return 0; const k = y * W + x; if (h[k] < -900 || !OK.has(t[k]) || n[k] < .62) { if (++bad > R * R * 3.14 * .05) return 0; continue; } L.push([a, b, h[k]]); s += h[k]; sx += a; sy += b; xx += a * a; yy += b * b; xy += a * b; xz += a * h[k]; yz += b * h[k]; }
   const m = s / L.length, gx = xz / xx, gy = yz / yy; let e = 0; for (const [a, b, z] of L) e = Math.max(e, Math.abs(z - m - gx * a - gy * b)); const slope = Math.hypot(gx, gy) * S; if (e > r * .34 || slope > 1.1) return 0; return { m, back: gx * S, q: 1 / Math.hypot(1, slope), e: e / r };
 }
-const out = {}; for (const b of BODIES) {
+// 自動だと小さくなる車だけ、手で決めた場所を使う
+const HAND = { raigo: { t: [36, 0, 23.5, 9] } };
+const out = {}; for (const b of BODIES) { if (HAND[b.id]) { out[b.id] = HAND[b.id]; continue; }
   const g = await loadBody(b.id), top = field(g, 0, 2, [1, 1]), side = field(g, 0, 1, [2, 1]), o = {}, best = (F, cs, cap) => { let B = null; for (const [u, v, plus] of cs) for (let r = cap; r >= 4; r -= .5) { const f = fits(F, u, v, r); if (!f) continue; const s = r * f.q + plus - f.e * 1.5 - (F === top ? Math.max(0, f.back) * 9 : 0); if (!B || s > B.s) B = { s, u, v, r, m: f.m }; break; } return B; };
   const c1 = []; for (let x = -80; x <= 80; x += 1) { c1.push([x, 0, 2.2 + (x > 15 ? 3 : 0)]); for (let z = 6; z < 44; z += 1) c1.push([x, z, x > 20 ? 3 : 0]); } const A = best(top, c1.filter(c => c[1] === 0 || c[1] > 4), 9.5);
   const c2 = []; for (let x = -76; x <= 76; x += 1) for (let y = 6; y < 60; y += 1) c2.push([x, y, 0]); const B = best(side, c2, 9.5), f = v => +v.toFixed(1);

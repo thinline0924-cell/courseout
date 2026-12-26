@@ -1,4 +1,4 @@
-// 店に並ぶ箱(1台分のキット)と、吊り下げの小袋。どれも好きなだけ開けられる。開けたパーツだけが車に付く
+// 店に並ぶ箱(1台分のキット)と、吊り下げの小袋。ボディは入手先で3つに分かれ、小袋はどれも好きなだけ開けられる。開けたパーツだけが車に付く
 import { TABLES, BODIES, CHASSIS, FINISH } from './parts.js';
 
 const kit = (body, no, romaji, line, chassis, tire, gear, c1, c2, c3, pat, num, bg) => ({ id: 'k' + body, kind: 'kit', no, romaji, line, bg, cfg: { body, chassis, tire, gear, comp: 1, motor: 0, bat: 1, fr: 0, rr: 0, fb: 0, rb: 0, damp: 0, c1, c2, c3, pat, num } });
@@ -39,8 +39,29 @@ export const KITS = [
   kit(32, 105, 'SOUJIN', '風ごと、断ち切れ。', 6, 1, 0, 10, 0, 1, 2, 77, ['#0a2348', '#4ab0e0', '#142c44', '#dff6ff']),
   kit(33, 106, 'GUREN', '燃えるのは、これからだ。', 1, 3, 2, 3, 1, 12, 1, 6, ['#2a0608', '#f0501c', '#3a1210', '#ffd09a']),
   kit(34, 107, 'JINRAI', '音より先に、駆け抜ける。', 9, 1, 2, 0, 1, 12, 3, 9, ['#0c1030', '#f2d84a', '#20244a', '#fff8c8']),
+  kit(35, 29, 'SAJIN', '砂の海を、ひとりで渡る。', 9, 2, 3, 2, 0, 1, 1, 14, ['#4a86b0', '#f2d08a', '#a8743a', '#ffe6b4']),
+  kit(36, 30, 'HAYAUMA', '積んで、走って、また積んで。', 1, 2, 2, 14, 11, 6, 13, 36, ['#3a5a78', '#f0b070', '#7a4a2a', '#ffe0b8']),
+  kit(37, 31, 'MAMEDEN', '音もなく、もう先頭。', 5, 1, 0, 25, 4, 3, 0, 55, ['#2a7a6a', '#e8f4a8', '#4a6a5a', '#ffffff']),
+  kit(38, 32, 'BENTOYA', '冷めないうちに、届けます。', 4, 2, 4, 2, 0, 0, 0, 88, ['#8a2a1c', '#f8d27a', '#5a3a2a', '#fff0c8']),
+  kit(39, 33, 'MIKOSHI', '道の上は、年中お祭り。', 4, 2, 4, 14, 2, 0, 0, 10, ['#1c1a50', '#f07a3a', '#3a2440', '#ffd890']),
+  kit(40, 34, 'GINMAKU', '主役は、遅れてやってくる。', 11, 3, 2, 15, 19, 11, 0, 33, ['#1a1a2a', '#c8a468', '#3a3030', '#fff0d0']),
+  kit(41, 35, 'DATEOTOKO', '見せるために、削った屋根。', 12, 3, 3, 4, 4, 6, 4, 32, ['#2a0e0a', '#f0881c', '#3a1c14', '#ffe08a']),
+  kit(42, 36, 'USAGI', '跳ねたぶんだけ、前へ。', 9, 4, 3, 13, 4, 7, 0, 25, ['#3a8ac0', '#d8f0a0', '#5a7a30', '#f8ffd8']),
+  kit(43, 37, 'KOZOU', '鼻は長く、気は短い。', 5, 1, 2, 5, 28, 2, 0, 11, ['#2a6a8a', '#f8e0a0', '#6a7a3a', '#fff8dc']),
+  kit(44, 38, 'OHGAMA', '回しつづけて、止まらない。', 4, 4, 4, 2, 21, 6, 0, 71, ['#4a5a6a', '#f0c050', '#6a6058', '#f8ecd0']),
+  kit(45, 39, 'SHIDEN', '次は、一等賞。一等賞です。', 2, 2, 2, 19, 45, 0, 0, 27, ['#28486a', '#f8c890', '#4a5058', '#fff4e0']),
+  kit(46, 40, 'YOIYAMI', '街が眠ると、目をさます。', 6, 3, 0, 8, 4, 4, 0, 6, ['#0c0820', '#d0508a', '#1c1430', '#ffc8e0']),
+  kit(47, 41, 'IDATEN', '林道も、舗装のうち。', 14, 3, 2, 1, 3, 2, 0, 5, ['#3a6a8a', '#f0d8a8', '#8a6a40', '#fff0d0']),
+  kit(48, 42, 'MITSUMATA', '三つの切っ先、ひとつの道。', 6, 1, 0, 3, 1, 0, 1, 3, ['#10307a', '#7ac8f0', '#1c3a6a', '#ffffff']),
+  kit(49, 108, 'TSUCHIGUMO', '逃げ道は、もう編んである。', 9, 3, 3, 4, 37, 40, 0, 88, ['#140820', '#a02a5a', '#1c1018', '#ffb0c8']),
+  kit(50, 109, 'TAIGA', '前を走るものは、みな獲物。', 1, 3, 2, 6, 4, 4, 0, 21, ['#3a1408', '#f8a030', '#4a2410', '#ffe8a8']),
+  kit(51, 110, 'GETSUMEN', '六分の一の重さで、走れ。', 5, 2, 0, 3, 10, 12, 0, 69, ['#04060e', '#4a5a78', '#8a8c94', '#e8ecf4']),
+  kit(52, 111, 'WADATSUMI', '波の下から、抜き去れ。', 6, 1, 0, 14, 11, 2, 1, 80, ['#04283a', '#2ab0b8', '#0a3a4a', '#d8fff8']),
 ];
 export const kitOf = body => KITS[body];
+// ボディの入手先。0 はじめから使える、1 店で買う、2 ガチャからだけ出る
+export const kindOf = body => BODIES[body].rare ? 2 : BODIES[body].buy ? 1 : 0;
+export const WAYS = [['通常', 'はじめから使えます。箱を開けると、中のパーツがすべてパーツケースに入ります。'], ['購入限定', '賞金で買うボディです。買った箱には、シャーシやモーターも入っています。'], ['ガチャ限定', 'ガチャからだけ出るボディです。ショップでは買えません。']];
 
 // 同じパーツを前後で使うものは、1つの袋にまとめる
 export const slotKey = (slot, i) => /^(fu|ru|ms)$/.test(slot) ? i ? 'fr:' + (i - 1) : 'fu:0' : ({ rr: 'fr', rb: 'fb', rstab: 'stab', dampm: 'damp', dampf: 'damp' }[slot] || slot) + ':' + i;
@@ -52,7 +73,7 @@ const CAT = [
 const FIN = [null, ['細かい金属粉が光る塗り。', 'どのボディもメタリックで塗れる。'], ['周りが映りこむ銀色の膜。', 'どのボディもメッキにできる。色を選ぶと色つきメッキ。'], ['', 'どのボディも透明の材料で作れる。'], ['', '光をはね返さない塗り。色が深く見える。'], ['', '白く光る粒の入った、やわらかいつや。'], ['', 'カーボンを貼り固めたボディ。重さは樹脂の約8割。'], ['', '薄い木を曲げて作るボディ。樹脂より少し軽い。'], ['', '光をためる粉を混ぜた樹脂。暗い会場でうっすら光る。'], ['', '見る向きで色が変わる塗り。'], ['', '薄い鉄板を打ち出したボディ。重さは樹脂の約1.5倍。'], ['', '革を貼ったボディ。少し重い。']];
 export const CATS = CAT.map(([slot, name, bg, fg], c) => ({
   slot, name, bg, fg,
-  packs: (slot === 'fin' ? FINISH.map((n, i) => ({ id: n, name: n, note: FIN[i]?.[1] })) : TABLES[slot]).slice(0, slot === 'fin' ? 9 : 999).map((p, i) => ({ id: 'p:' + slot + ':' + i, kind: 'pack', slot, i, p, cat: name, bg, fg, no: 15000 + c * 50 + i + 1 })).filter(q => !q.p.rare && !FREE.has(slotKey(slot, q.i)) && !(slot === 'chassis' && KITS.some(k => k.cfg.chassis === q.i && !TABLES.body[k.cfg.body].rare))),
+  packs: (slot === 'fin' ? FINISH.map((n, i) => ({ id: n, name: n, note: FIN[i]?.[1] })) : TABLES[slot]).slice(0, slot === 'fin' ? 9 : 999).map((p, i) => ({ id: 'p:' + slot + ':' + i, kind: 'pack', slot, i, p, cat: name, bg, fg, no: 15000 + c * 50 + i + 1 })).filter(q => !q.p.rare && !FREE.has(slotKey(slot, q.i)) && !(slot === 'chassis' && KITS.some(k => k.cfg.chassis === q.i && !kindOf(k.cfg.body)))),
 }));
 export const SHELF = KITS.filter(k => !TABLES.body[k.cfg.body].rare); // 店に並ぶ箱
 export const PACKS = CATS.flatMap(c => c.packs);
@@ -65,8 +86,8 @@ export const gives = q => q.kind === 'kit' ? KIT_SLOTS.map(s => slotKey(s, q.cfg
 export const wrap = (slot, i) => { const c = CATS.find(q => q.slot === ({ rr: 'fr', rb: 'fb', fu: 'fr', ru: 'fr', ms: 'fr', rstab: 'stab', dampm: 'damp', dampf: 'damp' }[slot] || slot)); return slot === 'body' ? KITS[i] : { id: 'p:' + slot + ':' + i, kind: 'pack', rare: 1, slot, i, p: slot === 'fin' ? { id: FINISH[i], name: FINISH[i] } : TABLES[slot][i], cat: c.name, bg: c.bg, fg: c.fg, no: 19000 + i }; };
 export const has = (got, slot, i) => { const k = slotKey(slot, i); return FREE.has(k) || !!got[k]; };
 export const grant = (got, q) => { const n = gives(q).filter(k => !got[k] && !k.startsWith('bat:')); for (const k of n) got[k] = 1; return n; };
-// 組んである車のパーツは、もう開けたものとする
+// 組んである車のパーツは、もう開けたものとする。店で買うボディは、前から持っている車(all)のときだけ
 const rare = (s, i) => !!TABLES[s]?.[i]?.rare;
-export const grantCar = (got, m) => { for (const s of ['body', 'chassis', 'motor', 'gear', 'tire', 'comp', 'fr', 'rr', 'fb', 'rb', 'damp', 'dampm', 'dampf', 'rim', 'stay', 'resin', 'shaft', 'axle', 'fu', 'ru', 'ms', 'stab', 'rstab', 'flap', 'euro']) if (!rare(s, m[s]) && (m[s] || !/^(fu|ru|ms|r?stab|flap|euro)$/.test(s))) got[slotKey(s, m[s])] = 1; if (m.fin && m.fin < 9) got['fin:' + m.fin] = 1; };
+export const grantCar = (got, m, all) => { for (const s of ['body', 'chassis', 'motor', 'gear', 'tire', 'comp', 'fr', 'rr', 'fb', 'rb', 'damp', 'dampm', 'dampf', 'rim', 'stay', 'resin', 'shaft', 'axle', 'fu', 'ru', 'ms', 'stab', 'rstab', 'flap', 'euro']) if (!(s === 'body' && !all && BODIES[m.body].buy) && !rare(s, m[s]) && (m[s] || !/^(fu|ru|ms|r?stab|flap|euro)$/.test(s))) got[slotKey(s, m[s])] = 1; if (m.fin && m.fin < 9) got['fin:' + m.fin] = 1; };
 // そのパーツが入っている箱か袋
 export const sourceOf = (slot, i) => PACKS.find(q => slotKey(q.slot, q.i) === slotKey(slot, i)) || KITS.find(k => gives(k).includes(slotKey(slot, i)));

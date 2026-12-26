@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TABLES, DEFAULT, FINISH, encode, decode, sanitize, misfit } from '../js/data/parts.js';
-import { KITS, SHELF, PACKS, gives, has, grant, grantCar, sourceOf, slotKey } from '../js/data/shop.js';
-import { isRare } from '../js/data/prize.js';
+import { TABLES, DEFAULT, FINISH, encode, decode, sanitize, misfit, assemble } from '../js/data/parts.js';
+import { KITS, SHELF, PACKS, gives, has, grant, grantCar, sourceOf, slotKey, kindOf } from '../js/data/shop.js';
+import { isRare, plain } from '../js/data/prize.js';
 import { loadBody } from '../js/view/bodies.js';
 const SLOTS = ['body', 'chassis', 'motor', 'gear', 'bat', 'tire', 'comp', 'fr', 'rr', 'fb', 'rb', 'damp', 'rim', 'stay', 'resin', 'shaft', 'axle'];
 
@@ -35,3 +35,11 @@ for (const k of KITS) test(`一体成形: ${k.romaji}`, async () => {
   for (let i = 0; i < I.length; i += 3) { root[find(I[i + 1])] = find(I[i]); root[find(I[i + 2])] = find(I[i]); }
   assert.equal(new Set(Array.from({ length: n }, (_, i) => find(i))).size, 1, '離れた部分がある'); const open = [...edge.values()].filter(q => q % 2).length; assert.ok(open / edge.size < .002, `ふさがっていない辺 ${open}/${edge.size}`); assert.ok(x1 - x0 > 115 && z > 20, `${x1 - x0} ${z}`);
 });
+test('ボディは、通常・購入限定・ガチャ限定のどれか1つに入り、買うまで使えない', () => {
+  const n = [0, 0, 0]; for (const [i, b] of TABLES.body.entries()) { const w = kindOf(i); n[w]++; assert.ok(!(b.rare && b.buy), b.id); if (w) assert.equal(kindOf(b.like), 0, `${b.id} の替わりが通常のボディでない`); if (w === 1) assert.ok(b.buy >= 500, b.id); }
+  assert.ok(n.every(q => q > 9), n.join()); assert.equal(n[0] + n[1] + n[2], TABLES.body.length);
+  const i = TABLES.body.findIndex(b => b.id === 'yoiyami'), m = sanitize({ ...DEFAULT, body: i }), got = {};
+  assert.equal(plain(m, got).m.body, TABLES.body[i].like); grantCar(got, m); assert.ok(!has(got, 'body', i)); got['body:' + i] = 1; assert.equal(plain(m, got).m.body, i); const old = {}; grantCar(old, m, 1); assert.ok(has(old, 'body', i));
+  for (let c = 0; c < TABLES.chassis.length; c++) assert.ok(PACKS.some(q => q.slot === 'chassis' && q.i === c) || KITS.some(k => k.cfg.chassis === c && !kindOf(k.cfg.body)), `${TABLES.chassis[c].name} が、お金を使わずに手に入らない`);
+});
+test('ボディ提灯は、前のヒンジで後ろが持ち上がる', () => { const s = assemble(sanitize({ ...DEFAULT, flap: TABLES.flap.findIndex(f => f.id === 'toh') })); assert.ok(s.fl.hx > 40 && s.fl.dir === -1); });

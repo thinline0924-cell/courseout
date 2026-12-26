@@ -60,7 +60,7 @@ const CUT = ['rim', 'resin', 'fin', 'axle', 'shaft', 'stay', 'euro', 'ms', 'flap
 const near = (L, f) => L.reduce((a, b) => f(b) < f(a) ? b : a);
 // レギュレーションに合うよう、いちばん近いパーツへ替えた車を返す。どうしても合わなければ null
 export function fit(m0, r) {
-  let m = sanitize({ ...m0 }); const all = k => TABLES[k].map((_, i) => i).filter(i => !TABLES[k][i].rare), use = (k, i) => { m = sanitize({ ...m, [k]: i }); };
+  let m = sanitize({ ...m0 }); const all = k => TABLES[k].map((_, i) => i).filter(i => !TABLES[k][i].rare && !(k === 'body' && TABLES[k][i].buy)), use = (k, i) => { m = sanitize({ ...m, [k]: i }); };
   if (r.old && !isOld(m.chassis)) { const c = CHASSIS[m.chassis]; use('chassis', near(all('chassis').filter(isOld), i => Math.abs(CHASSIS[i].wb - c.wb) * 2 + CHASSIS[i].gh)); }
   const motor = (max = 1e9) => { const p = MOTORS[m0.motor], L = all('motor').filter(i => classOf(i) <= r.mot && !misfit(m, 'motor', i) && priceOf('motor', i) <= max); return L.length ? near(L, i => Math.abs(MOTORS[i].tq - p.tq) * 900 + Math.abs(MOTORS[i].n - p.n)) : -1; };
   if (classOf(m.motor) > r.mot) use('motor', motor());

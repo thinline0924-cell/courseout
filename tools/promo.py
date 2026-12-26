@@ -3,7 +3,9 @@ import sys, json, subprocess, numpy as np
 D, OUT = sys.argv[1:3]; SR = 48000; BAR = 240 / 158; SEC = 30
 shots = json.loads(subprocess.check_output(['node', '-e', 'const s=require("./tools/promo-shots.cjs").shots;console.log(JSON.stringify(s.map(q=>[q.at,q.o.k])))']))
 n = SEC * SR; pcm = subprocess.check_output(['ffmpeg', '-v', 'error', '-i', 'snd/run.mp3', '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-']); M = np.frombuffer(pcm, np.float32).reshape(-1, 2)
-a = int(20 * BAR * SR); m = M[a:a + n].copy(); m = np.pad(m, ((0, n - len(m)), (0, 0)))
+a = int(19 * BAR * SR); m = M[a:a + n].copy(); m = np.pad(m, ((0, n - len(m)), (0, 0)))
+# はじめの1小節は、曲を隣の部屋から聞こえるようにこもらせ、少しずつ大きくして、2小節めの頭で開く
+b = int(BAR * SR); X = np.fft.rfft(m[:b + SR], None, 0); fq = np.fft.rfftfreq(b + SR, 1 / SR); X *= (1 / (1 + (fq / 330) ** 4))[:, None]; lo = np.fft.irfft(X, b + SR, 0)[:b]; lo *= (np.linspace(0, 1, b) ** 1.6 * 1.1)[:, None]; v = int(.012 * SR); z = np.ones(b); z[-v:] = np.linspace(1, 0, v); m[:b] = lo * z[:, None] + m[:b] * (1 - z)[:, None]
 # 最後の和音を1拍だけ鳴らし、残りは響きだけにする
 e = int(19 * BAR * SR); h = int(.36 * SR); t = np.arange(n - e) / SR; g = np.where(t < .36, 1, np.exp(-(t - .36) / .05)); m[e:] *= g[:, None]
 r = np.random.default_rng(3); L = int(1.1 * SR); ir = r.normal(0, 1, (L, 2)) * np.exp(-np.arange(L) / SR / .3)[:, None]; ir = np.cumsum(ir - ir.mean(0), 0) * .02 + ir * .4; ir /= np.sqrt((ir ** 2).sum(0)); src = m[e - 2000:e + h]; k = len(src) + L; tail = np.fft.irfft(np.fft.rfft(src, k, 0) * np.fft.rfft(ir, k, 0), k, 0) * .3; j = min(len(tail), n - e + 2000); m[e - 2000:e - 2000 + j] += tail[:j]
